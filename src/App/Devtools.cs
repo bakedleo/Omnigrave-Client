@@ -4,7 +4,7 @@ namespace Omnigrave;
 
 /// <summary>
 /// For trying the app without a hand on it: `-- --go=/ygo/decks --shot=out.png --wait=3` opens a path, waits, saves a picture and quits.
-/// `--script=file` plays lines: go PATH, wait SECONDS, tap X Y, hover X Y, drag X Y X2 Y2 [HELD], swipe X Y X2 Y2 [HELD], key NAME, type TEXT, shot FILE, size W H, say, quit.
+/// `--script=file` plays lines: go PATH, wait SECONDS, tap X Y, hover X Y, drag X Y X2 Y2 [HELD], swipe X Y X2 Y2 [HELD], key NAME, type TEXT (or @FILE), shot FILE, size W H, say, quit.
 /// </summary>
 static class Devtools
 {
@@ -39,7 +39,7 @@ static class Devtools
                 case "go": Route.Go(w[1]); break;
                 case "wait": await Wait(N(1)); break;
                 case "size": DisplayServer.WindowSetSize(new((int)N(1), (int)N(2))); await Wait(.3); break;
-                case "type": foreach (var c in line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
+                case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
                 case "key": Input.ParseInputEvent(new InputEventKey { Pressed = true, Keycode = OS.FindKeycodeFromString(w[1]) }); Input.ParseInputEvent(new InputEventKey { Pressed = false, Keycode = OS.FindKeycodeFromString(w[1]) }); break;
                 case "tap":
                     var at = new Vector2(N(1), N(2)) * App.Scale;
