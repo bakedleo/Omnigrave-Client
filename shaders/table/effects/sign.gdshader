@@ -204,7 +204,8 @@ void fragment() {
 		ALBEDO = (face * body + c * glow * (1. - body - rim)) * a * ink.a;
 		ALPHA = (body + rim * .8) * a * ink.a;
 	}
-	float on = kind < 19.5 ? smoothstep(9.1, 8.7, abs(lies.x)) * smoothstep(6.3, 5.9, abs(lies.y)) : 1.;
+	float on = kind < 19.5 ? smoothstep(9.1, 8.3, abs(lies.x)) * smoothstep(6.3, 5.0, abs(lies.y)) : 1.;
+	if (kind < 5.5 || kind > 9.5 && kind < 19.5 || kind > 21.5) on *= smoothstep(1., .94, max(abs(p.x), abs(p.y))); // nothing reaches the rim of its square
 	if (kind < 39.5) {
 		a = max(0., a) * ink.a * on;
 		ALBEDO = mix(c, vec3(1.), clamp(hot, 0., 1.) * .85) * a;

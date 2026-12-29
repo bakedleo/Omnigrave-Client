@@ -22,10 +22,11 @@ void fragment() {
 	vec2 p = at;
 	float kind = more.x, u = more.y, own = more.z, t = more.w, r = length(p), w = atan(p.y, p.x), a = 0., hot = 0., cover = 0.;
 	vec3 c = ink.rgb; bool painted = false; // painted: c and cover are done, nothing shines through
-	if (kind < .5) { // a moon's crescent that cuts
+	if (kind < .5) { // a moon's crescent that cuts; it leaves room round itself for its glow
+		p *= 1.3; r *= 1.3;
 		float head = mix(-2.1, 2.3, quick(u * 2.8)), body = max(r - .92, .86 - length(p + vec2(.20, 0.)));
 		float seen = smoothstep(0., .25, head - w) * mix(1., smoothstep(head - 3.6 * (1. - u), head, w), smoothstep(.2, .6, u)) * (1. - smoothstep(.55, 1., u));
-		a = (solid(body) + exp(-max(body, 0.) * 13.) * .4) * seen; hot = smoothstep(-.02, -.10, body) * .9 + smoothstep(.3, 0., abs(head - w)) * .5;
+		a = (solid(body) + exp(-max(body, 0.) * 13.) * .4 * smoothstep(1.26, 1., r)) * seen; hot = smoothstep(-.02, -.10, body) * .9 + smoothstep(.3, 0., abs(head - w)) * .5;
 		a += line(r - .955, .004) * seen * .6;
 	}
 	else if (kind < 1.5) { // molten rock that breaks open and cools
@@ -76,7 +77,8 @@ void fragment() {
 		a = pow(max(0., 1. - r), 2.) * stay(u, .2, .5); hot = smoothstep(.5, 0., r) * .3;
 	}
 	if (kind < 90.) {
-		float on = kind < 19.5 ? smoothstep(9.1, 8.7, abs(lies.x)) * smoothstep(6.3, 5.9, abs(lies.y)) : 1.;
+		float on = kind > .5 && kind < 19.5 ? smoothstep(9.1, 8.3, abs(lies.x)) * smoothstep(6.3, 5.0, abs(lies.y)) : 1.;
+		on *= smoothstep(1., .92, max(abs(p.x), abs(p.y))); // nothing reaches the rim of its square
 		if (painted) { cover = clamp(cover * ink.a * on, 0., 1.); ALBEDO = c * cover; ALPHA = cover; }
 		else { a = max(0., a) * ink.a * on; ALBEDO = mix(c, vec3(1.), clamp(hot, 0., 1.) * .85) * a; ALPHA = clamp(a * cover, 0., 1.); }
 	}

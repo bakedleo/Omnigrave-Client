@@ -191,18 +191,21 @@ public partial class DuelScreen
         PaintWindows();
     }
 
-    // Numbers still rising by seat: the next one starts below them.
-    readonly (int Count, double Until)[] _rising = new (int, double)[2];
+    // The newest number still rising by seat, and how many stand under each other: the next one starts below it, wherever it is by then.
+    readonly (Label? Last, int Row)[] _rising = new (Label?, int)[2];
     void Float(int seat, int n)
     {
         if (!Settings.Motion || _plateBoxes[seat == Me ? 0 : 1] is not { } box) return;
-        var row = Seconds < _rising[seat].Until ? (_rising[seat].Count + 1) % 3 : 0;
-        _rising[seat] = (row, Seconds + 1.3 / Settings.Speed);
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
         // Upright the buttons stand in the opponent's plate: there it rises below them.
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, (_form == "tall" && seat != Me ? box.Size.Y + 28 : 14) + 21 * row);
+        var at = box.GlobalPosition + new Vector2(box.Size.X - 64, _form == "tall" && seat != Me ? box.Size.Y + 28 : 14);
+        var (last, row) = _rising[seat];
+        row = last is not null && IsInstanceValid(last) && !last.IsQueuedForDeletion() ? row + 1 : 0;
+        if (row > 0) at = new(at.X - 78 * (row / 3), row % 3 == 0 ? at.Y : Math.Max(at.Y, last!.GlobalPosition.Y + last.GetCombinedMinimumSize().Y + 3));
+        _rising[seat] = (l, row);
+        l.GlobalPosition = at;
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);

@@ -90,7 +90,7 @@ void fragment() {
 	else if (kind < 8.5) { a = .12 * step(r, .9) + .8 * smoothstep(.16, .02, abs(r - .84)); a = max(a, smoothstep(.2, .1, length(p - vec2(-.34, .36)))); hot = .5; } // bubble
 	else if (kind < 9.5) {                                                                                                  // smoke
 		float n = clouds(p * 1.5 + more.w * 31. + vec2(0., u)), full = sqrt(max(0., 1. - r * r)); vec3 round_ = normalize(vec3(p + (n - .5) * 1.4, full + .25));
-		a = smoothstep(1., .15, r + (n - .5) * .8) * .55 * smoothstep(0., .15, u); tone = .55 + .75 * smoothstep(-.4, .9, dot(round_, vec3(-.45, .65, .6)));
+		a = smoothstep(1., .15, r + (n - .5) * .8) * smoothstep(1., .75, r) * .55 * smoothstep(0., .15, u); tone = .55 + .75 * smoothstep(-.4, .9, dot(round_, vec3(-.45, .65, .6)));
 	}
 	else if (kind > 10.5 && kind < 11.5) {                                                                                  // a page of a book
 		vec2 q = abs(p); a = smoothstep(.02, -.02, max(q.x - .66, q.y - .9));
@@ -104,7 +104,7 @@ void fragment() {
 		float lum = smoothstep(-.35, .95, dot(round_, vec3(-.45, .65, .6))), heat = 1.35 - u * 3.1 - r * .75 + (n - .5) * 2.1;
 		vec3 fire = mix(ink.rgb * vec3(.75, .42, .35), mix(ink.rgb * 1.25, vec3(1., .88, .52) * 1.3, smoothstep(.62, 1.15, heat)), smoothstep(.22, .62, heat));
 		smoke = mix(mix(vec3(.018, .016, .020), vec3(.20, .18, .19), lum), fire, smoothstep(.08, .34, heat));
-		a = smoothstep(1., .30, r + (n - .5) * 1.1) * mix(.62, .95, smoothstep(.1, .6, heat)); burns = true;
+		a = smoothstep(1., .30, r + (n - .5) * 1.1) * smoothstep(1., .75, r) * mix(.62, .95, smoothstep(.1, .6, heat)); burns = true;
 	}
 	else {                                                                                                                  // ice, a crystal
 		float s = 3.14159 / 3., w = atan(p.y, p.x); w = abs(mod(w + s * .5, s) - s * .5);

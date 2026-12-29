@@ -46,6 +46,7 @@ public partial class Effects
     /// <summary>A crescent that swings through the air, tipped out of the table's plane.</summary>
     void Blade(Vector3 at, float size, Color tint, float life, float turn, float tip, float after = 0)
     {
+        size *= 1.3f;
         var b = new Basis(Vector3.Back, turn) * new Basis(Vector3.Right, tip);
         _arms!.Add(b.X * size, b.Y * size, b.Z, at, tint, _now + after, life, (int)Mark.Crescent, Chance.NextSingle());
     }
