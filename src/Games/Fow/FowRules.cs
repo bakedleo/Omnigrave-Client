@@ -76,7 +76,7 @@ public sealed class FowRules : DuelGame
         var pay = D.Pay;
         _mat!.Paying = pay is not null;
         var was = _items;
-        (_items, _shown, _piles) = FowPieces.Of(D.Cards, b, new(Me, Duel.Watching) { Live = _live, Picked = D.Picked, Hint = _hint, CanCall = D.Call is not null, Pay = pay });
+        (_items, _shown, _piles) = FowPieces.Of(D.Cards, b, new(Me, Duel.Watching, b.Of(Me).Hand.Count > 0 || !Duel.Watching) { Live = _live, Picked = D.Picked, Hint = _hint, CanCall = D.Call is not null, Pay = pay });
         if (before is not FowBoard old) return FowPieces.Laid(_items, [], []);
         var told = Told(news);
         var laid = FowPieces.Laid(_items, FowMoves.Plan(was, _items, old, b, FowMoves.Read(told)), FowMoves.Strikes(told, old.Battle));
