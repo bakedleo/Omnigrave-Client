@@ -143,14 +143,17 @@ public partial class EffectsTry : Screen
         foreach (var at in new[] { 180, 480, 720 })
         {
             while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
-            // A script that plays by itself leaves the drawing off (Devtools): on for the picture, with time standing still.
+            // A script that plays by itself leaves the drawing off (Devtools): time stands still, then the picture is drawn in one go.
             var (view, frozen) = (table.GetTree().Root, TableView.Frozen);
-            var off = view.Disable3D;
-            TableView.Frozen = began + at; RenderingServer.RenderLoopEnabled = true; view.Disable3D = false;
-            for (var f = 0; f < 3; f++) await table.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-            TableView.Frozen = frozen; view.Disable3D = off;
+            TableView.Frozen = began + at;
+            for (var f = 0; f < 2; f++) await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame);
+            TableView.Frozen = frozen;
             if (!IsInstanceValid(table) || !table.IsInsideTree()) return;
-            table.GetTree().Root.GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
+            var off = view.Disable3D;
+            view.Disable3D = false;
+            for (var f = 0; f < 2; f++) RenderingServer.ForceDraw(false);
+            view.GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
+            view.Disable3D = off;
         }
     }
 
