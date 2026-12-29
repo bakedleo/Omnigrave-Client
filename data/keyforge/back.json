@@ -1,0 +1,69 @@
+{
+ "note": "Places on a deck's back, in pixels of a 1050 x 1470 picture; crop is the part the picture of the pack shows.",
+ "width": 1050,
+ "height": 1470,
+ "crop": {
+  "x": 4.95,
+  "y": 4.95,
+  "width": 1041.08,
+  "height": 1457.12
+ },
+ "name": {
+  "centerX": 523.5,
+  "curveRadius": 1102.2,
+  "oneLine": {
+   "lineY": 158.5,
+   "fontSize": 84,
+   "minFontSize": 58,
+   "maxWidth": 880
+  },
+  "twoLines": {
+   "lineY": [
+    125,
+    192
+   ],
+   "fontSize": 64,
+   "maxWidth": 820
+  }
+ },
+ "houses": [
+  {
+   "icon": [
+    198.5,
+    1139
+   ],
+   "label": [
+    202,
+    1325
+   ]
+  },
+  {
+   "icon": [
+    523.5,
+    1140
+   ],
+   "label": [
+    525,
+    1325
+   ]
+  },
+  {
+   "icon": [
+    848.5,
+    1139
+   ],
+   "label": [
+    847,
+    1325
+   ]
+  }
+ ],
+ "icon": {
+  "clipRadius": 142.5,
+  "diameter": 290
+ },
+ "label": {
+  "safeWidth": 240,
+  "fontSize": 42
+ }
+}
