@@ -5,7 +5,8 @@ namespace Omnigrave.Arenas;
 /// <summary>Moonwell Shrine: the pond the cards lie on, the lake with its falls, and what lives in the wood at night.</summary>
 public sealed class Moonwell : Place
 {
-    public override Dictionary<string, string> Surfaces => new() { ["cloth"] = "arenas/moonwell_mat" };
+    public override Dictionary<string, string> Surfaces => new() { ["cloth"] = "arenas/moonwell_mat", ["fern-frond"] = "arenas/moonwell_fern", ["rock0-rock"] = Rock, ["rock1-rock"] = Rock, ["rock2-rock"] = Rock, ["rock3-rock"] = Rock, ["rock4-rock"] = Rock };
+    const string Rock = "arenas/moonwell_rock";
     public override HashSet<string> Leaves => ["fireflies"];
 
     public override void Build(ArenaView v)
@@ -40,7 +41,7 @@ public sealed class Moonwell : Place
         var mini = v.Data.Mini;
         ShaderMaterial Of(string kind, string tone, bool light, float power = 1)
         {
-            var m = new ShaderMaterial { Shader = Shaders.Get("arenas/moonwell_night", "unshaded,cull_disabled,shadows_disabled,depth_draw_never" + (light ? ",blend_add" : ""), [kind]) };
+            var m = new ShaderMaterial { Shader = Shaders.Get("arenas/air", "unshaded,cull_disabled,shadows_disabled,depth_draw_never" + (light ? ",blend_add" : ""), [kind]) };
             m.SetShaderParameter("tone", Color.FromHtml(tone)); m.SetShaderParameter("power", power);
             return m;
         }

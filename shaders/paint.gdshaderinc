@@ -1,4 +1,5 @@
 // Everything solid in an arena. Two broad tones of light, a cool shade that is never black, thin sky light along upper edges.
+// UNTURNED: leaves and grass are lit like the ground they grow from, on both sides.
 // COLOR.rgb is the root of the colour (more steps in the dark), COLOR.a how rough it is. CUSTOM0: metal, sway, glow, -. CUSTOM1.x: which motion.
 #include "res://shaders/place.gdshaderinc"
 #include "res://shaders/moves.gdshaderinc"
@@ -118,7 +119,9 @@ void fragment() {
 	base = pow(max(base, 0.), vec3(.74)) * .84;
 #endif
 	vec3 n = normalize(face), eye = to_arena(CAMERA_POSITION_WORLD), v = normalize(eye - at);
+#ifndef UNTURNED
 	if (!FRONT_FACING) n = -n;
+#endif
 	vec3 f0 = mix(vec3(.04), base, metal), flat_ = base * (1. - metal) / PI;
 	float a = rough * rough, wet = shine;
 #ifdef CLOTH
