@@ -357,10 +357,11 @@ public partial class DuelScreen
             if (Math.Abs(tall - art.CustomMinimumSize.Y) > 1) art.CustomMinimumSize = full * (tall / full.Y);
         }
         // Words that wrap know their height only once they have their width.
-        void Soon() => Callable.From(Shrink).CallDeferred();
+        Action Soon = () => Callable.From(Shrink).CallDeferred();
         box.MinimumSizeChanged += Soon;
         s.Resized += Soon;
-        art.TreeExiting += () => { box.MinimumSizeChanged -= Soon; if (IsInstanceValid(s)) s.Resized -= Soon; };
+        var heard = true;
+        art.TreeExiting += () => { if (!heard) return; heard = false; box.MinimumSizeChanged -= Soon; if (IsInstanceValid(s)) s.Resized -= Soon; };
         Shrink();
         Soon();
     }
