@@ -59,14 +59,14 @@ public static class Look
     }
 
     /// <summary>One of our icons, white, so that a control can tint it. Names are the keys of data/icons.json.</summary>
-    public static Texture2D Icon(string name, int size = 16)
+    public static Texture2D Icon(string name, int size = 16, string ink = "#fff")
     {
         var scale = Math.Max(1, App.Scale);
-        var key = $"{name} {size}";
+        var key = $"{name} {size} {ink}";
         if (Icons.TryGetValue(key, out var had)) return had;
         var image = new Image();
-        var shape = Shapes[name].Str.Replace("currentColor", "#fff");
-        image.LoadSvgFromString($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"square\">{shape}</svg>", size * scale / 24f);
+        var shape = Shapes[name].Str.Replace("currentColor", ink);
+        image.LoadSvgFromString($"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"{ink}\" stroke-width=\"2\" stroke-linecap=\"square\">{shape}</svg>", size * scale / 24f);
         var texture = ImageTexture.CreateFromImage(image);
         texture.SetSizeOverride(new(size, size));
         return Icons[key] = texture;

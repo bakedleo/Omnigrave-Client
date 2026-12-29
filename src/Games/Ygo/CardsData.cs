@@ -83,7 +83,6 @@ public sealed class Catalog
 
     static async Task<Catalog> Read()
     {
-        var T=System.Diagnostics.Stopwatch.StartNew();
         var scripted = Api.Get("/games/ygo/scripted");
         var speed = CardData.Read(Game, "data/speed.json", j => (Pool: j["cards"].Strings.ToHashSet(), Skills: J.Parse(j["skills"].Raw)));
         var limits = Lists("data/banlists.json");
@@ -101,6 +100,7 @@ public sealed class Catalog
         made.All.Prints = await prints;
         (made.All._omega, made.All.OmegaNames) = await omega;
         made.All.Formats = made.Formats;
+        CardData.Tidy();
         return made.All;
     }
 

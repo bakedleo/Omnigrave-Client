@@ -110,7 +110,7 @@ public static class Ui
         return e;
     }
     /// <summary>A search box with its icon.</summary>
-    public static LineEdit Search(string placeholder, Action<string> changed) { var e = Input(placeholder, "", changed); e.RightIcon = Look.Icon("search", 14); e.ClearButtonEnabled = false; return e; }
+    public static LineEdit Search(string placeholder, Action<string> changed) { var e = Input(placeholder, "", changed); /* a line of text never tints its icon */ e.RightIcon = Look.Icon("search", 14, Look.Light ? "#6b5b3e" : "#fff"); e.ClearButtonEnabled = false; return e; }
     /// <summary>A label over a control.</summary>
     public static VBoxContainer Field(string label, Control control) => Col(5, Caps(label), control);
 

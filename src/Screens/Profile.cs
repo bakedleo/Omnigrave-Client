@@ -211,7 +211,7 @@ public partial class Profile : Screen
         var (id, game) = (d["id"].Str, d["game"].Str);
         var known = !Session.Game(game).None;
         PanelContainer Bar(params Control?[] parts) => Ui.Panel(null, Ui.Pad(Ui.Flow(10, parts), 12, 8)).Do(x => x.SizeFlagsVertical = SizeFlags.ShrinkBegin);
-        var title = Ui.Text(DuelText.Game(game), null, 13, 700, cut: true).Do(l => l.CustomMinimumSize = new(110, 32));
+        var title = Ui.Text(DuelText.Game(game), null, 13, 700, cut: true).Do(l => l.CustomMinimumSize = new(76, 32));
         if (_profile["mine"].Bool)
             _detail.AddChild(Bar(title, known ? Ui.Button("Edit Deck", () => Route.Go($"/{game}/deck/{id}")) : null,
                 _profile["settings"]["view"].Int > 0 ? Ui.Button("Share Deck", () => { _sharing = !_sharing; Detail(); }, primary: true) : Ui.Button("Enable Sharing", () => { _editing = true; Draw_(); })));
