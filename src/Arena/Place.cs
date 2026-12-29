@@ -27,6 +27,7 @@ public abstract class Place
         Known["moonwell"] = () => new Moonwell();
         Known["cinder"] = () => new Cinder();
         Known["pearlwater"] = () => new Pearlwater();
+        Known["corsair"] = () => new Corsair();
     }
     public static Place? Of(string id) => Known.TryGetValue(id, out var make) ? make() : null;
 }

@@ -68,7 +68,7 @@ static class Tide
         return m;
     }
 
-    static void Wet(ShaderMaterial m) { m.SetShaderParameter("tide_noise", Noise); m.SetShaderParameter("tide_cells", Walls); }
+    public static void Wet(ShaderMaterial m) { m.SetShaderParameter("tide_noise", Noise); m.SetShaderParameter("tide_cells", Walls); }
 
     /// <summary>Gives the pictures and other values to what the data built with a surface of ours.</summary>
     public static void Dress(Node scenery, Action<ShaderMaterial> more)
