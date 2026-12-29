@@ -37,8 +37,8 @@ public partial class CreateLobby : PanelContainer
     }
 
     int _was = -1;
-    /// <summary>All in a row, the button below, or each part on its own.</summary>
-    int Wide_ => Size.X >= 760 ? 2 : Size.X >= 480 ? 1 : 0;
+    /// <summary>All in a row, the button below, or each part on its own. On Home they stand under each other, whatever the width.</summary>
+    int Wide_ => _home ? App.It.Size.X is > 600 and <= 900 && Size.X >= 480 ? 1 : 0 : Size.X >= 760 ? 2 : Size.X >= 480 ? 1 : 0;
 
     void Build()
     {
@@ -56,10 +56,12 @@ public partial class CreateLobby : PanelContainer
         List<(string, string)> kinds = [("anyone", "Public"), ("password", "Private"), ("invite", "Invite Only")];
         if (bots) kinds.Add(("bot", "Bot"));
         var kind = Ui.Choice(kinds, _kind, k => _kind = k, true);
-        foreach (var b in kind.FindChildren("*", "Button", true, false).OfType<Button>()) { b.Disabled = mine; foreach (var s in new[] { "normal", "hover", "pressed", "disabled" }) b.AddThemeStyleboxOverride(s, Tight(b, s)); }
+        foreach (var b in kind.FindChildren("*", "Button", true, false).OfType<Button>()) { b.Disabled = mine; foreach (var s in new[] { "normal", "hover", "pressed", "disabled" }) b.AddThemeStyleboxOverride(s, Tight(b, mine && s == "disabled" && b.ButtonPressed ? "pressed" : s)); if (mine && b.ButtonPressed) b.AddThemeColorOverride("font_disabled_color", Look.Gold2); }
         var go = mine ? Ui.Button(_mine["phase"].Str == "waiting" ? "Return to Lobby" : "Return to Duel", () => Route.Go(Rooms.At(_mine)), primary: true) : Ui.Button("Create Lobby", Create, primary: true);
         go.CustomMinimumSize = new(145, go.CustomMinimumSize.Y);
-        Control nameField = Ui.Field("Lobby Name", name).Grow(), kindField = Ui.Field("Lobby Type", kind).Grow(false, 1.3f);
+        // Home has no room for the two labels unless the window is high. A phone held sideways keeps them.
+        var bare = _home && App.It.Size.Y is > 500 and <= 1000;
+        Control nameField = bare ? Ui.Col(name).Grow() : Ui.Field("Lobby Name", name).Grow(), kindField = bare ? Ui.Col(kind).Grow(false, 1.3f) : Ui.Field("Lobby Type", kind).Grow(false, 1.3f);
         if (mine) nameField.Modulate = kindField.Modulate = new(1, 1, 1, .5f);
         go.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         var last = Ui.Row(8).With(_more);
