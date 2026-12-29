@@ -194,6 +194,11 @@ static class Devtools
                     }
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
+                case "card": // card KEY: taps the card or pile with this key; "me-" at its start stands for the own seat
+                    if ((Route.Now as Duel.DuelScreen) is not { Table: { } mat } here) break;
+                    if (mat.Anchor(line[5..].Replace("me-", here.Me + "-")) is not { } spot2) { GD.Print("no ", line); break; }
+                    foreach (var down in new bool?[] { null, true, false }) { var p2 = spot2.GetCenter() * App.Scale; Input.ParseInputEvent(down is { } d2 ? new InputEventMouseButton { Position = p2, GlobalPosition = p2, ButtonIndex = MouseButton.Left, Pressed = d2, ButtonMask = d2 ? MouseButtonMask.Left : 0 } : new InputEventMouseMotion { Position = p2, GlobalPosition = p2 }); await Wait(.08); }
+                    break;
                 case "arena": // arena ID QUALITY [mini]: another arena or quality, as in the settings
                     (Settings.Arena, Settings.Quality, Settings.Mini) = (w[1], (int)N(2), w.Length > 3);
                     Settings.Save();

@@ -115,6 +115,11 @@ public partial class TableView
         var off = Layout.Slots.Select(s => (Slot: s, Off: (Eye.OnTable(Eye.OnScreen(new(s.X, s.Y, 0))) - new Vector3(s.X, s.Y, 0)).Length())).OrderByDescending(s => s.Off).ToList();
         var open = Layout.Slots.Where(s => s.Index >= 0).Select(s => new Spot(s.Zone, s.Index, s.Side == 0 ? 1 : s.Side)).ToList();
         var wrong = open.Count(s => WhereOnScreen(s) is not { } p || PlaceAt(p, open)?.Is(s) != true);
+        // Outlines that lie on each other.
+        var all = Layout.Slots.Select(s => (Slot: s, Size: Drawn(s))).ToList();
+        for (var i = 0; i < all.Count; i++) for (var j = i + 1; j < all.Count; j++)
+            if (Math.Min((all[i].Size.W + all[j].Size.W) / 2 - Math.Abs(all[i].Slot.X - all[j].Slot.X), (all[i].Size.H + all[j].Size.H) / 2 - Math.Abs(all[i].Slot.Y - all[j].Slot.Y)) is > -.03f and var deep)
+                GD.Print($"aims overlap {all[i].Slot.Zone} {all[i].Slot.Index} side {all[i].Slot.Side} and {all[j].Slot.Zone} {all[j].Slot.Index} side {all[j].Slot.Side}: {deep:0.00}");
         return $"{off.Count} places, {wrong} of {open.Count} wrong, worst {off[0].Slot.Zone} {off[0].Slot.Index} side {off[0].Slot.Side}: {off[0].Off:0.0000} off";
     }
 

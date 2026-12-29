@@ -42,6 +42,7 @@ public sealed partial class FowRules : DuelGame
     void Mirror(List<int> picks) { if (Duel.Picks.SequenceEqual(picks)) return; var all = picks.ToList(); Duel.Picks.Clear(); Duel.Picks.AddRange(all); }
 
     public override string Back => FowFaces.Back;
+    public override float AskRoom => 126;
 
     // ---- boards ----
     static List<(string Kind, J Payload)> Told(List<J> news) => [.. news.Select(e => (e["kind"].Str, e["payload"]))];
@@ -201,8 +202,9 @@ public sealed partial class FowRules : DuelGame
         if (seen is not null) Look(seen);
         if (offers.TryGetValue(card, out var options)) Card(card, options, at);
         else if (Together(card) != "") { _menu = []; Duel.OpenMenu(card, at); }
+        else if (key == StoneDeck && D.Call is not null && _piles.ContainsKey(key)) Duel.OpenMenu(key, at);
         else if (_piles.TryGetValue(key, out var pile)) Duel.OpenPile(pile.Seat, pile.Pile);
-        else if (key == Me + "-Stone deck" && D.Call is { } call) D.Choose(call);
+        else if (key == StoneDeck && D.Call is { } call) D.Choose(call);
     }
     List<FowOption>? _menu;
     void Card(string key, List<FowOption> options, Vector2 at)
@@ -218,8 +220,14 @@ public sealed partial class FowRules : DuelGame
         if (options.Count == 1) D.Choose(options[0]); else { _menu = options; Duel.OpenMenu(key, at + new Vector2(36, 0)); }
         return true;
     }
-    public override string MenuName(string key) => D.Board?.Find(key)?.Name ?? "Card";
-    public override IEnumerable<Control> Menu(string key) => FowPanels.Menu(D, key, _menu ?? [], D.Choose).Concat(StackRow(key));
+    string StoneDeck => Me + "-Stone deck";
+    IEnumerable<Control> Stones()
+    {
+        if (D.Call is { } call) yield return Duel.MenuLine("Call Stone", () => D.Choose(call));
+        if (_piles.TryGetValue(StoneDeck, out var pile)) yield return Duel.MenuLine("View Deck", () => { Duel.CloseFocus(); Duel.OpenPile(pile.Seat, pile.Pile); });
+    }
+    public override string MenuName(string key) => key == StoneDeck ? "Stone Deck" : D.Board?.Find(key)?.Name ?? "Card";
+    public override IEnumerable<Control> Menu(string key) => key == StoneDeck ? Stones() : FowPanels.Menu(D, key, _menu ?? [], D.Choose).Concat(StackRow(key));
 
     // ---- the preview ----
     void Look(FowSeen c) => Duel.Show(c, D.Board?.Pay is not null || D.Board?.Choices.Count > 0 ? null : c.Name);
