@@ -37,6 +37,24 @@ public partial class DuelScreen
         }
     }
 
+    /// <summary>The player put the preview away: the table takes the whole window, and only the tools, the pass choices and the phases stay, at the top right.</summary>
+    static bool _railAway;
+    bool RailAway => _railAway && !Kept;
+    void Bare()
+    {
+        _orderHead = Ui.Row(0);
+        _foot = Ui.Col(0);
+        var box = Boxed(LookTheme.Pad(new CutBox(), 1, 1), Ui.Col(0, Boxed(LookTheme.Pad(new StyleBoxEmpty(), 11, 0), _orderHead).High(34), _foot));
+        box.MouseFilter = MouseFilterEnum.Stop;
+        box.AnchorLeft = box.AnchorRight = 1; box.GrowHorizontal = GrowDirection.Begin;
+        box.OffsetLeft = box.OffsetRight = -12; box.OffsetTop = 12;
+        box.CustomMinimumSize = new(RailWide, 0);
+        _field.AnchorRight = 1;
+        _hud.AddChild(box);
+    }
+    /// <summary>Hides the preview or shows it again.</summary>
+    void PutRailAway() { _railAway = !_railAway; this.Clear(); Frame(); Seat(); _dirty = true; }
+
     /// <summary>What stands beside the rail and takes the rest of the window's width.</summary>
     readonly List<Control> _besideRail = [];
     Control? _grip;

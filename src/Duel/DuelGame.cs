@@ -150,6 +150,8 @@ public abstract class DuelGame
     public virtual IEnumerable<Control> ArenaRows() => [];
     /// <summary>Escape: close what only the game has open. True when there was something.</summary>
     public virtual bool Close() => false;
+    /// <summary>The right mouse button was clicked, on the table or beside it. True: something was taken back.</summary>
+    public virtual bool TakeBack() => false;
     /// <summary>A key the screen has no use for.</summary>
     public virtual bool KeyDown(Key key) => false;
 }
