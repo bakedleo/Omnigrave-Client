@@ -25,6 +25,9 @@ public class CardGame(string id)
     /// <summary>The line under a deck's name, for a game that writes it anew.</summary>
     public virtual string DeckLine(J deck) => deck["line"].Str;
 
+    /// <summary>What the player's style of card adds to the path of a card's picture (see <see cref="Art.Dressed"/>).</summary>
+    public virtual string Dress => "";
+
     /// <summary>The game's import window over the list of decks. Null: only Omnigrave's own deck files.</summary>
     public virtual Action? Import(Action done) => null;
     /// <summary>One deck as a file other programs read: its ending, such as ".ydk", and its text.</summary>
@@ -77,9 +80,9 @@ public static class Games
     // One line for each game.
     static readonly Dictionary<string, Func<CardGame>> Lines = new()
     {
-        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
         ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
         ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
+        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
     };
     static readonly Dictionary<string, CardGame> Made = [];
     public static CardGame For(string id) => Made.TryGetValue(id, out var had) ? had : Made[id] = Lines.TryGetValue(id, out var make) ? make() : new CardGame(id);

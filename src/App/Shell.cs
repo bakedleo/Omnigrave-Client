@@ -65,6 +65,7 @@ public partial class Shell : Control
         _stage.Show(s?.Stage ?? Screen.Behind.Whole);
         // A phone gives a duel the whole window.
         _head.Visible = s is not { Full: true };
+        _head.AddThemeStyleboxOverride("panel", s is Duel.DuelScreen ? LookTheme.Flat(Look.Bg0) : new StyleBoxEmpty());
         if (Tools.GetParent() is { } at) at.RemoveChild(Tools);
         _head.Clear();
         var w = App.It.Size.X;

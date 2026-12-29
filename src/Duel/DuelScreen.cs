@@ -266,6 +266,7 @@ public partial class DuelScreen : Screen
     {
         if (Offline || View.None || Watching || Over is not null) return;
         _prompt = p; Picks = []; Focus = null;
+        _marked = false;
         if (!Rules.Asked(p) && _prompt == p) { if (Laid is not null) { Laid = null; Table?.PutBack(); } }
         Change();
     }
