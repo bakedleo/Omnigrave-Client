@@ -287,6 +287,13 @@ sealed class ArenaBuilder(ArenaData a, int quality)
 
     MeshInstance3D Mesh(Lump l)
     {
+        var node = new MeshInstance3D { Mesh = Shape(l, false), CastShadow = l.Cast ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
+        if (l.Moves) node.CustomAabb = new Aabb(new(-90, -90, -30), new(180, 180, 90));
+        return node;
+    }
+
+    ArrayMesh Shape(Lump l, bool many)
+    {
         var arrays = new Godot.Collections.Array();
         arrays.Resize((int)Godot.Mesh.ArrayType.Max);
         arrays[(int)Godot.Mesh.ArrayType.Vertex] = CollectionsMarshal.AsSpan(l.At);
@@ -301,10 +308,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         foreach (var v in l.At) box = box.Expand(v);
         var flags = l.Moves ? Custom : Custom & (0xff << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift);
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: (Godot.Mesh.ArrayFormat)((long)(uint)flags | (box.GetLongestAxisSize() < 60 ? (long)Godot.Mesh.ArrayFormat.FlagCompressAttributes : 0)));
-        mesh.SurfaceSetMaterial(0, Material(l.M, l.Moves, false, l.Own));
-        var node = new MeshInstance3D { Mesh = mesh, CastShadow = l.Cast ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
-        if (l.Moves) node.CustomAabb = new Aabb(new(-90, -90, -30), new(180, 180, 90));
-        return node;
+        mesh.SurfaceSetMaterial(0, Material(l.M, l.Moves, many, l.Own));
+        return mesh;
     }
 
     MultiMeshInstance3D Many(J p, J m, int mesh, int n)
@@ -329,10 +334,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         }
         foreach (var (k, v) in keep) _lumps[k] = v;
         for (var i = 0; i < l.At.Count * 4; i++) l.Kind.Add(0);
-        var shape = Mesh(l);
-        var one = (ArrayMesh)shape.Mesh;
-        shape.QueueFree();
-        one.SurfaceSetMaterial(0, Material(m, false, true, l.Own));
+        // Held from the start: read back from a node, a collection at that moment could take it away (seen as a crash).
+        var one = Shape(l, true);
         var from = a.Read<float>(p["many"][0].Int, n * 16);
         var to = new float[n * 20];
         var world = World(p["world"].Floats);
