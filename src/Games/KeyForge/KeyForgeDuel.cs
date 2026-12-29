@@ -244,7 +244,7 @@ sealed class KeyForgeDuel : DuelGame
         {
             var c = _byKey.GetValueOrDefault(o.Target);
             var name = c is null ? o.Label : _cards.NameOf(c) is { Length: > 0 } n ? n : o.Label;
-            return new Choice(asked.Options.Find(x => x.Id == o.Id)!, PictureOf(_cards.Find(c?.Id)), order && o.Label != name ? $"{name}\n{o.Label}" : name, order ? "" : B.PlaceOf(o.Target, Me), Face(c, Me), o.Target);
+            return new Choice(asked.Options.Find(x => x.Id == o.Id)!, PictureOf(_cards.Find(c?.Id)), order && !o.Label.StartsWith(name) ? $"{name}\n{o.Label}" : order ? o.Label : name, order ? "" : B.PlaceOf(o.Target, Me), Face(c, Me), o.Target);
         })], [.. p.Buttons.Select(b => asked.Options.Find(x => x.Id == b.Id)!)], p is { Max: 1, Min: 0 } && !p.Buttons.Any(), tall: 168);
     }
     /// <summary>In play, or in this seat's own hand: chosen on the table itself.</summary>
