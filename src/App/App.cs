@@ -24,6 +24,13 @@ public partial class App : Control
 
     public override void _EnterTree() => It = this;
 
+    /// <summary>Godot can wait forever inside its own shutdown, which would leave a closed app running. All that is kept has been written by now.</summary>
+    public override void _ExitTree()
+    {
+        Screens.AccountCrash.Stop();
+        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(3000); System.Diagnostics.Process.GetCurrentProcess().Kill(); }) { IsBackground = true }.Start();
+    }
+
     public override async void _Ready()
     {
         Settings.Load();

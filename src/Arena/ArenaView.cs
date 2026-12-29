@@ -145,9 +145,10 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             switch (p["kind"].Str)
             {
                 case "one" or "many":
-                    var mesh = quality == 0 && p.Has("low") ? p["low"].Int : p["mesh"].Int;
-                    if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
+                    // Medium takes the coarse shape too where many of the fine one would be a crowd.
+                    var mesh = p.Has("low") && (quality == 0 || quality == 1 && p["low"].Int >= 0 && n * a.Meshes[p["mesh"].Int].Indices > 24000) ? p["low"].Int : p["mesh"].Int;
+                    if (mesh < 0) break;
                     // Medium: woods and boulders away from the table are made of the lighter shapes too.
                     if (quality == 1 && p["low"].Int > 0 && p["zone"].Str != "near" && n * a.Meshes[mesh].Indices > 12000) mesh = p["low"].Int;
                     if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
