@@ -142,7 +142,7 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Math.Clamp(r.Size.X * .14f, 154, 195) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
-        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.14f : 1;
+        Table.HandScale = Form == "tall" ? Kept ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
     }
@@ -388,6 +388,7 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
+                b.CustomMinimumSize = new(inside.GetCombinedMinimumSize().X + 8, b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };

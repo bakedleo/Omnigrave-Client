@@ -91,6 +91,8 @@ public abstract class DuelGame
     public virtual int Life(int seat) => 0;
     public virtual int FullLife => 8000;
     public virtual string LifeName => "LP";
+    /// <summary>How the duel stands, in a replay's title: the viewer's side first.</summary>
+    public virtual string Score => $"{Life(Me):N0} · {Life(1 - Me):N0} {LifeName}";
     /// <summary>Below the life in a player's plate. Return true when the game fills the whole plate itself, life included.</summary>
     public virtual bool Plate(int seat, VBoxContainer box) => false;
     /// <summary>A plate that stays between paints, for one with motion of its own: the whole of it, name included. The game keeps it and brings it up to date here. `time`: what is left on the clock, or empty.</summary>

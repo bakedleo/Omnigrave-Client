@@ -182,12 +182,13 @@ public partial class DuelScreen
         Button _play = null!;
         Label _count = null!;
         VBoxContainer _said = null!;
-        readonly List<Button> _speeds = [];
+        /// <summary>Holds "Why?" on an upright phone, so that the table keeps its size while it plays.</summary>
+        HBoxContainer? _ask;
         void Controls(bool phone)
         {
             _log = phone ? null : _log;
             if (_form != "low") _about = null;
-            _lines = null; _marked_ = -2; _speeds.Clear();
+            _lines = null; _marked_ = -2; _ask = null;
             var low = _form == "low";
             var high = App.Touch ? 44 : 32;
             _bar = new TimeLine { CustomMinimumSize = new(0, App.Touch ? 36 : 26), Go = Jump };
@@ -206,7 +207,7 @@ public partial class DuelScreen
             var steps = Ui.Row(2, Word(false), Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1)), Word(true));
             var speed = Ui.Choice([(1f, "1x"), (2f, "2x"), (4f, "4x")], _speed, s => _speed = s);
             speed.SizeFlagsHorizontal = SizeFlags.Fill;
-            if (phone) _controls.With(steps, Ui.Row(8, speed, Ui.Space(), _count)); else _controls.With(Ui.Row(8, steps, speed, Ui.Space(), _count));
+            if (phone) _controls.With(steps, Ui.Row(8, speed, _ask = Ui.Row(0), Ui.Space(), _count)); else _controls.With(Ui.Row(8, steps, speed, Ui.Space(), _count));
         }
 
         string Result => _replay["winner"].IsNumber ? _replay["winner"].Int == _replay["seat"].Int ? "Won" : "Lost" : "Draw";
@@ -223,10 +224,10 @@ public partial class DuelScreen
                 var names = Ui.Text(string.Join(" vs ", _replay["players"].Strings), Look.Gold2, 13, 700, cut: _form != "wide" && _form != "");
                 var chip = Ui.Chip(Result, Result == "Won" ? Ui.Tone.Good : Result == "Lost" ? Ui.Tone.Bad : Ui.Tone.Plain).Do(c => c.SizeFlagsVertical = SizeFlags.ShrinkCenter);
                 var step = Ui.Text(Step, Look.Muted, 12, 600);
-                var life = Board is null || _form == "" || _form == "wide" ? null : Ui.Text($"{Rules.Life(Me):N0} · {Rules.Life(1 - Me):N0} {Rules.LifeName}", Look.Muted, 12, 600);
+                var life = Board is null ? null : Ui.Text(Rules.Score, Look.Muted, 12, 600);
                 if (_about is not null) _about.With(names, Ui.Row(8, chip, Ui.Space(), step), life);
                 else if (_form == "tall") _title.With(names.Grow(), chip, Ui.Col(0, step, life).Do(c => c.Alignment = BoxContainer.AlignmentMode.Center));
-                else _title.With(names, chip, Ui.Space(), step);
+                else _title.With(names, chip, Ui.Space(), step, life);
             }
             if (_missing != "" && (_empty is null || !IsInstanceValid(_empty) || _empty.GetParent() != _hud))
             {
@@ -265,8 +266,8 @@ public partial class DuelScreen
             {
                 // A phone has no log: the reason of the move that is shown.
                 var from = _at > 0 ? _frames[_at - 1]["lastSeq"].Long : -1;
-                _said.Clear();
-                if (_lines.Where(l => l.Seq > from && l.Seq <= last && _why.ContainsKey(l.Seq)).Select(l => _why[l.Seq]).FirstOrDefault() is { None: false } r) _said.AddChild(Why(r, -1));
+                _said.Clear(); _ask?.Clear();
+                if (_lines.Where(l => l.Seq > from && l.Seq <= last && _why.ContainsKey(l.Seq)).Select(l => _why[l.Seq]).FirstOrDefault() is { None: false } r) _said.AddChild(Why(r, -1, _ask));
                 return;
             }
             foreach (var row in _log.GetChildren().OfType<Line_>()) if (row.Mark(row.Seq == shown, row.Seq > shown)) Callable.From(() => { if (IsInstanceValid(row)) _logBox?.EnsureControlVisible(row); }).CallDeferred();
@@ -284,14 +285,15 @@ public partial class DuelScreen
         }
 
         /// <summary>"Why?" on a bot's move, and the reason under it once it is open.</summary>
-        Control Why(J r, long seq)
+        Control Why(J r, long seq, Control? aside = null)
         {
             var col = Ui.Col(3);
             void Fill()
             {
                 col.Clear();
                 var open = _told.Contains(seq);
-                col.AddChild(Ui.Button("Why?", () => { if (!_told.Remove(seq)) _told.Add(seq); Callable.From(Fill).CallDeferred(); }, size: Omnigrave.Step.Small).Do(b => { b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (open) b.AddThemeColorOverride("font_color", Look.Gold2); }));
+                aside?.Clear();
+                (aside ?? col).AddChild(Ui.Button("Why?", () => { if (!_told.Remove(seq)) _told.Add(seq); Callable.From(Fill).CallDeferred(); }, size: Omnigrave.Step.Small).Do(b => { b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; if (aside is not null) b.CustomMinimumSize = new(64, 44); b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (open) b.AddThemeColorOverride("font_color", Look.Gold2); }));
                 if (!open) return;
                 var others = r["others"].IsList ? string.Join(", ", r["others"].Strings) : "";
                 col.AddChild(Boxed(LookTheme.Pad(new StyleBoxFlat { BgColor = Look.Wash, BorderColor = Look.Gold, BorderWidthLeft = 2 }, 8, 5), Ui.Col(2, Ui.Lines(r["text"].Str, null, 12), others == "" ? null : Ui.Lines("Or: " + others, Look.Muted, 12))));

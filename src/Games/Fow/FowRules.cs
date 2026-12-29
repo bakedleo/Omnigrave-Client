@@ -21,6 +21,7 @@ public sealed class FowRules : DuelGame
     static bool Flag(string name, bool normal) => Settings.More.GetValueOrDefault("fow." + name, normal ? "1" : "0") == "1";
     static void Flag(string name, Action then, bool on) { Settings.More["fow." + name] = on ? "1" : "0"; Settings.Save(); then(); }
 
+    public override float RailWide(float w) => Math.Clamp(w * .185f, App.Touch ? 276 : 266, 340);
     public override async Task Load()
     {
         var cards = FowCatalog.Load();
