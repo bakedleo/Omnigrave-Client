@@ -211,7 +211,7 @@ public partial class CardTile : Control
         DrawMultilineString(font, new(6, Math.Max(size + 6, (f.Y - high) / 2 + size)), Title, HorizontalAlignment.Center, f.X - 12, size, (int)(f.Y / (size * 1.3f)), Look.Text);
     }
 
-    Rect2 PlusBox { get { var f = Face; var s = App.Touch ? 34 : 26; return new(f.X - 4 - s, f.Y - 4 - s, s, s); } }
+    Rect2 PlusBox { get { var f = Face; var s = App.Touch ? (f.X < 100 ? 30 : 34) : 26; return new(f.X - 4 - s, f.Y - 4 - s, s, s); } }
 
     void Over()
     {
