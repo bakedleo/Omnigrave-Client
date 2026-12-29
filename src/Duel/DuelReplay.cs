@@ -148,7 +148,7 @@ public partial class DuelScreen
 
             // The rail holds the card and the log.
             _rail!.Clear();
-            _orderHead = null; _order = null; _section = null; _foot = null;
+            _orderHead = null; _order = null; _section = null; _foot = null; _logLines = null; _logScroll = null;
             _cardHead = Ui.Row(4); _card = Ui.Col(5);
             _log = Ui.Col(0);
             _logBox = Ui.Scroll(_log);

@@ -44,7 +44,7 @@ public partial class DeckArt : TextureRect
 
     public async void Show(string game, J deck, string size = "small")
     {
-        var key = $"{game} {size} {deck["id"].Str} {deck["cover"].Str} {deck["rev"].Str} {deck["name"].Str}{Games.For(game).Dress}";
+        var key = $"{game} {size} {deck["id"].Str} {deck["cover"].Str} {deck["rev"].Str} {deck["name"].Str}{Games.For(game).Dress} {Session.Game(game)["download"]["artVersion"].Str}";
         if (key == _key) return;
         _key = key;
         Material = CardShape.Of(game).Cut;

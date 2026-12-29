@@ -400,7 +400,9 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
+        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
     }
+    bool _seen;
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)
@@ -417,6 +419,7 @@ public partial class DuelScreen : Screen
     public override void _Process(double delta)
     {
         if (Form != _form && _started) { _form = Form; Omnigrave.App.It.Shell.Refresh(); this.Clear(); Frame(); Seat(); _dirty = true; }
+        WatchRail();
         if (_ready && Table is not null)
         {
             var now = Time.GetTicksMsec();
@@ -431,6 +434,8 @@ public partial class DuelScreen : Screen
         if (_marks && !_dirty && Rules is not null) Put(false);
         _marks = false;
         if (!_dirty) return;
+        // While a button is held down nothing is painted anew, or the press would be lost with it.
+        if (Input.IsMouseButtonPressed(MouseButton.Left) && GetViewport().GuiGetHoveredControl() is BaseButton { ToggleMode: false, ButtonPressed: true } held && IsAncestorOf(held)) return;
         _dirty = false;
         if (Rules is null) return;
         Rules.Changed();

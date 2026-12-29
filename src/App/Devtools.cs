@@ -10,6 +10,8 @@ static class Devtools
 {
     /// <summary>A run that plays a script or takes a picture.</summary>
     public static readonly bool On = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--script=") || a.StartsWith("--shot="));
+    /// <summary>The same on the machine that pictures are made on: it has no graphics card, but they should show what a player sees.</summary>
+    public static bool Pictures => On && OS.GetName() == "Linux";
 
     static CanvasLayer? _keys;
     /// <summary>A grey keyboard, and with --safe the notch and the home bar, over everything.</summary>
@@ -50,14 +52,20 @@ static class Devtools
             RenderingServer.RenderLoopEnabled = true; app.GetViewport().Disable3D = false;
             for (var i = 0; i < frames; i++) await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
-        foreach (var line in lines)
+        for (var row = 0; row < lines.Count; row++)
         {
+            var line = lines[row];
             var w = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (w.Length == 0 || w[0].StartsWith('#')) continue;
             float N(int i) => float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture);
             switch (w[0])
             {
                 case "go": Route.Go(w[1]); break;
+                case "more": // more FILE: waits until the file is there, plays its lines, and waits for the next one: a duel by hand
+                    while (!File.Exists(w[1])) await Wait(.1);
+                    lines.InsertRange(row + 1, [.. File.ReadAllLines(w[1]), line]);
+                    File.Delete(w[1]);
+                    break;
                 case "wait": await Wait(N(1)); break;
                 case "size": DisplayServer.WindowSetMinSize(default); app.GetTree().Root.MinSize = default; app.GetTree().Root.Mode = Window.ModeEnum.Windowed; app.GetTree().Root.Size = new((int)N(1), (int)N(2)); await Wait(.5); break;
                 case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
@@ -97,6 +105,18 @@ static class Devtools
                     for (var i = 1; i <= 12; i++) { Input.ParseInputEvent(new InputEventScreenDrag { Position = f.Lerp(t2, i / 12f), Relative = (t2 - f) / 12, Velocity = (t2 - f) * 2 }); await Wait(.03); }
                     Input.ParseInputEvent(new InputEventScreenTouch { Position = t2, Pressed = false });
                     await Wait(.6);
+                    break;
+                case "hold": // hold X Y FILE: a press that stays, pictured before it ends
+                    var on = new Vector2(N(1), N(2)) * App.Scale;
+                    foreach (var held in new[] { true, false })
+                    {
+                        Input.ParseInputEvent(new InputEventMouseButton { Position = on, GlobalPosition = on, ButtonIndex = MouseButton.Left, Pressed = held, ButtonMask = held ? MouseButtonMask.Left : 0 });
+                        await Wait(1);
+                        if (!held) break;
+                        await Draw(4);
+                        app.GetViewport().GetTexture().GetImage().SavePng(w[3]);
+                        GD.Print("shot ", w[3]);
+                    }
                     break;
                 case "press": // the first visible button with this text; waits for it up to 12 seconds. "A|B" takes either.
                 case "try": // the same, once and without complaint
@@ -175,9 +195,9 @@ static class Devtools
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "keyboard": Keys(N(1)); await Wait(.6); break; // keyboard POINTS: as if one came up; 0 takes it away
                 case "fields": // fields POINTS NAME: writes in every text field that shows, one after another, with a keyboard this high, and tells which it covers
-                    var all = app.FindChildren("*", "", true, false).OfType<Control>().Where(c => c is LineEdit { Editable: true } or TextEdit { Editable: true } && c.IsVisibleInTree()).ToList();
+                    var lots = app.FindChildren("*", "", true, false).OfType<Control>().Where(c => c is LineEdit { Editable: true } or TextEdit { Editable: true } && c.IsVisibleInTree()).ToList();
                     Keys(N(1));
-                    foreach (var c in all)
+                    foreach (var c in lots)
                     {
                         if (!GodotObject.IsInstanceValid(c) || !c.IsVisibleInTree()) continue;
                         c.GrabFocus();
@@ -214,8 +234,14 @@ static class Devtools
                     GD.Print($"away {w[1]}: {frames} pictures drawn meanwhile, {(Play.Open ? "connected" : "NOT connected")} after {Time.GetTicksMsec() - was} ms");
                     break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
-                case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
-                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); break; // set quality 0
+                case "stat": // memory: of the app, of the engine, of .NET (taken from the system / in use), of textures and of all else for drawing
+                    if (DisplayServer.GetName() != "headless") { var flat = app.GetViewport().Disable3D; await Draw(1); app.GetViewport().Disable3D = flat; await Draw(1); }
+                    static long Mb(double b) => (long)(b / (1 << 20));
+                    static double Of(RenderingServer.RenderingInfo k) => RenderingServer.GetRenderingInfo(k);
+                    var all = Device.Memory(); var net = GC.GetGCMemoryInfo().TotalCommittedBytes;
+                    GD.Print($"stat {string.Join(' ', w.Skip(1))}: {Mb(all)} MB, engine {Mb(OS.GetStaticMemoryUsage())}, .NET {Mb(net)} / {Mb(GC.GetTotalMemory(true))}, textures {Mb(Of(RenderingServer.RenderingInfo.TextureMemUsed))}, buffers {Mb(Of(RenderingServer.RenderingInfo.BufferMemUsed))}, held {Mb(Of(RenderingServer.RenderingInfo.VideoMemUsed))}, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+                    break;
+                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); break; // set quality 0
                 case "fps": // fps SECONDS: draws and tells the speed and the memory
                     await Draw(1);
                     Engine.MaxFps = 0;

@@ -62,9 +62,8 @@ public partial class App
     void Device(double delta)
     {
         var keys = Keyboard;
-        var foot = (Upright ? Safe.B : 0) + Shell.Low;
         if (_finger && Touch && (_held += delta) > .5 && _held - delta <= .5 && GetViewport().GuiGetHoveredControl() is { } on && (on is LineEdit { Editable: true } or TextEdit { Editable: true })) Edit(on);
-        if (keys == 0 && Lift == 0) { if (_said.OffsetBottom != -24 - foot) _said.OffsetBottom = -24 - foot; return; }
+        if (keys == 0 && Lift == 0) return;
         var field = Typing is { } f && IsAncestorOf(f) ? f : null;
         // The field is gone with its window, but iOS has not heard of it.
         _idle = keys > 0 && field is null ? _idle + delta : 0;
@@ -76,8 +75,8 @@ public partial class App
         var want = keys > 0 && field is not null ? Needed(field, Size.Y - keys) : 0;
         Lift = Math.Abs(want - Lift) < .75f ? want : Mathf.Lerp(Lift, want, 1 - (float)Math.Exp(-delta * 18));
         OffsetTop = OffsetBottom = -Lift;
-        // Messages stand over the keyboard.
-        _said.OffsetBottom = -24 - Math.Max(foot, keys - Lift);
+        // Messages stay where they are.
+        _said.OffsetTop = Safe.T + Shell.Bar + 8 + Lift;
     }
 
     /// <summary>How far up `field` has to go to stand above `line`: with the buttons under it where the whole panel has room, else alone.</summary>
@@ -97,7 +96,7 @@ public partial class App
         return Math.Clamp(low - line, 0, Math.Clamp(top - head, 0, It.Size.Y - line));
     }
 
-    public override void _Input(InputEvent e)
+    void Finger(InputEvent e)
     {
         var (down, at) = e switch
         {

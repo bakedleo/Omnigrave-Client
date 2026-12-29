@@ -76,18 +76,32 @@ public partial class DuelScreen
             b.AddChild(n);
         }
         var down = Vector2.Zero;
-        b.GuiInput += e =>
+        // A card held on a phone or tablet shows large, as one on the table does.
+        int presses = 0;
+        bool held = false, large = false;
+        void Let() { held = false; if (large) Big(null, default); }
+        b.TreeExiting += Let;
+        b.GuiInput += async e =>
         {
+            if (held && e is InputEventMouseMotion move && (move.GlobalPosition - down).Length() >= 9) Let();
             if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } m) return;
-            if (m.Pressed) { down = m.GlobalPosition; look?.Invoke(); }
-            else if ((m.GlobalPosition - down).Length() < 9) press();
+            if (!m.Pressed) { var was = large; Let(); large = false; if (!was && (m.GlobalPosition - down).Length() < 9) press(); return; }
+            down = m.GlobalPosition;
+            look?.Invoke();
+            if (_form == "" || look is null) return;
+            var now = ++presses;
+            (held, large) = (true, false);
+            await ToSignal(GetTree().CreateTimer(.35), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(b) || !b.IsInsideTree() || !held || now != presses || Viewed is null) return;
+            large = true;
+            Big(Viewed, b.GetGlobalRect());
         };
         b.MouseEntered += () => look?.Invoke();
         return b;
     }
 
     /// <summary>The window for answers that are cards off the table. `more` stands above the cards, such as a name search.</summary>
-    public Control Choose(string title, string about, List<Choice> cards, List<Option> loose, bool cancel, Control? more = null, float tall = 128)
+    public Control Choose(string title, string about, List<Choice> cards, List<Option> loose, bool cancel, Control? more = null, float tall = 128, string no = "Cancel")
     {
         var p = Prompt!;
         // Held sideways a phone has room for one row of small cards.
@@ -101,7 +115,7 @@ public partial class DuelScreen
         var foot = Ui.Row(6, Ui.Space());
         foreach (var o in loose) foot.AddChild(Ui.Button(TitleCase(o.Label), () => Choose(o)));
         if (p.Many) foot.AddChild(Ui.Button("OK", () => Send(), primary: true).Do(b => b.Disabled = Picks.Count < p.Min));
-        if (cancel) foot.AddChild(Ui.Button("Cancel", () => Send()));
+        if (cancel) foot.AddChild(Ui.Button(no, () => Send()));
         var w = Floating(title, body, foot.GetChildCount() > 1 ? foot : null, 340, p.Many ? Ui.Text($"{Picks.Count} / {p.Max}", Look.Gold, 13, 700) : null, about == "" ? null : Ui.Text(about, Look.Muted, 12),
             Ui.IconButton(_tucked ? "up" : "down", _tucked ? "Show" : "Hide", () => { _tucked = !_tucked; Change(); }, Step.Small, "Ghost"));
         // Tucked away, the table can be looked at.
@@ -110,12 +124,12 @@ public partial class DuelScreen
     }
     bool _tucked;
 
-    /// <summary>The window of a pile: its cards newest first, in a chosen order.</summary>
-    public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look)
+    /// <summary>The window of a pile: its cards newest first, in a chosen order. `foot`: the answers of a question about them.</summary>
+    public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look, Control? foot = null)
     {
         var tall = _form is "tall" or "low" ? 118f : 142f;
         var body = Cards(cards.Select((c, i) => ChoiceCard(c.Image, c.Face, c.Name, "", tall, 0, c.Picked, c.Ready, () => pick(c.Key, GetGlobalMousePosition()), () => look(i))), tall);
-        return Floating(title, body, null, 340, Ui.Text(cards.Count.ToString(), Look.Gold, 13, 700), sorts.Count == 0 ? null : Ui.Select(sorts.Select(s => (s.Id, s.Name)), sort, resort).Do(s => { s.SizeFlagsHorizontal = SizeFlags.Fill; s.CustomMinimumSize = new(104, 28); }),
+        return Floating(title, body, foot, 340, Ui.Text(cards.Count.ToString(), Look.Gold, 13, 700), sorts.Count == 0 ? null : Ui.Select(sorts.Select(s => (s.Id, s.Name)), sort, resort).Do(s => { s.SizeFlagsHorizontal = SizeFlags.Fill; s.CustomMinimumSize = new(104, 28); }),
             Ui.IconButton("x", "Close", () => { Pile = null; Change(); }, Step.Small, "Ghost"));
     }
 
@@ -161,10 +175,9 @@ public partial class DuelScreen
     Control LogWindow()
     {
         var lines = Ui.Col(2);
-        foreach (var e in Log) if (Rules.Line(e) is { } l) lines.AddChild(l.Turn ? Ui.Pad(Ui.Caps(l.Text, Look.Gold), 0, 5, 0, 1) : Ui.Lines(l.Text, Look.Muted, 12));
+        AddLines(lines, 0);
         var scroll = Ui.Scroll(Ui.Pad(lines, 12, 8));
-        var score = _state["bestOf"].IntOr(1) > 1 ? Ui.Text($"G{View["game"].Int} · {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Gold, 12, 600) : null;
-        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Title("Duel Log", 13), score, Ui.Space(), Ui.IconButton("x", "Close Log", () => { _logOpen = false; Change(); }, Step.Small, "Ghost"))), scroll.Grow(true)));
+        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Title("Duel Log", 13), Games(), Ui.Space(), Ui.IconButton("x", "Close Log", () => { _logOpen = false; Change(); }, Step.Small, "Ghost"))), scroll.Grow(true)));
         var r = Area();
         var phone = _form is "tall" or "low";
         var size = phone ? new Vector2(r.Size.X, r.Size.Y * .55f) : new(Math.Min(390, r.Size.X * .5f), r.Size.Y * .44f);
@@ -229,11 +242,13 @@ public partial class DuelScreen
 
     // ---- the held card of a phone ----
     Control? _big;
-    void Hold(string key, bool on)
+    void Hold(string key, bool on) => Big(on ? Rules.LookAt(key) : null, Table?.Anchor(key) ?? new Rect2(App.It.Size / 2, Vector2.One));
+    /// <summary>A card held shows large on the side away from it, until it is let go.</summary>
+    void Big(object? card, Rect2 a)
     {
         if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
         _big = null;
-        if (!on || Rules.LookAt(key) is not { } card) return;
+        if (card is null) return;
         var r = App.Clear;
         var box = Ui.Col(5);
         Rules.Preview(box, card);
@@ -249,7 +264,6 @@ public partial class DuelScreen
             for (var i = 0; i < 2; i++) { p.Size = new(wide, 0); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(p)) return; }
             var high = Math.Min(p.GetCombinedMinimumSize().Y, r.Size.Y - 24);
             p.Size = new(wide, high);
-            var a = Table?.Anchor(key) ?? new Rect2(r.GetCenter(), Vector2.One);
             var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.GetCenter().X ? r.Size.X - wide - 12 : 12;
             p.Position = r.Position + new Vector2(x, _form == "tall" ? a.GetCenter().Y > r.GetCenter().Y ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
             p.Modulate = Colors.White;
