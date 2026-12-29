@@ -130,8 +130,8 @@ static class DeckBack
         var g = Games.For(game);
         var tall = CardShape.Of(game).Tall;
         string File_(string path) => $"/content/games/{game}/{Session.Game(game)["version"].Str}/{path}";
-        var size = new Vector2(220, MathF.Round(220 * tall));
-        if (App.It.Size.Y < 560) size *= Math.Max(.4f, (App.It.Size.Y - 200) / size.Y);
+        Vector2 Room() { var full = new Vector2(220, MathF.Round(220 * tall)); return App.It.Size.Y < 560 ? full * Math.Clamp((App.It.Size.Y - 200) / full.Y, .4f, 1) : full; }
+        var size = Room();
         Image? picture = null;
         var spot = new Vector2(.5f, .5f);
         var art = new CardArt(DeckBook.BackOf(id) ?? File_(g.CardBack!)) { StretchMode = TextureRect.StretchModeEnum.Scale, Material = CardShape.Of(game).Cut, CustomMinimumSize = size };
@@ -154,6 +154,10 @@ static class DeckBack
             standard?.Hide();
             Lay();
         }
+        // A turned phone has another height.
+        void Turn() { size = Room(); art.CustomMinimumSize = frame.CustomMinimumSize = size; Lay(); }
+        frame.TreeEntered += () => App.It.Resized += Turn;
+        frame.TreeExiting += () => App.It.Resized -= Turn;
         // Dragging moves the part of the picture that shows.
         frame.GuiInput += e =>
         {
