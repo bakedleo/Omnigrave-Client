@@ -216,7 +216,8 @@ public partial class TableView
         }
         if (was && pressed is not null) { Held?.Invoke(pressed.Key, false); Hover(null); return; }
         if (_moved) { if (App.Touch) Hover(null); return; }
-        if (pressed is not null && pressed == At(p)) { Picked?.Invoke(pressed.Key, p); if (App.Touch) Hover(null); return; }
+        // It may have moved on between press and release: what was pressed counts.
+        if (pressed is not null && _cards.GetValueOrDefault(pressed.Key) == pressed) { Picked?.Invoke(pressed.Key, p); if (App.Touch) Hover(null); return; }
         if (PlaceAt(p, _laid.Open) is { } s) { _aim = null; Placed?.Invoke(new(s.Zone, s.Index, s.Side == 0 ? 1 : s.Side)); return; }
         Missed?.Invoke();
     }
