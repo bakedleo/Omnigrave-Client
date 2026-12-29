@@ -8,6 +8,9 @@ namespace Omnigrave;
 /// </summary>
 static class Devtools
 {
+    /// <summary>A run that plays a script or takes a picture.</summary>
+    public static readonly bool On = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--script=") || a.StartsWith("--shot="));
+
     public static async void Start(App app)
     {
         var args = OS.GetCmdlineUserArgs();
@@ -18,7 +21,7 @@ static class Devtools
         if (Arg("script") is { } script) lines.AddRange(File.ReadAllLines(script));
         if (Arg("shot") is { } shot) lines.AddRange([$"wait {Arg("wait") ?? "3"}", "shot " + shot, "quit"]);
         // Nothing is drawn while a script waits, only what a picture needs: drawing is slow without a graphics card.
-        var still = lines.Count > 0;
+        var still = lines.Count > 0 && Arg("film") is null;
         async Task Wait(double s)
         {
             if (still) { RenderingServer.RenderLoopEnabled = false; app.GetViewport().Disable3D = true; }
@@ -38,7 +41,7 @@ static class Devtools
             {
                 case "go": Route.Go(w[1]); break;
                 case "wait": await Wait(N(1)); break;
-                case "size": DisplayServer.WindowSetSize(new((int)N(1), (int)N(2))); await Wait(.3); break;
+                case "size": DisplayServer.WindowSetMinSize(default); app.GetTree().Root.MinSize = default; app.GetTree().Root.Mode = Window.ModeEnum.Windowed; app.GetTree().Root.Size = new((int)N(1), (int)N(2)); await Wait(.5); break;
                 case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
                 case "key": /* also ctrl+z */ if (w[1].StartsWith("ctrl+")) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Pressed = down, CtrlPressed = true, Keycode = OS.FindKeycodeFromString(w[1][5..]) }); break; } Input.ParseInputEvent(new InputEventKey { Pressed = true, Keycode = OS.FindKeycodeFromString(w[1]) }); Input.ParseInputEvent(new InputEventKey { Pressed = false, Keycode = OS.FindKeycodeFromString(w[1]) }); break;
                 case "tap":
@@ -111,6 +114,8 @@ static class Devtools
                         if (can.Count == 0 || p.Many && p.Min == 0 && pick.Next(3) == 0) { duel.Send(); continue; }
                         if (can.Count > 1 && pick.Next(5) > 0) can.RemoveAll(o => o.Kind is "end" or "pass" or "cancel" or "main2" or "back" or "resolve" || o.Label.Contains(" Set", StringComparison.Ordinal));
                         if (can.Count == 0) can = p.Options;
+                        // --prefer=fight,reap: these kinds of answers before all others.
+                        if (Arg("prefer")?.Split(',') is { } first && can.Any(o => first.Contains(o.Kind))) can.RemoveAll(o => !first.Contains(o.Kind));
                         if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }
@@ -138,6 +143,20 @@ static class Devtools
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
                 case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
                 case "say": GD.Print(line[4..]); break;
+                case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
+                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                    GD.Print($"mem {line[3..]}: engine {OS.GetStaticMemoryUsage() >> 20} MB, C# {GC.GetTotalMemory(true) >> 20} MB, pictures {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) >> 20} MB, buffers {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed) >> 20} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
+                    break;
+                case "under": // under: what takes the pointer, on a grid over the whole window. Only full stretches of one control are told.
+                    var seen = new Dictionary<Control, (Vector2 A, Vector2 B)>();
+                    for (var gy = 6f; gy < app.Size.Y; gy += 24) for (var gx = 6f; gx < app.Size.X; gx += 24)
+                    {
+                        Vector2 g = new(gx, gy);
+                        app.GetViewport().PushInput(new InputEventMouseMotion { Position = g * App.Scale, GlobalPosition = g * App.Scale });
+                        if (app.GetViewport().GuiGetHoveredControl() is { } c) seen[c] = seen.TryGetValue(c, out var r) ? (r.A.Min(g), r.B.Max(g)) : (g, g);
+                    }
+                    foreach (var (c, r) in seen) if (c is not BaseButton && (r.B - r.A) is { X: > 60, Y: > 30 }) GD.Print($"under {r.A} to {r.B}: {c.GetType().Name} {c.GetPath().ToString()[^Math.Min(90, c.GetPath().ToString().Length)..]}");
+                    break;
                 case "quit": app.GetTree().Quit(); return;
             }
         }

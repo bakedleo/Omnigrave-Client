@@ -132,7 +132,7 @@ public partial class Shell : Control
         _foot.AddChild(row);
     }
 
-    static bool On(Screen s, string id) => id switch { "home" => s is Screens.Home, "play" => s is Screens.PlayRooms or Screens.Lobby, "decks" => s is Screens.Decks or Screens.DeckBuilder, _ => s is Screens.Cards };
+    static bool On(Screen s, string id) => id switch { "home" => s is Screens.Home, "play" => s is Screens.PlayRooms or Screens.Lobby, "decks" => s is Screens.Decks or Screens.DeckBuilder or Screens.Balance, _ => s is Screens.Cards };
 
     static Control TabRow(Screen s, float w)
     {

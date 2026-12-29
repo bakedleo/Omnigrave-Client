@@ -407,7 +407,7 @@ public partial class DuelScreen : Screen
         if (_ready && Table is not null)
         {
             var now = Time.GetTicksMsec();
-            while (_queue.Count > 0 && now >= _held)
+            while (_queue.Count > 0 && now >= _held && !Screens.CoinFlip.Open)
             {
                 var (act, hold) = _queue.Dequeue();
                 act();

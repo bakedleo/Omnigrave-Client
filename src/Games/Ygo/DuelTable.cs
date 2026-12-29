@@ -87,16 +87,16 @@ static class Ground
                 all.Add(Card(c, at.Zone, side) with { Slot = at.Index });
                 foreach (var u in c.Under) all.Add(Card(u, at.Zone, side) with { Slot = at.Index, Host = c.Key, Down = u.Id == "", Turned = c.Sideways, Title = "" });
             }
-            void Pile(string name, string zone, int count, BoardCard? top, string key)
+            void Pile(string name, string zone, int count, BoardCard? top, string key, int? said = null)
             {
                 if (count == 0) return;
                 var p = top is not null ? Card(top, zone, side) : new Piece(key, zone, side) { Down = true };
-                all.Add(p with { Key = key, Count = count, Title = $"{Names[name]} {count}", Ready = glow.Contains($"{s.Seat}-{name}"), Picked = false, Turned = false, Attacking = false, Defending = false });
+                all.Add(p with { Key = key, Count = count, Title = said == 0 ? "" : $"{Names[name]} {said ?? count}", Ready = glow.Contains($"{s.Seat}-{name}"), Picked = false, Turned = false, Attacking = false, Defending = false });
             }
             Pile("deck", "deck", s.Deck, null, $"{s.Seat}-deck");
             List<BoardCard> down = [.. s.Extra.Where(c => !c.Up)], up = [.. s.Extra.Where(c => c.Up)];
-            Pile("extra", "extra", down.Count, null, $"{s.Seat}-extra");
-            if (up.Count > 0) Pile("extra", "extra", up.Count, up[^1], $"{s.Seat}-extraup");
+            Pile("extra", "extra", down.Count, null, $"{s.Seat}-extra", up.Count > 0 ? 0 : null);
+            if (up.Count > 0) Pile("extra", "extra", up.Count, up[^1], $"{s.Seat}-extraup", s.Extra.Count);
             Pile("grave", "grave", s.Grave.Count, s.Grave.LastOrDefault(), $"{s.Seat}-grave");
             Pile("banished", "banished", s.Banished.Count, s.Banished.LastOrDefault() is { Up: true } t ? t : null, $"{s.Seat}-banished");
         }

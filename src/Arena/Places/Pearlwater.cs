@@ -8,10 +8,12 @@ public sealed class Pearlwater : Place
     const string Sunk = "arenas/pearlwater_sunk", Sand = "arenas/pearlwater_sand", Maze = "arenas/pearlwater_maze";
     static readonly Dictionary<string, string> Wet = new()
     {
-        ["land"] = Sand, ["head-maze"] = Maze,
+        ["cloth"] = "arenas/pearlwater_mat", ["land"] = Sand, ["head-maze"] = Maze,
         ["rock0-rock"] = Sunk, ["rock1-rock"] = Sunk, ["rock2-rock"] = Sunk, ["rock3-rock"] = Sunk, ["rock4-rock"] = Sunk, ["tooth-rock"] = Sunk, ["box-rock"] = Sunk,
         ["plate-paint"] = Sunk, ["drum-paint"] = Sunk, ["box-paint"] = Sunk, ["ball-paint"] = Sunk, ["scallop-paint"] = Sunk, ["head-paint"] = Sunk, ["tube-paint"] = Sunk
     };
+    ShaderMaterial? _cloth;
+    bool _upright;
     public override Dictionary<string, string> Surfaces => Wet;
     public override HashSet<string> Leaves => ["whale", "manta", "jelly", "bubbles"];
 
@@ -62,6 +64,7 @@ public sealed class Pearlwater : Place
         var home = v.Put(new Node3D { Name = "Sea", Scale = Vector3.One * k, Position = new(0, 0, lift) });
         Tide.Dress(home.GetParent(), m =>
         {
+            if (m.Shader.Code.Contains("pearlwater_mat")) _cloth = m;
             m.SetShaderParameter("own_scale", k); m.SetShaderParameter("own_lift", lift); m.SetShaderParameter("net_power", mini ? .34f : .42f); m.SetShaderParameter("sea_level_of_care", (float)q);
         });
 
@@ -141,7 +144,7 @@ public sealed class Pearlwater : Place
         (glow.Position, glow.Scale) = (mini ? new(-195.4f, 60.6f, -.8f) : new(-23.3f, 36.8f, -.7f), Vector3.One * 15);
         home.AddChild(glow);
 
-        new Reach().Water(0x256a72).Motes(12, Reach.Up(3), .09f, 0x3f8f9a, 0x9fe0e4, 1.5f, Reach.Shape.Ring).Show(v);
+        new Reach().Light($"c += {Reach.C(0x256a72)} * ripples(p) * (VIEWPORT_SIZE.x < VIEWPORT_SIZE.y * .62 ? .22 : 1.);").Motes(12, Reach.Up(3), .09f, 0x3f8f9a, 0x9fe0e4, 1.5f, Reach.Shape.Ring).Show(v);
         Tide.Soften(home.GetParent(), q);
         Tick(v.Time);
     }
@@ -149,6 +152,7 @@ public sealed class Pearlwater : Place
     public override void Tick(double time)
     {
         var t = (float)time;
+        if (App.It is not null && _upright != App.Upright) _cloth?.SetShaderParameter("quiet", (_upright = App.Upright) ? 1f : 0f);
         foreach (var g in _giants)
         {
             Vector3 at = g.Way(t), f = (g.Way(t + .4f) - at).Normalized(), later = g.Way(t + 3) - at, e = new Vector3(-f.Y, f.X, 0).Normalized();

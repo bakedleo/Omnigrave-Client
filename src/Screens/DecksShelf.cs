@@ -92,13 +92,14 @@ public partial class DeckShelf : ScrollContainer
         if (room < 60 || _groups.Count == 0) return;
         var tall = CardShape.Of(_game).Tall;
         var rows = _view == "list";
-        var gap = rows ? 6f : _view == "S" ? 14 : 20;
+        // Today's sizes; a finger gets a little more of them on one line.
+        var gap = rows ? (App.Upright ? 4f : 6) : _view == "M" ? 18 : _view == "S" ? App.Touch ? 10 : 14 : 20;
         float w, h;
         int cols;
-        if (rows) { cols = Math.Max(1, (int)((room + gap) / (460 + gap))); w = (room - gap * (cols - 1)) / cols; h = 58; }
+        if (rows) { cols = Math.Max(1, (int)((room + gap) / ((App.Upright ? 460 : 300) + gap))); w = (room - gap * (cols - 1)) / cols; h = 58; }
         else
         {
-            var least = _view switch { "M" => 148f, "L" => 188f, _ => App.Upright ? 96f : 86f };
+            var least = _view switch { "M" => 148f, "L" => 188f, _ => App.Upright ? 96f : App.Touch ? 100 : 112 };
             cols = Math.Max(1, (int)((room + gap) / (least + gap)));
             w = MathF.Floor((room - gap * (cols - 1)) / cols);
             h = DeckCard.High(w, tall, _view);
