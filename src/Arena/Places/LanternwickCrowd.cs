@@ -17,7 +17,8 @@ sealed class Crowd
     readonly bool _fine;
     public readonly ShaderMaterial Look;
 
-    public Crowd(ArenaView v, Node3D under)
+    /// <summary>`few`: only enough for one small animal.</summary>
+    public Crowd(ArenaView v, Node3D under, bool few = false)
     {
         _fine = v.Quality > 0;
         Look = new ShaderMaterial { Shader = Shaders.File("arenas/lanternwick_folk") };
@@ -29,10 +30,10 @@ sealed class Crowd
             under.AddChild(new MultiMeshInstance3D { Multimesh = b.Mesh, MaterialOverride = m, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = box });
             return b;
         }
-        _shade = Make(new QuadMesh { Size = new(1, 1) }, new ShaderMaterial { Shader = Shaders.File("arenas/lanternwick_shade"), RenderPriority = 1 }, 40);
-        _round = Make(new SphereMesh { Radius = 1, Height = 2, RadialSegments = around, Rings = up - 1 }, Look, 760);
-        _rod = Make(new CylinderMesh { TopRadius = .88f, BottomRadius = 1, Height = 1, RadialSegments = _fine ? 8 : 6, Rings = 0 }, Look, 420);
-        _box = Make(new BoxMesh { Size = Vector3.One }, Look, 90);
+        _shade = Make(new QuadMesh { Size = new(1, 1) }, new ShaderMaterial { Shader = Shaders.File("arenas/lanternwick_shade"), RenderPriority = 1 }, few ? 2 : 40);
+        _round = Make(new SphereMesh { Radius = 1, Height = 2, RadialSegments = around, Rings = up - 1 }, Look, few ? 40 : 760);
+        _rod = Make(new CylinderMesh { TopRadius = .88f, BottomRadius = 1, Height = 1, RadialSegments = _fine ? 8 : 6, Rings = 0 }, Look, few ? 24 : 420);
+        _box = Make(new BoxMesh { Size = Vector3.One }, Look, few ? 4 : 90);
     }
 
     public void Begin() => _round.N = _rod.N = _box.N = _shade.N = 0;

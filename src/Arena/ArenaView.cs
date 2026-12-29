@@ -142,7 +142,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             switch (p["kind"].Str)
             {
                 case "one" or "many":
-                    var mesh = quality == 0 && p.Has("low") ? p["low"].Int : p["mesh"].Int;
+                    // "mid": a heavy one, light already on Medium.
+                    var mesh = quality <= (p["mid"].Bool ? 1 : 0) && p.Has("low") ? p["low"].Int : p["mesh"].Int;
                     if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
                     if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
