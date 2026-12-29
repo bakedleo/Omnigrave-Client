@@ -279,6 +279,8 @@ public partial class TableView : Node3D
                 Effects.Impact(a, t, way);
                 Sound.Play(t is null || a.Piece.Title.Length > 0 && int.TryParse(a.Piece.Title.Split(' ')[0], out var force) && force >= 2500 ? "heavy" : "impact", a.Now.At.X);
                 Shake(t is null ? .05f : .03f);
+                var struck = (t ?? a).Now.At + (t is null ? way * hit : default);
+                Arena.Stir(struck.X, struck.Y, t is null ? 1 : .8f);
                 if (t is not null) Shove(t, way * .16f, 80, () => Shove(t, default, 300));
                 Shove(a, way * (hit - .1f) + new Vector3(0, 0, .06f), 70, () => Shove(a, default, 400));
             }, true));
@@ -447,7 +449,7 @@ public partial class TableView : Node3D
         {
             var k = (float)((now - c.Start) / c.Time);
             if (k < 0) k = 0;
-            else if (k >= 1) { c.Start = -1; c.Now = c.Rest; if (!hand) Effects.Landed(c); k = 1; }
+            else if (k >= 1) { c.Start = -1; c.Now = c.Rest; if (!hand) { Effects.Landed(c); Arena.Stir(c.Rest.At.X, c.Rest.At.Y, .3f); } k = 1; }
             if (c.Flying)
             {
                 var e = Ease(k);
