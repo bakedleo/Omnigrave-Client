@@ -90,7 +90,7 @@ partial class CardLarge : ColorRect
     }
     public void Open() { Visible = true; Place(); }
     public void Close() => Visible = false;
-    public override void _GuiInput(InputEvent e) { if (e is InputEventMouseButton { Pressed: true }) Close(); }
+    public override void _GuiInput(InputEvent e) { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); }
     public override void _UnhandledKeyInput(InputEvent e) { if (Visible && !App.Covered && e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { Close(); GetViewport().SetInputAsHandled(); } }
 }
 

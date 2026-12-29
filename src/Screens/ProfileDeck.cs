@@ -178,7 +178,7 @@ public partial class DeckPreview : PanelContainer
         var high = Math.Min(PageParts.Room.Y - 40, (PageParts.Room.X - 40) / _ratio);
         Action close = () => { };
         var big = new CardArt(path) { CustomMinimumSize = new(high * _ratio, high), MouseFilter = MouseFilterEnum.Stop };
-        big.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) close(); };
+        big.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) close(); };
         close = App.Dialog(null, big, high * _ratio);
         if (big.FindParent("*") is not null) for (var p = big.GetParent(); p is not null and not ColorRect; p = p.GetParent()) if (p is PanelContainer plate) plate.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
     }
