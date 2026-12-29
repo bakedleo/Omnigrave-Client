@@ -184,7 +184,7 @@ public sealed class YgoDuel : DuelGame
         if (small && active is null && Prompt?.Kind != "chain") return null;
         var theirs = Duel.View["turnSeat"].Int != Me;
         return DuelScreen.PassRow(active, _plan is null ? "Turn On" : "Stop", () => { if (_plan is null) Responses = "auto"; _plan = null; Duel.Change(); },
-            [("Battle", theirs && Rank < 3, () => Plan("battle")), ("End", theirs && Rank < 5, () => Plan("end")), ("My Turn", theirs, () => Plan("turn"))]);
+            [("Battle", theirs && Rank < 3, () => Plan("battle")), ("End", theirs && Rank < 5, () => Plan("end")), ("My Turn", theirs, () => Plan("turn"))], small && App.It.Size.X > App.It.Size.Y);
     }
     public override IEnumerable<Control> ViewRows() => [Ui.Pair("Responses", Ui.Choice([("auto", "Auto"), ("always", "Always"), ("off", "Off")], Responses, r => { Responses = r; Duel.Change(); }))];
     public override IEnumerable<Control> ArenaRows() => [Ui.Row(12, Ui.Text("Field Spell Art", null, 12).Do(l => l.Grow()), Ui.Switch(Settings.FieldArt, v => { Settings.FieldArt = v; Settings.Save(); Duel.Change(); }))];
@@ -445,7 +445,7 @@ public sealed class YgoDuel : DuelGame
     {
         if (look is not BoardCard c) return;
         var d = _cards.Get(c.Id);
-        var tall = Math.Clamp(App.It.Size.Y * .3f, 150, 460);
+        var tall = Math.Min(Math.Clamp(App.It.Size.Y * .3f, 150, 460), (Duel.RailWide - 26) / .69f);
         if (d is { Image: not "" }) box.AddChild(new CardArt(PreviewImage(c)) { CustomMinimumSize = new(tall * .69f, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter });
         if (d is null) { box.AddChild(Ui.Text("Token", null, 14, 700)); if (c.HasStats) box.AddChild(Ui.Text($"ATK {c.Atk}  DEF {c.Def}", null, 13, 700)); return; }
         box.AddChild(Ui.Lines(d.Name, null, 14, 700));

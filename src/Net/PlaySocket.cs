@@ -62,7 +62,7 @@ public static class Play
             _line = null;
             In.Enqueue(null);
             try { await Task.Delay(wait, stop); } catch (OperationCanceledException) { }
-            wait = Math.Min(wait * 2, 15_000);
+            wait = Math.Min(wait * 2, 4_000);
         }
     }
 

@@ -18,17 +18,23 @@ public partial class DuelNext : CenterContainer
     /// <summary>The state of the match: whose choice the first turn is, who is ready, the score.</summary>
     public void Room(J room, int me) { (_room, _me, _sent) = (room, me, false); Fill(); }
 
+    public override void _EnterTree() => Omnigrave.Play.Online += Line;
+    public override void _ExitTree() => Omnigrave.Play.Online -= Line;
+    void Line(bool open) => Fill();
+
     void Fill()
     {
         this.Clear();
+        var lost = !Omnigrave.Play.Open;
         var ready = _sent || _room["seats"].FirstOrDefault(s => s["seat"].Int == _me)["ready"].Bool;
         var other = _room["seats"].FirstOrDefault(s => s["seat"].Int != _me);
         var wins = _room["wins"];
         var col = Ui.Col(10);
         if (!_room["chooser"].None && _room["chooser"].Int == _me)
             col.AddChild(Ui.Choice([(true, "Go First"), (false, "Go Second")], _first, f => _first = f, true).Do(c => { if (ready) { c.Modulate = Colors.White.A(.5f); foreach (var b in c.FindChildren("*", "Button", true, false).OfType<Button>()) b.Disabled = true; } }));
-        if (!other.None && (ready || other["ready"].Bool)) col.AddChild(Ui.Muted(ready ? "Waiting for " + other["name"].Str : "Opponent Ready"));
-        col.AddChild(Ui.Row(8, Ui.Button("Surrender", () => Surrender?.Invoke()).Grow(), ready ? Ui.Button("Unready", Back).Grow() : Ui.Button("Ready", Send, primary: true).Grow()));
+        if (lost) col.AddChild(Ui.Muted("Reconnecting"));
+        else if (!other.None && (ready || other["ready"].Bool)) col.AddChild(Ui.Muted(ready ? "Waiting for " + other["name"].Str : "Opponent Ready"));
+        col.AddChild(Ui.Row(8, Ui.Button("Surrender", () => Surrender?.Invoke()).Do(b => b.Disabled = lost).Grow(), (ready ? Ui.Button("Unready", Back) : Ui.Button("Ready", Send, primary: true)).Do(b => b.Disabled = lost).Grow()));
         var box = Ui.Panel($"Game {_room["game"].IntOr(1)} of {_room["bestOf"].IntOr(3)} · {wins[_me].Int}-{wins[1 - _me].Int}", Ui.Pad(col, 14, 14));
         box.CustomMinimumSize = new(Math.Min(340, App.It.Size.X - 24), 0);
         box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
