@@ -37,7 +37,7 @@ void fragment() {
 		}
 		else if (s < 4.5) { // a chart that burns away
 			float edge = d + .24 * (clouds(q * 2.6) - .5), in_ = reach * (.35 + .45 * quick(u * 2.)), fine = clouds(q * 5. - vec2(0., t)), burnt = smoothstep(in_ + .02, in_ - .06, edge), glow = smoothstep(.030, 0., abs(edge - in_)) * smoothstep(.36, .62, fine);
-			a = burnt * .8 + glow * .7; c = mix(vec3(.030, .016, .010) + ink.rgb * .5 * smoothstep(.62, .8, fine), mix(ink.rgb, vec3(1., .85, .5), glow * glow) * 1.3, glow); c_ = mix(.9, .35, glow); on = .75 * power * (1. - smoothstep(.55, 1., u)) * smoothstep(0., .05, u);
+			a = burnt * .7 + glow * .4; c = mix(vec3(.030, .016, .010) + ink.rgb * .5 * smoothstep(.62, .8, fine), mix(ink.rgb, vec3(1., .85, .5), glow * glow) * 1.3, glow); c_ = mix(.9, .35, glow); on = .75 * power * (1. - smoothstep(.55, 1., u)) * smoothstep(0., .05, u);
 		}
 		else if (s < 5.5) { // lightning round the rim
 			float jump = floor(t * 14.), v = vein(q * 1.5 + jump * 3.7), v2 = vein(q * 2.6 - jump * 1.9), arc = smoothstep(.955, 1., v) + .6 * smoothstep(.965, 1., v2); a = soft_ * (.38 + 2.2 * arc); c = mix(ink.rgb, vec3(1.), clamp(arc, 0., .85));
