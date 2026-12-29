@@ -21,7 +21,7 @@ partial class Finder : PanelContainer
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var asks = Ui.Flow(8, Ui.Search(label, w => { _words = w.Trim(); Later(); }).Do(e => { e.MaxLength = 100; e.CustomMinimumSize = new(PageParts.Room.X < 600 ? PageParts.Room.X - 2 * PageParts.Side - 24 : 200, e.CustomMinimumSize.Y); }));
         // Beside each other on a phone, else as wide as their names.
-        OptionButton Fit(OptionButton o, float wide) { if (PageParts.Room.X >= 600) { o.SizeFlagsHorizontal = SizeFlags.Fill; } o.CustomMinimumSize = new(wide, o.CustomMinimumSize.Y); return o; }
+        OptionButton Fit(OptionButton o, float wide) { if (PageParts.Room.X >= 600) { o.SizeFlagsHorizontal = SizeFlags.Fill; } o.CustomMinimumSize = new(wide * Math.Max(1, Look.Type), o.CustomMinimumSize.Y); return o; }
         if (Session.Games.Count > 1) asks.AddChild(Fit(Ui.Select(Session.Games.Select(g => (g["id"].Str, g["name"].Str)).Prepend(("", "All Games")), "", g => { _game = g; Load(false); }), 138));
         asks.AddChild(Fit(Ui.Select([("", "All Results"), ("win", "Wins"), ("loss", "Losses"), ("draw", "Draws")], "", r => { _result = r; Load(false); }), 118));
         if (kinds) asks.AddChild(Fit(Ui.Select([("", "Players and Bots"), ("players", "Players"), ("bots", "Bots")], "", a => { _against = a; Load(false); }), 156));

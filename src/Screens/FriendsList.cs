@@ -57,7 +57,7 @@ public partial class FriendsList : PanelContainer
         _online.Text = FriendsLine.Online + " online";
         _hidden.Visible = FriendsLine.Hidden;
         _list.Clear();
-        foreach (var i in FriendsInbox.Rooms_) _list.AddChild(Ui.Pad(FriendsInbox.Card(i, null), 8, 6, 8, 2));
+        foreach (var i in FriendsInbox.Rooms_) _list.AddChild(Ui.Pad(FriendsInbox.Card(i, null), 8, 6, 8, 8));
         foreach (var name in FriendsLine.Incoming)
             Row(Rooms.Face(name, 30), name, Ui.Muted("Asks to be friends", 12), null, Ui.Button("Block", () => Block(name), size: Step.Small), Ui.Button("Decline", () => Act("decline", name), size: Step.Small), Ui.Button("Accept", () => Act("accept", name), primary: true, size: Step.Small));
         var lobby = Rooms.Sitting;
