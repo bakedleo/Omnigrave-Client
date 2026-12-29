@@ -447,13 +447,13 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
-                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
+                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide - 40, "low" => 9999, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
                 // Room for the whole name: a long one takes it from the short ones.
-                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form switch { "low" => 216f, "tall" => 9999, _ => RailWide - 42 } / steps.Count), b.CustomMinimumSize.Y); };
+                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form switch { "low" or "tall" => 9999, _ => RailWide - 42 } / steps.Count), b.CustomMinimumSize.Y); };
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
