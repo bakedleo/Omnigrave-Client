@@ -89,6 +89,7 @@ public sealed class Corsair : Place
             .Show(v);
         // The cabin lies far aft, and is dark only if the sun's shadows reach it.
         if (q == 1 && !mini) foreach (var sun in bay.GetParent().GetChildren().OfType<DirectionalLight3D>()) sun.DirectionalShadowMaxDistance = 115;
+        Tide.Soften(bay.GetParent(), q);
         Tick(v.Time);
     }
 
