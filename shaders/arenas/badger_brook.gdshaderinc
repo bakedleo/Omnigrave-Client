@@ -61,7 +61,7 @@ void fragment() {
 	float froth = g_noise(vec2(q.x * .9, (q.y + t) * .42)) * .6 + g_noise(vec2(q.x * 2.2, (q.y + t * 1.2) * 1.1)) * .4;
 	white = max(white, smoothstep(.0, .08, st.r * .92 - (1. - froth) * .92));
 	white = max(white, smoothstep(.0, .08, st.g * .9 - (1. - froth) * .95) * .8);
-	white = max(white, smoothstep(.62, .7, froth) * smoothstep(3.2, .8, land) * .75);
+	white = max(white, smoothstep(.62, .7, froth) * smoothstep(2.8, .8, land) * .6);
 	white = max(white, smoothstep(.735, .77, froth) * .6 * (1. - smoothstep(180., 420., away)));
 	c = mix(c, foam, clamp(white, 0., 1.) * .8 * (1. - .4 * far));
 	// Leaves that ride along.

@@ -17,7 +17,7 @@ sealed class Crowd
     readonly bool _fine;
     public readonly ShaderMaterial Look;
 
-    /// <summary>`few`: only enough for one small animal.</summary>
+    /// <summary>`few`: only enough for a few small animals.</summary>
     public Crowd(ArenaView v, Node3D under, bool few = false)
     {
         _fine = v.Quality > 0;
@@ -31,7 +31,7 @@ sealed class Crowd
             return b;
         }
         _shade = Make(new QuadMesh { Size = new(1, 1) }, new ShaderMaterial { Shader = Shaders.File("arenas/lanternwick_shade"), RenderPriority = 1 }, few ? 2 : 40);
-        _round = Make(new SphereMesh { Radius = 1, Height = 2, RadialSegments = around, Rings = up - 1 }, Look, few ? 40 : 760);
+        _round = Make(new SphereMesh { Radius = 1, Height = 2, RadialSegments = around, Rings = up - 1 }, Look, few ? 100 : 760);
         _rod = Make(new CylinderMesh { TopRadius = .88f, BottomRadius = 1, Height = 1, RadialSegments = _fine ? 8 : 6, Rings = 0 }, Look, few ? 24 : 420);
         _box = Make(new BoxMesh { Size = Vector3.One }, Look, few ? 4 : 90);
     }

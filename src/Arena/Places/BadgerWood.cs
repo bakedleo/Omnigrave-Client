@@ -57,7 +57,7 @@ public sealed partial class Badger
         }
         Air("FLY", 0xd9e85a, flies, .9f, order: 6);
         _ducks = new Crowd(_v, root, true);
-        foreach (var c in root.GetChildren()) if (c is MultiMeshInstance3D g) g.CustomAabb = new Aabb(new(180, 20, -20), new(110, 160, 40));
+        foreach (var c in root.GetChildren()) if (c is MultiMeshInstance3D g) g.CustomAabb = new Aabb(new(180, -130, -20), new(110, 310, 40));
         var look = _ducks.Look;
         look.SetShaderParameter("lit", new Vector3(1.1f, .86f, .7f)); look.SetShaderParameter("shade", new Vector3(.45f, .42f, .55f));
     }
@@ -128,12 +128,20 @@ public sealed partial class Badger
             float t = (float)(time % 62.83) * .1f - (i == 0 ? 0 : .11f + .085f * i), k = i == 0 ? 1 : .55f;
             Vector3 Way(float f) { var y = 104 + 44 * MathF.Sin(f); return new(Bed(y) + 5.5f * MathF.Cos(f) + (i == 0 ? 0 : 1.1f * MathF.Sin(f * 9 + i * 2)), y, Level); }
             Vector3 p = Way(t) + new Vector3(0, 0, .12f * MathF.Sin((float)time * 2.1f + i)), d = Way(t + .02f) - p;
-            Duck(c, p, MathF.Atan2(d.Y, d.X) + .08f * MathF.Sin((float)time * 3 + i), k * 2.3f, i == 0, (float)time + i * 1.7f);
+            Duck(c, p, MathF.Atan2(d.Y, d.X) + .08f * MathF.Sin((float)time * 3 + i), k * 2.9f, i == 0, (float)time + i * 1.7f);
+        }
+        // A pair below the bridge, side by side.
+        for (var i = 0; i < 2; i++)
+        {
+            float t = (float)time * .083f + i * .05f;
+            Vector3 Way(float f) { var y = -44 + 40 * MathF.Sin(f); return new(Bed(y) + (4.5f + 2.2f * i) * MathF.Cos(f), y, Level); }
+            Vector3 p = Way(t) + new Vector3(0, 0, .12f * MathF.Sin((float)time * 1.9f + i * 2)), d = Way(t + .02f) - p;
+            Duck(c, p, MathF.Atan2(d.Y, d.X), 2.9f, true, (float)time + i * 5.3f, i == 0);
         }
         c.End();
     }
 
-    static void Duck(Crowd c, Vector3 at, float yaw, float k, bool old, float t)
+    static void Duck(Crowd c, Vector3 at, float yaw, float k, bool old, float t, bool drake = false)
     {
         var q = new Basis(new Vector3(0, 0, 1), yaw);
         // Now and then it looks under water.
@@ -144,8 +152,9 @@ public sealed partial class Badger
         Ball(coat, 0, 0, .3f, 1, .58f, .5f); Ball(coat, -.85f, 0, .55f, .4f, .26f, .2f); Ball(old ? 0xb89672u : 0xf3dd8au, .5f, 0, .35f, .5f, .45f, .42f);
         foreach (var s in (int[])[-1, 1]) Ball(dark, -.15f, .46f * s, .48f, .68f, .16f, .28f);
         float hx = .78f + .3f * dip, hz = 1.12f - 1.1f * dip + nod;
-        c.Rod(coat, at + q * new Vector3(.6f, 0, .5f) * k, at + q * new Vector3(hx, 0, hz) * k, .2f * k);
-        Ball(old ? 0x6f5540u : 0xf0d468u, hx, 0, hz, .32f, .28f, .29f); Ball(0xe59a2e, hx + .38f, 0, hz - .06f, .24f, .13f, .07f);
+        if (drake) { coat = 0xb9b2aa; Ball(0xf1ece2, .7f, 0, .74f, .24f, .24f, .08f); Ball(0x7a4630, .55f, 0, .4f, .5f, .47f, .42f); }
+        c.Rod(drake ? 0x2f6f52u : coat, at + q * new Vector3(.6f, 0, .5f) * k, at + q * new Vector3(hx, 0, hz) * k, .2f * k);
+        Ball(drake ? 0x2f6f52u : old ? 0x6f5540u : 0xf0d468u, hx, 0, hz, .32f, .28f, .29f); Ball(0xe59a2e, hx + .38f, 0, hz - .06f, .24f, .13f, .07f);
         foreach (var s in (int[])[-1, 1]) Ball(0x1d1418, hx + .16f, .24f * s, hz + .07f, .05f, .04f, .06f);
     }
 }
