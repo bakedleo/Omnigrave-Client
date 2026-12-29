@@ -69,7 +69,7 @@ public partial class App : Control
         Shell.Refresh();
     }
 
-    public override void _Process(double delta) => Play.Pump();
+    public override void _Process(double delta) { Play.Pump(); Device(delta); }
 
     // ---- window ----
     void FitScreen()
@@ -96,18 +96,6 @@ public partial class App : Control
         Theme = Look.Sheet;
         Shell.Build();
         Route.Again();
-    }
-
-    /// <summary>What notches and the home bar cover, in points: left, top, right, bottom.</summary>
-    public static (float L, float T, float R, float B) Safe
-    {
-        get
-        {
-            if (!OS.HasFeature("mobile")) return default;
-            var all = DisplayServer.WindowGetSize();
-            var r = DisplayServer.GetDisplaySafeArea();
-            return (r.Position.X / Scale, r.Position.Y / Scale, (all.X - r.End.X) / Scale, (all.Y - r.End.Y) / Scale);
-        }
     }
 
     // ---- messages and dialogs ----
@@ -139,7 +127,10 @@ public partial class App : Control
         void Close() { if (gone) return; gone = true; scrim.QueueFree(); closed?.Invoke(); }
         scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); };
         var panel = Ui.Panel(title, body, title is null ? null : Ui.IconButton("x", "Close", Close, Step.Small, "Ghost"));
-        panel.CustomMinimumSize = new(Math.Min(width, It.Size.X - 16), 0);
+        void Fit() => panel.CustomMinimumSize = new(Math.Min(width, Clear.Size.X - 16), 0);
+        Fit();
+        panel.TreeEntered += () => It.Resized += Fit;
+        panel.TreeExiting += () => It.Resized -= Fit;
         panel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         // A long question wraps.
         if (panel.FindChild("Title", true, false) is Label said)
@@ -149,7 +140,7 @@ public partial class App : Control
             if (title!.Length > 40 && said.GetParent().GetParent() is PanelContainer bar) bar.AddThemeStyleboxOverride("panel", LookTheme.Pad(new RuleBox(), 16, 9));
         }
         var middle = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(panel);
-        scrim.AddChild(middle);
+        scrim.AddChild(Within(middle));
         It._over.AddChild(scrim);
         scrim.SetMeta("close", Callable.From(Close));
         return Close;
@@ -172,12 +163,14 @@ public partial class App : Control
         catcher.SetMeta("close", Callable.From(catcher.QueueFree));
         It._over.AddChild(catcher);
         var r = from.GetGlobalRect();
+        r.Position -= It.GlobalPosition;
         void Put()
         {
+            var room = Clear.Grow(-8);
             var size = box.GetCombinedMinimumSize();
-            size = new(size.X, Math.Min(size.Y, It.Size.Y - 16));
+            size = new(size.X, Math.Min(size.Y, room.Size.Y));
             box.Size = size;
-            box.Position = new(Mathf.Clamp(right ? r.End.X - size.X : r.Position.X, 8, Math.Max(8, It.Size.X - size.X - 8)), r.End.Y + 4 + size.Y > It.Size.Y ? Math.Max(8, r.Position.Y - size.Y - 4) : r.End.Y + 4);
+            box.Position = new(Mathf.Clamp(right ? r.End.X - size.X : r.Position.X, room.Position.X, Math.Max(room.Position.X, room.End.X - size.X)), r.End.Y + 4 + size.Y > room.End.Y + 4 ? Math.Max(room.Position.Y, r.Position.Y - size.Y - 4) : r.End.Y + 4);
         }
         Put();
         box.MinimumSizeChanged += Put;

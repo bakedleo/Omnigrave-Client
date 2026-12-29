@@ -54,7 +54,7 @@ public partial class Shell : Control
     {
         var (l, t, r, b) = App.Safe;
         _safe.AddThemeConstantOverride("margin_left", (int)l); _safe.AddThemeConstantOverride("margin_top", (int)t);
-        _safe.AddThemeConstantOverride("margin_right", (int)r); _safe.AddThemeConstantOverride("margin_bottom", (int)(App.Upright ? b : b / 2));
+        _safe.AddThemeConstantOverride("margin_right", (int)r); _safe.AddThemeConstantOverride("margin_bottom", (int)(App.Phone && !App.Upright ? Math.Min(b, 14) : b));
         if (_head.GetChildCount() > 0) Refresh();
     }
 
@@ -109,12 +109,16 @@ public partial class Shell : Control
         Foot(s, game, known);
     }
 
+    /// <summary>How high the bar of tabs at a phone's foot stands.</summary>
+    public float Low => IsInstanceValid(_foot) && _foot.Visible ? _foot.Size.Y : 0;
+
     void Foot(Screen? s, J game, bool known)
     {
         _foot.Clear();
         _foot.Visible = known && !game.None && App.Upright && s is { Full: false };
         if (!_foot.Visible) return;
-        _foot.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn.A(.94f)));
+        // Its color goes on under the home bar.
+        _foot.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn.A(.94f)).Do(b => b.ExpandMarginBottom = App.Safe.B));
         var row = Ui.Row(0);
         foreach (var (id, name, icon) in Tabs)
         {

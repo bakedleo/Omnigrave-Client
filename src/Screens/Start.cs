@@ -15,7 +15,22 @@ public partial class NoServer(string why) : Screen
     public NoServer() : this("") { }
     public override Behind Stage => Behind.Whole;
     public override bool Bar => false;
-    public override void Build() => AddChild(new CenterContainer().Fill().With(Ui.Panel("No Connection", Ui.Pad(Ui.Col(12, Ui.Lines(why), Ui.Button("Try Again", () => _ = App.It.Enter(), primary: true)), 16, 16)).Wide(340)));
+    public override void Build() => AddChild(new CenterContainer().Fill().With(Ui.Panel("No Connection", Ui.Pad(Ui.Col(12, Ui.Lines(why), Ui.Button("Try Again", () => _ = App.It.Enter(), primary: true)), 16, 16)).Wide(Math.Min(340, App.Clear.Size.X - 16))));
+
+    // It tries again by itself, quietly.
+    double _wait = 3;
+    bool _busy;
+    public override void _EnterTree() => App.Back += Woke;
+    public override void _ExitTree() => App.Back -= Woke;
+    void Woke(bool longer) => _wait = 0;
+    public override async void _Process(double delta)
+    {
+        if (_busy || (_wait -= delta) > 0) return;
+        _busy = true;
+        try { await Session.Refresh(); if (IsInstanceValid(this) && IsInsideTree()) Route.Go(Session.In ? Route.Start : "/sign-in"); }
+        catch (ApiError) { _wait = 5; }
+        _busy = false;
+    }
 }
 
 public partial class SignIn : Screen
@@ -23,13 +38,22 @@ public partial class SignIn : Screen
     public override Behind Stage => Behind.Whole;
     public override bool Bar => false;
     bool _second;
+    // What is typed stays when the device is turned.
+    string _login = "", _password = "", _code = "";
+    Control? _bad;
+    // A sign-in that broke off because the app was left is no fault to read.
+    public override void _EnterTree() => App.Back += Woke;
+    public override void _ExitTree() => App.Back -= Woke;
+    void Woke(bool longer) { if (_bad is not null && IsInstanceValid(_bad)) _bad.Visible = false; }
 
     public override void Build()
     {
-        var login = Ui.Input();
-        var password = Ui.Input(secret: true);
-        var code = Ui.Input();
+        var login = Ui.Input("", _login, s => _login = s);
+        login.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.EmailAddress;
+        var password = Ui.Input("", _password, s => _password = s, true);
+        var code = Ui.Input("", _code, s => _code = s);
         var bad = Ui.Lines("", Look.Red2).Do(l => l.Visible = false);
+        _bad = bad;
         var codeField = Ui.Field("Code", code).Do(f => f.Visible = _second);
         password.RightIcon = null;
         Button go = null!;

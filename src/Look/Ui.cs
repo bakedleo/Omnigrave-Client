@@ -108,6 +108,7 @@ public static class Ui
     public static LineEdit Input(string placeholder = "", string text = "", Action<string>? changed = null, bool secret = false)
     {
         var e = new LineEdit { PlaceholderText = placeholder, Text = text, Secret = secret, CustomMinimumSize = new(80, High(Step.Normal)), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ContextMenuEnabled = true, SelectAllOnFocus = false };
+        if (secret) e.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Password;
         if (changed is not null) e.TextChanged += s => changed(s);
         return e;
     }

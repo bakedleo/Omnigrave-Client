@@ -260,9 +260,11 @@ public partial class DuelScreen
         }
     }
 
+    string _saying = "";
     void PaintQuestion()
     {
         if (_asking is not { } slot || _question is null) return;
+        var writes = slot.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Any(e => e.PlaceholderText == "Chat" && e.HasFocus());
         slot.Clear();
         // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
         var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
@@ -279,10 +281,12 @@ public partial class DuelScreen
             var lines = Ui.Col(2);
             foreach (var (name, text) in _chat.TakeLast(8)) lines.AddChild(Ui.Row(5, Ui.Text(name, Look.Gold, 12, 700), Ui.Text(text, null, 12, 500, true)));
             col.AddChild(lines);
-            var say = Ui.Input("Chat");
+            // The duel goes on while something is being written.
+            var say = Ui.Input("Chat", _saying, t => _saying = t);
             say.MaxLength = 200;
-            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = ""; };
+            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = _saying = ""; };
             col.AddChild(say);
+            if (writes) { say.Ready += () => { say.GrabFocus(); say.CaretColumn = _saying.Length; }; }
         }
         else if (Rules.Busy) hide = true;
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));

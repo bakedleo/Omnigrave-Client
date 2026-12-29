@@ -234,7 +234,7 @@ public partial class DuelScreen
         if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
         _big = null;
         if (!on || Rules.LookAt(key) is not { } card) return;
-        var r = new Rect2(Vector2.Zero, App.It.Size);
+        var r = App.Clear;
         var box = Ui.Col(5);
         Rules.Preview(box, card);
         var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Pad(box, 12, 12));
@@ -250,8 +250,8 @@ public partial class DuelScreen
             var high = Math.Min(p.GetCombinedMinimumSize().Y, r.Size.Y - 24);
             p.Size = new(wide, high);
             var a = Table?.Anchor(key) ?? new Rect2(r.GetCenter(), Vector2.One);
-            var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.Size.X / 2 ? r.Size.X - wide - 12 : 12;
-            p.Position = new(x, _form == "tall" ? a.GetCenter().Y > r.Size.Y / 2 ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
+            var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.GetCenter().X ? r.Size.X - wide - 12 : 12;
+            p.Position = r.Position + new Vector2(x, _form == "tall" ? a.GetCenter().Y > r.GetCenter().Y ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
             p.Modulate = Colors.White;
         };
         App.It.AddChild(_big = p);

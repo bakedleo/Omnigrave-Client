@@ -22,25 +22,30 @@ public partial class Live : Node
     static string _content = "";
     static bool _asking;
 
+    static volatile CancellationTokenSource _nap = new();
+    /// <summary>After a sleep: the old line is dead.</summary>
+    public static void Wake() { var old = _nap; _nap = new(); old.Cancel(); }
+
     static async Task Listen()
     {
         while (true)
         {
+            var nap = _nap.Token;
             try
             {
                 using var ask = new HttpRequestMessage(HttpMethod.Get, Api.Server + "/api/v1/live");
                 ask.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/event-stream"));
                 ask.Headers.UserAgent.ParseAdd("OmnigraveNext/" + App.Version);
-                using var answer = await Line.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead);
+                using var answer = await Line.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, nap);
                 if (answer.IsSuccessStatusCode)
                 {
                     using var lines = new StreamReader(await answer.Content.ReadAsStreamAsync());
                     // A line that says nothing for this long is dead: a phone that slept, another network.
-                    while (await lines.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(10)) is { } line) if (line.StartsWith("data:")) News.Enqueue(line[5..]);
+                    while (await lines.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(10), nap) is { } line) if (line.StartsWith("data:")) News.Enqueue(line[5..]);
                 }
             }
             catch (Exception e) when (e is HttpRequestException or IOException or TimeoutException or OperationCanceledException) { }
-            await Task.Delay(5000);
+            if (!nap.IsCancellationRequested) await Task.WhenAny(Task.Delay(5000, nap));
         }
     }
 
