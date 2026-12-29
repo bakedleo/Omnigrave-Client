@@ -289,7 +289,7 @@ public partial class DuelScreen
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
         if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
-        _question.Visible = !hide || _form == "tall";
+        _question.Visible = !hide || phone;
         Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
         slot.AddChild(col);
         if (phone) return;
