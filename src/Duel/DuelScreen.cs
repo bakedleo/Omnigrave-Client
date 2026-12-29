@@ -90,6 +90,8 @@ public partial class DuelScreen : Screen
         try
         {
             await Task.WhenAll(rules.Load(), OpenArena());
+            // The backs are what is seen first.
+            if (rules.Back != "") await Art.Get(rules.Back);
             if (!IsInstanceValid(this)) return;
             _ready = true;
             if (Kept) await Opened();

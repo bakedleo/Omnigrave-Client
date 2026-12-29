@@ -235,7 +235,7 @@ public partial class DuelScreen
         var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
-        var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        var words = Ui.Row(4, Ui.Text(Board is null ? "" : life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Board is null ? "" : Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
         words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(_form == "tall" ? 110 : Away(seat) || Left(seat) is not null ? 72 : 84, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
