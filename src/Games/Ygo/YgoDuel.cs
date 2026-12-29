@@ -272,7 +272,7 @@ public sealed class YgoDuel : DuelGame
         var loose = p.Kind == "card_name" ? [] : p.Options.Where(o => At.Read(o.Target) is null).ToList();
         var none = p is { Max: 1, Min: 0 } && !loose.Any(o => o.Kind is "cancel" or "back");
         var title = B.Title == "" ? "Choose" : Said(B.Title, p);
-        static string Art(string image) => image == "" ? "" : "/content/art/ygo/small/" + Api.Part(image);
+        static string Art(string image) => Ground.Art(image, "small");
         if (p.Kind == "card_name")
         {
             // Names a player has reason to declare come first: cards seen in this duel, then those of the own deck.
@@ -335,7 +335,7 @@ public sealed class YgoDuel : DuelGame
         if (ordered) sorts.Insert(0, ("order", "Newest"));
         Sort();
         return Duel.PileWindow($"{owner} {open.Pile switch { "deck" => "Deck", "grave" => "Graveyard", "banished" => "Banished", _ => "Extra Deck" }}",
-            [.. cards.Select(c => (c.Key, _cards.Get(c.Id)?.Image is { Length: > 0 } i ? "/content/art/ygo/small/" + Api.Part(i) : "", _cards.Get(c.Id)?.Name ?? (c.Id == "" ? "" : "Token"), c.Key != "" && _live.Contains(c.Key), Duel.IsPicked(c.Key), (Func<Control>?)(c.Id == "" ? () => new CardArt(Back) : null)))],
+            [.. cards.Select(c => (c.Key, _cards.Get(c.Id)?.Image is { Length: > 0 } i ? Ground.Art(i, "small") : "", _cards.Get(c.Id)?.Name ?? (c.Id == "" ? "" : "Token"), c.Key != "" && _live.Contains(c.Key), Duel.IsPicked(c.Key), (Func<Control>?)(c.Id == "" ? () => new CardArt(Back) : null)))],
             sorts, sort, s => { _sort = s; Duel.Change(); }, (key, at) => { if (key != "") { Pick(key, at); Duel.Change(); } }, i => { if (cards[i].Id != "") See(cards[i]); });
     }
 
@@ -440,7 +440,7 @@ public sealed class YgoDuel : DuelGame
         }
     }
 
-    public override string PreviewImage(object? look) => look is BoardCard c && _cards.Get(c.Id) is { Image: not "" } d ? "/content/art/ygo/full/" + Api.Part(d.Image) : "";
+    public override string PreviewImage(object? look) => look is BoardCard c && _cards.Get(c.Id) is { Image: not "" } d ? Ground.Art(d.Image) : "";
     public override void Preview(VBoxContainer box, object? look)
     {
         if (look is not BoardCard c) return;

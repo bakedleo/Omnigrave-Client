@@ -221,6 +221,20 @@ public partial class DuelScreen
 
     Label Said(string text) => Ui.Title(text, 15, Look.Gold).Do(l => l.AutowrapMode = TextServer.AutowrapMode.WordSmart);
 
+    float QuestionWide => Math.Clamp(_field.Size.X * .5f - _field.Size.Y * .36f - 16, 228, 302);
+    /// <summary>Breaks wrapping words here and now: a label only knows its height a frame after its width, and the panel would open too high.</summary>
+    static void Wrap(Node from, float wide)
+    {
+        foreach (var l in from.FindChildren("*", "Label", true, false).OfType<Label>())
+        {
+            if (l.AutowrapMode == TextServer.AutowrapMode.Off) continue;
+            using var lines = new TextParagraph { Width = wide - (l.GetParent() is HBoxContainer ? 64 : 0) };
+            lines.AddString(l.Text, l.GetThemeFont("font"), l.GetThemeFontSize("font_size"));
+            l.AutowrapMode = TextServer.AutowrapMode.Off;
+            l.Text = string.Join('\n', Enumerable.Range(0, lines.GetLineCount()).Select(i => { var r = lines.GetLineRange(i); return l.Text[r.X..Math.Min(r.Y, l.Text.Length)].TrimEnd(); }));
+        }
+    }
+
     void PaintQuestion()
     {
         if (_asking is not { } col || _question is null) return;
@@ -249,8 +263,8 @@ public partial class DuelScreen
         if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
         _question.Visible = !hide || _form == "tall";
         if (phone) return;
-        var field = _field.Size;
-        _question.CustomMinimumSize = new(Math.Clamp(field.X * .5f - field.Y * .36f - 16, 228, 302), 0);
+        Wrap(col, QuestionWide - 34);
+        _question.CustomMinimumSize = new(QuestionWide, 0);
         _question.ResetSize();
     }
 

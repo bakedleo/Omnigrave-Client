@@ -50,10 +50,12 @@ public partial class DuelScreen
         int most = Math.Max(1, (int)((room + 10) / (wide + 10))), across = Math.Clamp(list.Count, 1, most), rows = (list.Count + across - 1) / across;
         var grid = new GridContainer { Columns = across, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Pass };
         grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10);
-        foreach (var c in list) grid.AddChild(c.Wide(wide));
+        foreach (var c in list) { Wrap(c, wide - 12); grid.AddChild(c.Wide(wide)); }
         var pad = Ui.Pad(new CenterContainer { MouseFilter = MouseFilterEnum.Pass }.With(grid), 12, 12);
         var scroll = Ui.Scroll(pad);
-        scroll.Ready += () => { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (phone ? .5f : .82f) - 100)); };
+        pad.MinimumSizeChanged += Fit;
+        scroll.Ready += Fit;
+        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (phone ? .5f : .82f) - 100)); }
         return scroll;
     }
 
@@ -105,7 +107,6 @@ public partial class DuelScreen
         return w;
     }
     bool _tucked;
-    Prompt? _tuckedFor;
 
     /// <summary>The window of a pile: its cards newest first, in a chosen order.</summary>
     public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look)
