@@ -124,14 +124,15 @@ partial class Plate : BoxContainer
     void Rise(int by)
     {
         var l = Ui.Text(by > 0 ? "+" + by : by.ToString(), by > 0 ? Look.Green : Look.Red2, 14, 800);
-        l.TopLevel = true; l.MouseFilter = MouseFilterEnum.Ignore;
-        Pool.AddChild(l);
-        var at = Pool.GlobalPosition + new Vector2(26, -13);
-        l.GlobalPosition = at + new Vector2(0, 6);
+        l.MouseFilter = MouseFilterEnum.Ignore;
+        // It hangs on the count and moves along when the panel does. Small plates have room before it, large ones over the cost.
+        _pool.AddChild(l);
+        var at = _flat ? new Vector2(-52, 5) : new Vector2(_pool.Size.X + 4, -5);
+        l.Position = at + new Vector2(0, 6);
         var t = l.CreateTween();
-        t.TweenProperty(l, "global_position", at, .18);
+        t.TweenProperty(l, "position", at, .18);
         t.TweenInterval(.7);
-        t.TweenProperty(l, "global_position", at - new Vector2(0, 14), .37);
+        t.TweenProperty(l, "position", at - new Vector2(0, _flat ? 5 : 14), .37);
         t.Parallel().TweenProperty(l, "modulate:a", 0, .37);
         t.TweenCallback(Callable.From(l.QueueFree));
     }
