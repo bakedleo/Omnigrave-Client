@@ -17,11 +17,11 @@ partial class Question : VBoxContainer
         var said = Ui.Title(title, 15, Look.Gold);
         said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         if (form == "tall" && !p.Many && !p.Big && p.Buttons.ToList() is { Count: 1 or 2 } few && few.All(o => Prompt.Label(o).Length < 16)
-            && said.GetThemeFont("font").GetStringSize(said.Text, fontSize: said.GetThemeFontSize("font_size")).X < App.Clear.Size.X - 36 - few.Count * ((App.Clear.Size.X < 600 ? 104 : 168) + 8))
+            && said.GetThemeFont("font").GetStringSize(said.Text, fontSize: said.GetThemeFontSize("font_size")).X < App.Clear.Size.X - 36 - few.Sum(Beside) - 8 * few.Count)
         {
             said.AutowrapMode = TextServer.AutowrapMode.Off;
             var row = Ui.Row(8, Ui.Col(2, said, about != "" && !title.Contains(about) ? Ui.Text(about, Look.Muted, 12, 500, true) : null).Do(c => { c.Alignment = AlignmentMode.Center; c.Grow(); }));
-            foreach (var o in few) row.AddChild(Small(o, picks.Contains(o.Id), choose).Do(x => { x.AutowrapMode = TextServer.AutowrapMode.Off; x.SizeFlagsHorizontal = SizeFlags.Fill; x.CustomMinimumSize = new(App.Clear.Size.X < 600 ? 104 : 168, 44); }));
+            foreach (var o in few) row.AddChild(Small(o, picks.Contains(o.Id), choose).Do(x => { x.AutowrapMode = TextServer.AutowrapMode.Off; x.SizeFlagsHorizontal = SizeFlags.Fill; x.CustomMinimumSize = new(Beside(o), 44); }));
             AddChild(row);
             return;
         }
@@ -43,6 +43,7 @@ partial class Question : VBoxContainer
         if (p.Many) AddChild(Ui.Button("OK", send, primary: true).Do(x => x.Disabled = picks.Count < p.Min));
     }
 
+    static float Beside(Option o) => o.Kind == "tide" ? 196 : App.Clear.Size.X < 600 ? 104 : 168;
     static Button Small(Option o, bool picked, Action<Option> choose)
     {
         var b = Ui.Button(Prompt.Label(o), () => choose(o), primary: picked || o.Kind is "yes" or "keep");
