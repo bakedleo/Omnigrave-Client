@@ -24,6 +24,8 @@ public partial class TableView : Node3D
     /// <summary>The own hand is only looked at: cards have no lift and no drag.</summary>
     public bool Still;
 
+    /// <summary>A blow of the newest board has yet to land.</summary>
+    internal bool Striking => _laid.Blows.Count > 0 && Settings.Motion;
     internal ArrayMesh Sheet = null!;
     internal QuadMesh GlowSheet = null!;
     internal ShaderMaterial GlowLook = null!;
@@ -134,7 +136,9 @@ public partial class TableView : Node3D
     public static float TravelTime(int n) => n == 0 ? 0 : (n - 1) * Gap(n) + Flight + Far;
     public const float PushTime = 280, StrikeTime = 350, TurnTime = 260;
     static bool Moving => Settings.Motion;
-    static double Now => Time.GetTicksUsec() / 1000.0 * Settings.Speed;
+    /// <summary>The table's own time in milliseconds. `Frozen` stops it for pictures (see EffectsTry).</summary>
+    internal static double Now => Frozen ?? Time.GetTicksUsec() / 1000.0 * Settings.Speed;
+    internal static double? Frozen;
 
     /// <summary>Lays a board. Cards that moved fly, the rest closes up.</summary>
     public void Lay(Laid next)
@@ -225,7 +229,12 @@ public partial class TableView : Node3D
         Names(next);
         Mats(next);
         Frames();
-        if (!next.Fresh) foreach (var fx in next.Effects) Effects.Play(fx, fx.Key is null ? null : _cards.GetValueOrDefault(fx.Key), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
+        if (!next.Fresh)
+        {
+            // What leaves is meant itself, not what lies in its place now.
+            CardNode? Meant(Fx fx) => fx.Key is null ? null : Effects.Leaves(fx) && ghosts.FirstOrDefault(g => g.Move.From == fx.Key).Card is { } gone ? gone : _cards.GetValueOrDefault(fx.Key);
+            foreach (var fx in next.Effects) Effects.Play(fx, Meant(fx), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
+        }
         Stir();
     }
 
