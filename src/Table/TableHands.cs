@@ -98,7 +98,7 @@ public partial class TableView
         {
             _moved = true;
             if (_long) { Held?.Invoke(_pressed.Key, false); _long = false; }
-            if (_pressed is { Hand: true, Piece.Side: > 0 } && !Still) { _held = _pressed; _heldAt = _hand.IndexOf(_held); Carry(p); return; }
+            if (_pressed is { Hand: true, Piece.Side: > 0 } && !Still) { _held = _pressed; _heldAt = _hand.IndexOf(_held); Sound.Play("lift", Eye.OnTable(p).X); Carry(p); return; }
         }
         if (App.Touch && _pressed is null) return;
         var c = At(p);
@@ -141,6 +141,7 @@ public partial class TableView
             aim = PlaceAt(p, spots);
             if (aim is null && spots.Any(s => s.Zone == "table") && Layout.OwnSide is { } own && own.Holds(Eye.OnTable(p))) aim = own;
         }
+        if (over) { var on = Eye.OnTable(p); Sound.Drag(on.X, on.Y); } else Sound.Release();
         Hover(over && spots?.Any(s => s.On is not null) == true ? _cards.Values.FirstOrDefault(c => c != _held && spots.Any(s => s.On == c.Key) && Inside(Corners(c.Now), p)) : null);
         _aim = aim;
         Lit();
@@ -160,6 +161,7 @@ public partial class TableView
         if (held is not null)
         {
             _aim = null;
+            Sound.Release(); Sound.Play("drop", Eye.OnTable(p).X);
             Spot? to = over is not null && over != held && Drops?.GetValueOrDefault(held.Key)?.Any(s => s.On == over.Key) == true ? new Spot("", 0, over.Piece.Side, over.Key)
                 : aim is null ? null : aim.Zone == "table" ? Spot.Table : new Spot(aim.Zone, aim.Index, aim.Side == 0 ? 1 : aim.Side);
             held.FanAt = _hand.IndexOf(held);

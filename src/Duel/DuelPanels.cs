@@ -37,7 +37,7 @@ public partial class DuelScreen
     bool _logOpen, _viewOpen;
     Action? _turned;
 
-    static float RailWide(float w) => Math.Clamp(w * .165f, 232, 324);
+    static float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
 
     static StyleBox Side(int l, int t, int r, int b, Color? fill = null) { var s = new StyleBoxFlat { BgColor = fill ?? Look.Pn, BorderColor = Look.Line, BorderWidthLeft = l, BorderWidthTop = t, BorderWidthRight = r, BorderWidthBottom = b }; return s; }
     static PanelContainer Boxed(StyleBox s, Control? inside = null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", s); return inside is null ? p : p.With(inside); }
@@ -196,7 +196,7 @@ public partial class DuelScreen
         else _plateBoxes[i]!.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Look.Pn, BorderColor = turn ? Look.Gold2 : Look.Line, BorderWidthLeft = turn ? 4 : 0, BorderWidthTop = turn ? 0 : i == 0 ? 1 : 0, BorderWidthBottom = !turn && i == 1 ? 1 : 0 });
         var name = Ui.Title(SeatName(seat).ToUpperInvariant(), phone ? 13 : 12, turn ? Look.Gold2 : Look.Gold);
         name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
-        var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, _clocks[seat] is { } left ? Ui.Text(left, Look.Muted, 11, 600) : null);
+        var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
         var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
@@ -212,11 +212,26 @@ public partial class DuelScreen
         foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 0) : e);
     }
 
-    readonly string?[] _clocks = new string?[2];
+    // The turn timer: seconds left by seat when they were sent, and whose clock runs.
+    readonly double?[] _left = new double?[2];
+    readonly bool[] _runs = new bool[2];
+    double _sentAt;
+    int _second = -1;
+    static double Seconds => Time.GetTicksMsec() / 1000.0;
     void Clock(J b)
     {
-        foreach (var s in b["seats"].IsList ? b["seats"] : J.Empty) { var left = s["left"].Has("ms") ? s["left"]["ms"].Num / 1000 : s["left"].Num; _clocks[Math.Clamp(s["seat"].Int, 0, 1)] = left > 0 ? $"{(int)left / 60}:{(int)left % 60:00}" : null; }
+        for (var i = 0; i < 2; i++) (_left[i], _runs[i]) = (b["left"][i].IsNumber ? b["left"][i].Num : null, false);
+        foreach (var s in b["running"]) if (s.Int is 0 or 1) _runs[s.Int] = true;
+        _sentAt = Seconds; _second = -1;
         _dirty = true;
+    }
+    int? Left(int seat) => _left[seat] is { } at ? (int)Math.Ceiling(Math.Max(0, at - (_runs[seat] ? Seconds - _sentAt : 0))) : null;
+    void Tick()
+    {
+        if (!_runs[0] && !_runs[1] || (int)Seconds == _second) return;
+        _second = (int)Seconds;
+        for (var i = 0; i < 2; i++) PaintPlate(i);
+        if (!Watching && _runs[Me] && Left(Me) is <= 10 and > 0) Sound.Play("tick");
     }
 
     Label Said(string text) => Ui.Title(text, 15, Look.Gold).Do(l => l.AutowrapMode = TextServer.AutowrapMode.WordSmart);
@@ -274,15 +289,16 @@ public partial class DuelScreen
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
         if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
-        if (over["stats"] is { None: false } stats && stats.IsList && _form is not ("tall" or "low"))
+        if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
         {
             var grid = new GridContainer { Columns = 3 }.Grow();
             grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
             grid.With(Ui.Text("").Do(l => l.Grow()), Ui.Text(Watching ? SeatName(Me) : "You", Look.Muted, 11, 600), Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Muted, 11, 600));
+            grid.With(Ui.Text("Turns", Look.Muted, 12), Ui.Text(over["stats"]["turns"].Str is { Length: > 0 } t ? t : over["stats"]["turns"].Int.ToString(), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(""));
             foreach (var s in stats)
             {
-                var v = s["values"].None ? s["seats"] : s["values"];
-                grid.With(Ui.Text(s["name"].Or(s["label"].Str), Look.Muted, 12), Ui.Text(v[Me].Str, null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(v[1 - Me].Str, null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right));
+                var v = s["seats"];
+                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Ui.Text(v[Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(v[1 - Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right));
             }
             col.AddChild(grid);
         }

@@ -35,6 +35,7 @@ public partial class App : Control
         AddChild(Shell = new Shell());
         AddChild(_over = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill());
         AddChild(_said = Ui.Col().Do(c => { c.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); c.GrowVertical = GrowDirection.Begin; c.OffsetBottom = -24; c.MouseFilter = MouseFilterEnum.Ignore; c.Alignment = BoxContainer.AlignmentMode.End; }));
+        Sound.Start();
         AddChild(new Meter());
         GetViewport().SizeChanged += Fit;
         Session.Changed += SignedIn;

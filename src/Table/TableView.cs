@@ -277,6 +277,7 @@ public partial class TableView : Node3D
             Shove(a, from - way * .16f + new Vector3(0, 0, .3f), StrikeTime * .36f, () => Shove(a, way * hit + new Vector3(0, 0, .12f), StrikeTime * .64f, () =>
             {
                 Effects.Impact(a, t, way);
+                Sound.Play(t is null || a.Piece.Title.Length > 0 && int.TryParse(a.Piece.Title.Split(' ')[0], out var force) && force >= 2500 ? "heavy" : "impact", a.Now.At.X);
                 Shake(t is null ? .05f : .03f);
                 if (t is not null) Shove(t, way * .16f, 80, () => Shove(t, default, 300));
                 Shove(a, way * (hit - .1f) + new Vector3(0, 0, .06f), 70, () => Shove(a, default, 400));
@@ -292,6 +293,8 @@ public partial class TableView : Node3D
         }
         foreach (var c in _cards.Values) if (!c.Piece.Attacking && c.Push != default && c.PushStart < 0) Shove(c, default, 400);
     }
+    /// <summary>How far left or right a card lies, for its sounds.</summary>
+    public float Across(string key) => Find(key)?.Now.At.X ?? 0;
     CardNode? Find(string key) => _cards.GetValueOrDefault(key) ?? _going.FirstOrDefault(g => g.Key == key);
 
     (Vector3 Way, float Hit, float Wait) Course(CardNode a, CardNode? t)
@@ -413,6 +416,7 @@ public partial class TableView : Node3D
             Step(g, now, (float)delta);
             if (g.Flying || g.PushStart >= 0) continue;
             _going.RemoveAt(i);
+            if (g.Berth is null) Sound.Play("stack", g.Now.At.X, .6f);
             // It lies on its pile now.
             if (_cards.Values.FirstOrDefault(c => c.Later is not null && (c.Rest.At - g.Rest.At).Length() < .8f && c.Piece.Zone == g.Piece.Zone && c.Piece.Side == g.Piece.Side) is { } pile)
             {
