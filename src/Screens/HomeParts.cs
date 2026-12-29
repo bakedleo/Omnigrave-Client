@@ -12,7 +12,7 @@ static class HomeParts
         for (var i = 0; i < 6; i++)
         {
             look.AddStackedShadow(i);
-            look.SetStackedShadowColor(i, Look.Bg0.A(.17f)); look.SetStackedShadowOutlineSize(i, (int)(size * (i + 1) / 3f)); look.SetStackedShadowOffset(i, new(0, 1));
+            look.SetStackedShadowColor(i, Look.Bg0.A(.11f)); look.SetStackedShadowOutlineSize(i, (int)(size * (i + 1) / 3f)); look.SetStackedShadowOffset(i, new(0, 1));
         }
         l.LabelSettings = look;
         return l;

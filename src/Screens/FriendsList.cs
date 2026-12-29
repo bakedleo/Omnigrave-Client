@@ -59,7 +59,7 @@ public partial class FriendsList : PanelContainer
         _list.Clear();
         foreach (var i in FriendsInbox.Rooms_) _list.AddChild(Ui.Pad(FriendsInbox.Card(i, null), 8, 6, 8, 8));
         foreach (var name in FriendsLine.Incoming)
-            Row(Rooms.Face(name, 30), name, Ui.Muted("Asks to be friends", 12), null, Ui.Button("Block", () => Block(name), size: Step.Small), Ui.Button("Decline", () => Act("decline", name), size: Step.Small), Ui.Button("Accept", () => Act("accept", name), primary: true, size: Step.Small));
+            Row(Rooms.Face(name, 36), name, Ui.Muted("Asks to be friends", 12), null, Ui.Button("Block", () => Block(name), size: Step.Small), Ui.Button("Decline", () => Act("decline", name), size: Step.Small), Ui.Button("Accept", () => Act("accept", name), primary: true, size: Step.Small));
         var lobby = Rooms.Sitting;
         foreach (var f in FriendsLine.Friends.OrderBy(f => f.Rank).ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase))
         {
@@ -70,10 +70,10 @@ public partial class FriendsList : PanelContainer
                 ? Ui.Button(asked ? "Invited" : "Invite", () => App.Try(async () => { await Rooms.Invite(lobby["roomId"].Str, f.Name); App.Say("Invited " + f.Name); }), size: Step.Small).Do(b => b.Disabled = asked) : null;
             var chat = f.Unread > 0 ? Ui.Button(f.Unread.ToString(), () => Talk(f.Name), primary: true, size: Step.Small) : Ui.IconButton("chat", "Chat with " + f.Name, () => Talk(f.Name), Step.Small);
             if (f.Unread > 0) chat.TooltipText = "Chat with " + f.Name;
-            Row(Rooms.Face(f.Name, 30, f.Picture), f.Name, Ui.Row(6, new Dot { Color = dot }, Ui.Text(words, Look.Muted, 12, 500, true)), () => { Friends.Close(); Route.Go("/profile/" + Api.Part(f.Name)); }, invite, chat);
+            Row(Rooms.Face(f.Name, 36, f.Picture), f.Name, Ui.Row(6, new Dot { Color = dot }, Ui.Text(words, Look.Muted, 12, 500, true)), () => { Friends.Close(); Route.Go("/profile/" + Api.Part(f.Name)); }, invite, chat);
         }
-        foreach (var name in FriendsLine.Outgoing) Row(Rooms.Face(name, 30), name, Ui.Muted("Asked", 12), null, Ui.Button("Cancel", () => Act("decline", name), size: Step.Small));
-        foreach (var name in FriendsLine.Blocked) Row(Rooms.Face(name, 30), name, Ui.Muted("Blocked", 12), null, Ui.Button("Unblock", () => Act("unblock", name), size: Step.Small));
+        foreach (var name in FriendsLine.Outgoing) Row(Rooms.Face(name, 36), name, Ui.Muted("Asked", 12), null, Ui.Button("Cancel", () => Act("decline", name), size: Step.Small));
+        foreach (var name in FriendsLine.Blocked) Row(Rooms.Face(name, 36), name, Ui.Muted("Blocked", 12), null, Ui.Button("Unblock", () => Act("unblock", name), size: Step.Small));
         if (_list.GetChildCount() == 0) _list.AddChild(Ui.Pad(Ui.Muted(FriendsLine.Connected ? "No friends yet" : "Connecting"), 16, 14));
         if (FriendsLine.Open != (_with == "" ? null : _with)) Chat();
     }
@@ -83,9 +83,9 @@ public partial class FriendsList : PanelContainer
         var words = Ui.Col(2, Ui.Text(name, null, 13, 700, true), under).Grow().Middle();
         Control line;
         var on = FriendsLine.Open is { } with && FriendsLine.Same(with, name);
-        if (open is null) line = Ui.Pad(Ui.Row(10, face, words), 12, 0).Grow();
-        else { line = Ui.Item(Ui.Row(10, face, words), open, on, 54); line.TooltipText = "View Profile and Decks"; }
-        _list.AddChild(Ui.Row(6, line).With(actions).With(new Control { CustomMinimumSize = new(6, 0) }).High(54));
+        if (open is null) line = Ui.Pad(Ui.Row(10, face, words), 16, 0).Grow();
+        else { line = Ui.Item(Ui.Pad(Ui.Row(10, face, words), 4, 0), open, on, 54); line.TooltipText = "View Profile and Decks"; }
+        _list.AddChild(Ui.Row(6, line).With(actions).With(new Control { CustomMinimumSize = new(10, 0) }).High(54).Finger());
         _list.AddChild(Ui.Line());
     }
 

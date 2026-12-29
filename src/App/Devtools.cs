@@ -86,6 +86,18 @@ static class Devtools
                     Input.ParseInputEvent(new InputEventScreenTouch { Position = t2, Pressed = false });
                     await Wait(.6);
                     break;
+                case "hold": // hold X Y FILE: a press that stays, pictured before it ends
+                    var on = new Vector2(N(1), N(2)) * App.Scale;
+                    foreach (var held in new[] { true, false })
+                    {
+                        Input.ParseInputEvent(new InputEventMouseButton { Position = on, GlobalPosition = on, ButtonIndex = MouseButton.Left, Pressed = held, ButtonMask = held ? MouseButtonMask.Left : 0 });
+                        await Wait(1);
+                        if (!held) break;
+                        await Draw(4);
+                        app.GetViewport().GetTexture().GetImage().SavePng(w[3]);
+                        GD.Print("shot ", w[3]);
+                    }
+                    break;
                 case "press": // the first visible button with this text; waits for it up to 12 seconds. "A|B" takes either.
                 case "try": // the same, once and without complaint
                     var texts = line[(w[0].Length + 1)..].Split('|');
@@ -94,6 +106,12 @@ static class Devtools
                     for (var i = 0; i < 48 && b is null && w[0] == "press"; i++) { await Wait(.25); b = Button(); }
                     if (b is null) { if (w[0] == "press") GD.PrintErr("no button ", string.Join(" or ", texts)); } else { if (b.ToggleMode) b.ButtonPressed = true; b.EmitSignal(BaseButton.SignalName.Pressed); }
                     await Wait(.1);
+                    break;
+                case "choose": // the first visible dropdown that offers this text takes it
+                    var entry = line[7..];
+                    if (app.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().Where(x => x.IsVisibleInTree()).Select(x => (Box: x, At: Enumerable.Range(0, x.ItemCount).FirstOrDefault(i => x.GetItemText(i) == entry, -1))).FirstOrDefault(x => x.At >= 0) is { Box: { } box, At: var chosen }) { box.Select(chosen); box.EmitSignal(OptionButton.SignalName.ItemSelected, chosen); }
+                    else GD.PrintErr("no choice ", entry);
+                    await Wait(.3);
                     break;
                 case "shot":
                     await Draw(4);
