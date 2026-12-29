@@ -341,7 +341,7 @@ public partial class TableView : Node3D
             // Longer than its place is wide: smaller, so that it keeps off its neighbour.
             var place = Layout.Slots.FirstOrDefault(s => s.Zone == words[i].Zone && !s.Row);
             var wide = l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize;
-            l.Scale = Vector3.One * (place is null || wide <= 0 ? 1 : Math.Min(1, (place.W + .24f) / wide));
+            l.Scale = Vector3.One * (place is null || wide <= 0 ? 1 : Math.Min(1, (place.W + .08f) / wide));
             l.Position = Spot(words[i])!.Value;
         }
         Vector3? Spot(ZoneName n)
