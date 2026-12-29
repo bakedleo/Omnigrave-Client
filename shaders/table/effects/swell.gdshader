@@ -5,6 +5,7 @@ render_mode unshaded, blend_premul_alpha, depth_draw_never, cull_disabled, shado
 varying flat vec4 ink;
 varying flat vec4 more; // kind, age 0 to 1, chance, seconds
 varying vec3 face;
+varying flat float ahead; // how far the eye looks at the front of a wave, below 0 at its back
 varying vec2 net; // round or across, and along
 
 vec3 bent(vec2 q, float kind, float u, float own, float t) {
@@ -23,12 +24,13 @@ vec3 bent(vec2 q, float kind, float u, float own, float t) {
 	float y = q.x * 2. - 1., v = q.y, go = soft(u * 1.2), up = sin(3.14159 * pow(clamp(u * 1.05, 0., 1.), .8)), tall = up * (1. - y * y * y * y) * (.82 + .18 * sin(y * 6. + own * 20. + t * 2.)) + .001;
 	float x0 = mix(-.72, .62, go) - .16 * y * y + .035 * sin(y * 11. + own * 9.);
 	if (v < .6) { float k = v / .6; return vec3(x0 - .55 * (1. - k), y, tall * pow(k, 2.1)); }
-	float f = (v - .6) / .4 * 3.5, rz = .36 * tall * (1. - .10 * f), rx = .11 * tall * (1. - .10 * f);
+	float f = (v - .6) / .4 * 2.3, rz = .36 * tall * (1. - .10 * f), rx = .11 * tall * (1. - .10 * f);
 	return vec3(x0 + rx * sin(f), y, tall - rz + rz * cos(f));
 }
 
 void vertex() {
 	float t = now - INSTANCE_CUSTOM.x, u = t / INSTANCE_CUSTOM.y, kind = INSTANCE_CUSTOM.z, own = INSTANCE_CUSTOM.w;
+	ahead = dot(normalize(MODEL_MATRIX[0].xyz), normalize(INV_VIEW_MATRIX[3].xyz - MODEL_MATRIX[3].xyz));
 	ink = COLOR; more = vec4(kind, u, own, t); net = UV;
 	if (u < 0. || u >= 1.) VERTEX = vec3(0.);
 	else {
@@ -43,7 +45,7 @@ void fragment() {
 	if (dot(n, eye) < 0.) n = -n;
 	const vec3 key = vec3(-.46, .74, .49);
 	float sun = smoothstep(-.3, .9, dot(n, key)), rim = pow(1. - max(0., dot(n, eye)), 2.), shine = pow(max(0., dot(n, normalize(key + eye))), 40.);
-	vec3 c; float k;
+	vec3 c; float k, crest = 0.; // crest: its normals turn over there, so that they tell nothing about the outline
 	// Taken round the ring, so that the net closes without a seam.
 	vec2 ring = vec2(cos(a), sin(a));
 	if (kind < 1.5) {
@@ -51,7 +53,7 @@ void fragment() {
 		vec2 q = wave ? vec2(y * 2.6, v * 2.2 - t * .9) : ring * 1.7 * (1. + v * .4) + vec2(own * 30., 0.);
 		float n1 = clouds(q + vec2(0., wave ? 0. : v * .8 - t * .9)), n2 = mist(q * 2.3 + vec2(t * .7, v * 1.6 - t));
 		float edge = wave ? v + .22 * (n1 - .5) : v + .30 * (n1 - .5), foam = wave ? smoothstep(.46, .74, edge) : smoothstep(.66, .92, edge);
-		foam = clamp(foam * (.70 + .5 * n2), 0., 1.);
+		foam = clamp(foam * (.70 + .5 * n2), 0., 1.); if (wave) foam = max(foam, smoothstep(.43, .57, v + .08 * (n1 - .5)) * smoothstep(.15, -.05, ahead)); crest = wave ? smoothstep(.40, .55, v) : 0.;
 		vec3 deep = ink.rgb * .34, clear = ink.rgb * 1.05;
 		c = mix(deep, clear, clamp(sun * .7 + v * .35, 0., 1.)) + ink.rgb * rim * .5; c += ink.rgb * .35 * smoothstep(.56, .70, n2) * smoothstep(.86, .70, n2); // light that plays in it
 		c = mix(c, mix(ink.rgb + .35, vec3(1.), .8) * mix(.72, 1.08, sun), foam); c += shine * .8;
@@ -60,12 +62,14 @@ void fragment() {
 		float open_ = smoothstep(.30, .95, u) * (.35 + .75 * v);
 		k *= wave ? smoothstep(0., .42, v) * smoothstep(1., .62, abs(y)) * (1. - smoothstep(.78, 1., v)) : smoothstep(0., .20, v) * (1. - smoothstep(.90, 1., v)) * smoothstep(open_ - .12, open_ + .16, .12 + n1 * .9);
 		k *= 1. - smoothstep(.62, 1., u);
+		// From behind, the head that curls over the far side doesn't show through.
+		if (wave) k *= mix(1., smoothstep(-.05, .15, ahead), smoothstep(.575, .6, v));
 	}
 	else {
 		float n1 = clouds(ring * 1.9 + vec2(own * 30., v * 2.2 - t * 3.2)), n2 = clouds(ring * 3.4 + vec2(0., v * 4. - t * 5.)), heat = 1.22 - v * .85 - u * .75 + (n1 - .5) * 1.1;
 		c = mix(vec3(.05, .012, .01), ink.rgb * .95, smoothstep(.12, .42, heat)); c = mix(c, vec3(1., .56, .13) * 1.25, smoothstep(.42, .75, heat)); c = mix(c, vec3(1., .90, .55) * 1.35, smoothstep(.78, 1.12, heat)); c *= mix(.72, 1.1, sun);
 		k = smoothstep(1.02, .62, v + .7 * (n2 - .45) + .3 * u) * smoothstep(0., .10, v) * (1. - smoothstep(.55, 1., u));
 	}
-	k = clamp(k * ink.a * (kind > 1.5 ? 1. : smoothstep(0., .22, dot(n, eye))), 0., 1.); // its outline is soft
+	k = clamp(k * ink.a * (kind > 1.5 ? 1. : mix(smoothstep(0., .22, dot(n, eye)), 1., crest)), 0., 1.); // its outline is soft
 	ALBEDO = c * k; ALPHA = k;
 }

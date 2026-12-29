@@ -20,7 +20,7 @@ public partial class Effects
         _over = new(Root, "sign", square, _made == 0 ? 6 : 24, 4);
         _marks = new(Root, "battle", square, _made == 0 ? 4 : 10, -1);
         _arms = new(Root, "battle", square, _made == 0 ? 4 : 16, 5);
-        _swells = new(Root, "swell", Net(_made < 2 ? 40 : 72, _made < 2 ? 10 : 16), _made == 0 ? 3 : 6, 4);
+        _swells = new(Root, "swell", Net(_made < 2 ? 40 : 72, _made < 2 ? 10 : 20), _made == 0 ? 3 : 6, 4);
         _curtains = new(Root, "curtain", Pipe(), 4, 4);
         _ribbons = new(Root, "ribbon", Strip(_made == 0 ? 16 : 36), 12, 5);
         _sparks = new(Root, "spark", square, _made switch { 0 => 150, 1 => 520, 2 => 1100, _ => 2000 }, 6);
@@ -43,7 +43,7 @@ public partial class Effects
         }
     }
 
-    // A net of points the shader bends into waves and crowns.
+    // A net of points the shader bends into waves and crowns. Its rows (m) come in tens: a wave turns over at .6 of its height, and a row has to lie there.
     static ArrayMesh Net(int n, int m)
     {
         var (v, uv, ix) = (new Vector3[(n + 1) * (m + 1)], new Vector2[(n + 1) * (m + 1)], new List<int>());
