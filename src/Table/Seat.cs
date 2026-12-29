@@ -48,8 +48,8 @@ public partial class Seat : Camera3D
         {
             // How the box looks from this tilt: its nearest edge is the widest, its far and near edges give the height.
             float HeightAt(float y) => d * y * MathF.Cos(a) / (d + y * MathF.Sin(a));
-            float top = HeightAt(box.Y), bottom = HeightAt(box.Z), half = box.X * d / (d + box.Z * MathF.Sin(a));
-            height = Math.Max((top - bottom) / 2, half / (aspect * Open.Size.X / Open.Size.Y));
+            float top = HeightAt(box.Y), bottom = HeightAt(box.Z), side = box.X * d / (d + box.Z * MathF.Sin(a));
+            height = Math.Max((top - bottom) / 2, side / (aspect * Open.Size.X / Open.Size.Y));
             offset = -(top + bottom) / 4 / height;
         }
         height /= Zoom * Open.Size.Y;
