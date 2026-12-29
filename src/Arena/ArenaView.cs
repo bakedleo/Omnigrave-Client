@@ -376,7 +376,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             if (clear) say.Add("GLASS=" + m["opacity"].FOr(1).ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
             var shadows = !plain && !clear && quality > 0 && Shadow(a) is not null;
             if (shadows) say.Add("SHADOWS");
-            if (own != "") say.Add("SURFACE");
+            if (own != "") say.AddRange(["SURFACE", "QUALITY=" + quality]);
             if (own != "" && quality == 0) say.Add("LOW");
             r.Shader = Shaders.Get("paint", (shadows ? "ambient_light_disabled,fog_disabled," : "unshaded,") + cull + (clear ? ",depth_draw_never" : ""), own, [.. say]);
             Light(a, r, plain, quality);
@@ -387,7 +387,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         else if (kind == "cel")
         {
             if (m["locks"].Num > 0) say.Add("LOCKS=" + m["locks"].Num.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture));
-            r.Shader = Shaders.Get("cel", "unshaded," + cull, [.. say]);
+            if (own != "") say.AddRange(["SURFACE", "QUALITY=" + quality]);
+            r.Shader = Shaders.Get("cel", "unshaded," + cull, own, [.. say]);
             r.SetShaderParameter("key", V(m["key"]).Normalized()); r.SetShaderParameter("lit", V(m["lit"])); r.SetShaderParameter("shade", V(m["shade"]));
         }
         else
