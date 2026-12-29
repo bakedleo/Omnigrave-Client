@@ -1,25 +1,7 @@
-namespace Omnigrave.Games.Fow;
+using Omnigrave.Screens;
+using Omnigrave.Tables;
 
-/// <summary>What lies on the table, in the words of the game's skin. Side 1 is the viewer's.</summary>
-public sealed record FowPiece(string Key, string Zone, int Side)
-{
-    public FowSeen? Card;
-    /// <summary>The picture's key, or empty for a card back.</summary>
-    public string Image = "";
-    /// <summary>Written at the card, such as 800 / 600 or GRAVE 3.</summary>
-    public string Title = "";
-    public int Count = 1, Damage;
-    public bool Rested, Ready, Picked, Hint, Attacking, Direct, Defending;
-    /// <summary>The card it lies on, or the first of cards that lie as one stack.</summary>
-    public string? On;
-    /// <summary>Stones of one name lie as one stack.</summary>
-    public string? Stack;
-    /// <summary>Its places in the chase, from 1, and what those entries point at.</summary>
-    public List<int> Steps = [];
-    public List<string> Links = [];
-    public string Label = "";
-    public List<string> Marks = [];
-}
+namespace Omnigrave.Games.Fow;
 
 /// <summary>The viewer's own state, which goes on the pieces but not into the board.</summary>
 public sealed record FowLook(int Me, bool Watching = false, bool OpenHand = true)
@@ -32,44 +14,44 @@ public sealed record FowLook(int Me, bool Watching = false, bool OpenHand = true
 
 public static class FowPieces
 {
-    /// <summary>The board as pieces for the table, with the piles that open.</summary>
-    public static (List<FowPiece> Items, Dictionary<string, (int Seat, string Pile)> Piles) Of(FowCatalog cards, FowBoard b, FowLook v)
+    /// <summary>The board as pieces for the table, which card each one shows, and the piles that open.</summary>
+    public static (List<Piece> Items, Dictionary<string, FowSeen> Shown, Dictionary<string, (int Seat, string Pile)> Piles) Of(FowCatalog cards, FowBoard b, FowLook v)
     {
         var pay = v.Watching ? null : v.Pay;
-        HashSet<string> spent = [.. pay?.Spent ?? []], shown = [];
+        List<Piece> items = [];
+        HashSet<string> spent = [.. pay?.Spent ?? []];
+        Dictionary<string, FowSeen> shown = [];
         Dictionary<string, (int, string)> piles = [];
-        Dictionary<string, (List<int> Steps, List<string> Links, string Label)> chase = [];
+        Dictionary<string, List<int>> chase = [];
         for (var i = 0; i < b.Chase.Count; i++)
         {
             var e = b.Chase[i];
             if (e.Card.Key == "") continue;
-            var had = chase.GetValueOrDefault(e.Card.Key, ([], [], ""));
-            had.Steps.Add(i + 1);
-            had.Links.AddRange(e.Targets);
-            chase[e.Card.Key] = (had.Steps, had.Links, e.Kind.ToUpperInvariant());
+            if (!chase.TryGetValue(e.Card.Key, out var steps)) chase[e.Card.Key] = steps = [];
+            steps.Add(i + 1);
         }
-        FowPiece Piece(FowSeen? c, int seat, string zone, string title = "", string? key = null, int count = 1)
+        Piece Lay(FowSeen? c, int seat, string zone, string title = "", string? key = null, int count = 1)
         {
             key ??= c!.Key;
-            var p = new FowPiece(key, zone, seat == v.Me ? 1 : -1) { Card = c, Title = title, Count = count, Picked = spent.Contains(key), Rested = spent.Contains(key) };
+            var p = new Piece(key, zone, seat == v.Me ? 1 : -1) { Title = title, Count = count, Slot = zone == "hand" ? items.Count : 0, Picked = spent.Contains(key), Turned = spent.Contains(key), Down = c is null };
             if (c is null) return p;
-            shown.Add(key);
-            var on = zone is "field" or "stone" or "RULER" || title is "RULER" or "SUB-RULER";
+            shown[key] = c;
+            var image = cards.Get(c.Id)?.Image ?? "";
             return p with
             {
-                Image = cards.Get(c.Id)?.Image ?? "", Damage = c.Damage, Rested = p.Rested || c.Rested, On = c.Added, Hint = v.Hint.Contains(c.Key), Ready = v.Live.Contains(c.Key) && !p.Picked, Picked = p.Picked || v.Picked.Contains(c.Key),
-                Attacking = b.Battle?.Attacker == c.Key, Direct = b.Battle is { Blocker: null, Attacked: ['p', ..] }, Defending = (b.Battle?.Blocker ?? b.Battle?.Attacked) == c.Key,
-                Steps = chase.TryGetValue(c.Key, out var e) ? e.Steps : [], Links = e.Links ?? [], Label = e.Label ?? "", Marks = on ? [.. c.Marks.Select(FowSeen.Short)] : [], Stack = zone == "stone" ? c.Name : null
+                Name = c.Name, Image = image == "" ? "" : DeckArt.CardPath("fow", image, "full"), Small = image == "" ? "" : DeckArt.CardPath("fow", image, "small"),
+                Turned = p.Turned || c.Rested, Host = c.Added, Hint = v.Hint.Contains(c.Key), Ready = v.Live.Contains(c.Key) && !p.Picked, Picked = p.Picked || v.Picked.Contains(c.Key),
+                Attacking = b.Battle?.Attacker == c.Key, Defending = b.Battle is not null && (b.Battle.Blocker ?? b.Battle.Attacked) == c.Key,
+                Steps = chase.TryGetValue(c.Key, out var steps) ? steps : [], Marks = zone is "field" or "stone" or "RULER" or "SUB-RULER" ? [.. c.Marks.Select(FowSeen.Short)] : []
             };
         }
 
-        List<FowPiece> items = [];
         var under = Stacks(cards, b.Field);
         foreach (var c in b.Field)
         {
             var card = cards.Get(c.Id);
             var stone = card?.Stone == true;
-            items.Add(Piece(c, c.Controller, stone ? "stone" : "field", !stone && (card?.Def is not null || c.Atk != 0 || c.Def != 0) ? $"{c.Atk} / {Math.Max(0, c.Def - c.Damage)}" : "") with { On = under.GetValueOrDefault(c.Key) });
+            items.Add(Lay(c, c.Controller, stone ? "stone" : "field", !stone && (card?.Def is not null || c.Atk != 0 || c.Def != 0) ? $"{c.Atk} / {Math.Max(0, c.Def - c.Damage)}" : "") with { Host = under.GetValueOrDefault(c.Key) });
         }
         foreach (var s in b.Sides)
         {
@@ -77,38 +59,39 @@ public static class FowPieces
             // Someone watching a duel sees backs. A replay shows the hand of its own seat.
             if (own && v.OpenHand)
             {
-                foreach (var c in s.Hand) if (c.Key != pay?.Card.Key) items.Add(Piece(c, s.Seat, "hand"));
-                if (pay is not null && !shown.Contains(pay.Card.Key)) items.Add(Piece(pay.Card, s.Seat, "payment", pay.Remaining + " LEFT") with { Ready = true });
+                foreach (var c in s.Hand) if (c.Key != pay?.Card.Key) items.Add(Lay(c, s.Seat, "hand"));
+                if (pay is not null && !shown.ContainsKey(pay.Card.Key)) items.Add(Lay(pay.Card, s.Seat, "payment", pay.Remaining + " Left") with { Ready = true });
             }
-            else for (var i = 0; i < Math.Min(60, s.HandCount); i++) items.Add(Piece(null, s.Seat, "hand", "", (own ? "back-home-" : "back-") + i));
-            void Pile(string name, string zone, int count, FowSeen? top = null, bool open = false)
+            else for (var i = 0; i < Math.Min(60, s.HandCount); i++) items.Add(Lay(null, s.Seat, "hand", "", (own ? "back-home-" : "back-") + i));
+            // A pile without cards is still here: cards go to it. The table draws only its outline and its name.
+            void Pile(string name, int count, FowSeen? top = null, bool open = false)
             {
                 var key = s.Seat + "-" + name;
-                var p = Piece(top, s.Seat, zone, name.ToUpperInvariant() + " " + count, key, count);
+                var p = Lay(top, s.Seat, name, name switch { "Stone deck" => "Stone Deck", "Life break" => "Life Break", _ => name } + " " + count, key, count);
                 if (open) piles[key] = (s.Seat, name);
                 items.Add(p with { Ready = open || p.Ready || own && name == "Stone deck" && v.CanCall });
             }
-            foreach (var c in s.Rulers) items.Add(Piece(c, s.Seat, "left", cards.Get(c.Id)?.SubRuler == true ? "SUB-RULER" : "RULER"));
-            Pile("Stone deck", "left", s.StoneDeck, null, own && b.StonesLeft is not null);
-            Pile("Grave", "right", s.Grave.Count, s.Grave.LastOrDefault(), s.Grave.Count > 0);
-            Pile("Deck", "right", s.Deck, s.DeckTop, own && b.DeckLeft is not null);
-            if (s.Removed.Count > 0) Pile("Removed", "right", s.Removed.Count, s.Removed[^1], true);
-            if (s.Runes > 0) Pile("Runes", "right", s.Runes, s.RuneCards.FirstOrDefault(c => s.RunesUp.Contains(c.Key)), s.RuneCards.Count > 0);
-            if (s.LifeBreak > 0) Pile("Life break", "left", s.LifeBreak);
+            foreach (var c in s.Rulers) items.Add(Lay(c, s.Seat, cards.Get(c.Id)?.SubRuler == true ? "SUB-RULER" : "RULER", cards.Get(c.Id)?.SubRuler == true ? "Sub-Ruler" : "Ruler"));
+            Pile("Stone deck", s.StoneDeck, null, own && b.StonesLeft is not null);
+            Pile("Grave", s.Grave.Count, s.Grave.LastOrDefault(), s.Grave.Count > 0);
+            Pile("Deck", s.Deck, s.DeckTop, own && b.DeckLeft is not null);
+            if (s.Removed.Count > 0) Pile("Removed", s.Removed.Count, s.Removed[^1], true);
+            if (s.Runes > 0) Pile("Runes", s.Runes, s.RuneCards.FirstOrDefault(c => s.RunesUp.Contains(c.Key)), s.RuneCards.Count > 0);
+            if (s.LifeBreak > 0) Pile("Life break", s.LifeBreak);
             // Cards in standby lie over one another, so the nearest carries one label for them all.
             var set = s.Standby.Where(c => !(own && c.Key == pay?.Card.Key)).ToList();
             foreach (var c in set)
             {
-                var title = c != set[0] ? "" : set.Count > 1 ? "STANDBY " + set.Count : "STANDBY";
-                if (!s.FaceDown(c.Key, v.Me, v.Watching)) { items.Add(Piece(c, s.Seat, "left", title)); continue; }
+                var title = c != set[0] ? "" : set.Count > 1 ? "Standby " + set.Count : "Standby";
+                if (!s.FaceDown(c.Key, v.Me, v.Watching)) { items.Add(Lay(c, s.Seat, "left", title)); continue; }
                 // The table never gets the face of a card that lies face down, not even the viewer's own.
-                items.Add(Piece(null, s.Seat, "left", title, c.Key) with { Card = own && !v.Watching ? c : null, Ready = v.Live.Contains(c.Key), Picked = v.Picked.Contains(c.Key), Hint = v.Hint.Contains(c.Key) });
-                if (own && !v.Watching) shown.Add(c.Key);
+                items.Add(Lay(null, s.Seat, "left", title, c.Key) with { Ready = v.Live.Contains(c.Key), Picked = v.Picked.Contains(c.Key), Hint = v.Hint.Contains(c.Key) });
+                if (own && !v.Watching) shown[c.Key] = c;
             }
-            if (s.StandbyCount > s.Standby.Count) Pile("Standby", "left", s.StandbyCount - s.Standby.Count);
+            if (s.StandbyCount > s.Standby.Count) Pile("Standby", s.StandbyCount - s.Standby.Count);
         }
-        foreach (var e in b.Chase) if (e.Kind == "spell" && e.Card.Key != "" && !shown.Contains(e.Card.Key)) items.Add(Piece(e.Card, e.Controller, "right", "SPELL"));
-        return (items, piles);
+        foreach (var e in b.Chase) if (e.Kind == "spell" && e.Card.Key != "" && !shown.ContainsKey(e.Card.Key)) items.Add(Lay(e.Card, e.Controller, "right", "Spell"));
+        return (items, shown, piles);
     }
 
     /// <summary>Copies of a field addition that rest alike lie as one stack, each still its own card.</summary>
@@ -127,4 +110,11 @@ public static class FowPieces
         }
         return under;
     }
+
+    /// <summary>The same for the table: the ways cards go, the attacks that land, and the names of empty piles.</summary>
+    public static Laid Laid(List<Piece> items, IEnumerable<FowMoves.Way> ways, IEnumerable<FowMoves.Strike> strikes, bool fresh = false) => new()
+    {
+        Pieces = [.. items.Where(p => p.Count > 0)], Names = [.. items.Where(p => p.Count == 0).Select(p => new ZoneName(p.Zone, p.Side, p.Title))],
+        Moves = [.. ways.Where(w => w.From is not null && w.To is not null).Select(w => new Move(w.From!, w.To!))], Blows = [.. strikes.Select(s => new Blow(s.From, s.To))], Fresh = fresh
+    };
 }
