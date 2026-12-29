@@ -166,7 +166,7 @@ public partial class Shell : Control
     }
 
     /// <summary>A game's logo.</summary>
-    public static Control GameMark(string id, float size) => new CardArt(Session.Game(id)["icon"] is { IsText: true } at && at.Str.StartsWith('/') ? at.Str : $"/content/games/{id}/{Session.Game(id)["version"].Str}/icon") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+    public static Control GameMark(string id, float size) => new CardArt($"/content/games/{id}/{Session.Game(id)["version"].Str}/client/icon.png") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
 
     // ---- the window ----
     static void Maximize() => DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Maximized ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Maximized);
@@ -223,6 +223,7 @@ public partial class Stage : Control
     public override void _Draw()
     {
         var on = GetCanvasItem();
+        if (_as == Screen.Behind.None) return; // the 3D world shows through
         DrawRect(new(Vector2.Zero, Size), Look.Bg0);
         if (_as == Screen.Behind.None) return;
         float w = Size.X, h = Size.Y;

@@ -17,7 +17,7 @@ varying vec3 face;
 varying vec4 kind;
 
 void vertex() {
-	own = to_arena(VERTEX);
+	own = VERTEX;
 #ifdef MANY
 	kind = INSTANCE_CUSTOM;
 #else

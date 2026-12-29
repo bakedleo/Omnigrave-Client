@@ -8,12 +8,15 @@ public static class Shaders
 {
     static readonly ConcurrentDictionary<string, Shader> Made = new();
 
-    public static Shader Get(string file, string modes, params string[] defines)
+    public static Shader Get(string file, string modes, params string[] defines) => Get(file, modes, "", defines);
+
+    /// <summary>`own`: a file under shaders/ that comes before it and gives it a function of its own, such as paint's surface().</summary>
+    public static Shader Get(string file, string modes, string own, string[] defines)
     {
         Array.Sort(defines, StringComparer.Ordinal);
-        return Made.GetOrAdd($"{file}|{modes}|{string.Join(' ', defines)}", _ => new Shader
+        return Made.GetOrAdd($"{file}|{modes}|{string.Join(' ', defines)}|{own}", _ => new Shader
         {
-            Code = $"shader_type spatial;\nrender_mode {modes};\n" + string.Concat(defines.Select(d => $"#define {d.Replace('=', ' ')}\n")) + $"#include \"res://shaders/{file}.gdshaderinc\"\n"
+            Code = $"shader_type spatial;\nrender_mode {modes};\n" + string.Concat(defines.Select(d => $"#define {d.Replace('=', ' ')}\n")) + (own == "" ? "" : $"#include \"res://shaders/{own}.gdshaderinc\"\n") + $"#include \"res://shaders/{file}.gdshaderinc\"\n"
         });
     }
 
