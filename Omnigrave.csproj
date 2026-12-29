@@ -10,9 +10,9 @@
     <!-- A full round on one thread stops the app half as long as one beside it. -->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
-  <!-- .NET clears up after 8 MB of small things. Left alone it waits for 140 MB and more, by the size of the processor's cache. -->
+  <!-- .NET clears up after 32 MB of small things: at 8 it stopped a lively duel for a moment about once a second. Left alone it waits for 140 MB and more, by the size of the processor's cache. -->
   <ItemGroup>
-    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="8388608" />
+    <RuntimeHostConfigurationOption Include="System.GC.Gen0MaxBudget" Value="33554432" />
   </ItemGroup>
   <!-- iOS always compiles ahead of time. `PublishAot=true` does the same for Linux, to catch faults of that kind without a phone. -->
   <ItemGroup Condition=" '$(PublishAot)' == 'true' and '$(GodotTargetPlatform)' != 'ios' ">

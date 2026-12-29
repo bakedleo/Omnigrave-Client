@@ -268,8 +268,9 @@ static class Devtools
                     await Draw(1);
                     Engine.MaxFps = 0;
                     ulong began = Time.GetTicksUsec(), last = began, slowest = 0; var drawn = 0;
+                    var took = GC.GetTotalAllocatedBytes(); var cleared = GC.CollectionCount(0); var stood = GC.GetTotalPauseDuration();
                     while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
-                    GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}");
+                    GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}, made {(GC.GetTotalAllocatedBytes() - took) / 1024.0 / drawn:0.0} KB a frame, {GC.CollectionCount(0) - cleared} rounds, {(GC.GetTotalPauseDuration() - stood).TotalMilliseconds:0} ms stopped");
                     break;
                 case "kids": // kids: what stands in the app now, to see what an earlier screen left
                     foreach (var t in new Node[] { app, app.GetTree().Root }) GD.Print($"kids {t.Name}: {string.Join(" ", t.GetChildren().Select(k => $"{k.GetType().Name}{(k is CanvasItem { Visible: false } ? "(hidden)" : "")}:{k.FindChildren("*", "", true, false).Count}"))}");
