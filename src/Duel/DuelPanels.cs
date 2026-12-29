@@ -388,7 +388,7 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
-                b.CustomMinimumSize = new(inside.GetCombinedMinimumSize().X + 8, b.CustomMinimumSize.Y);
+                b.CustomMinimumSize = new(_form is "" or "wide" ? Math.Min(inside.GetCombinedMinimumSize().X + 8, (RailWide(App.It.Size.X) - 40) / steps.Count) : inside.GetCombinedMinimumSize().X + 8, b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };

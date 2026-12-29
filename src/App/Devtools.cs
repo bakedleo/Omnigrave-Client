@@ -8,6 +8,9 @@ namespace Omnigrave;
 /// </summary>
 static class Devtools
 {
+    /// <summary>A run that plays a script or takes a picture.</summary>
+    public static readonly bool On = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--script=") || a.StartsWith("--shot="));
+
     public static async void Start(App app)
     {
         var args = OS.GetCmdlineUserArgs();
