@@ -27,10 +27,13 @@ public partial class CoinFlip : ColorRect
     }
 
     /// <summary>`body`: roomId, winner, names, picks and you, as room.flip has them.</summary>
-    static void Show(J body) { Close(); App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
+    static void Show(J body) { Close(); _until = long.MaxValue; App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
     /// <summary>The coin lies over the duel: the table waits with its news.</summary>
     public static bool Open => _now is not null && IsInstanceValid(_now) && !_now.IsQueuedForDeletion();
-    static void Close() { if (IsInstanceValid(_now)) _now!.QueueFree(); _now = null; }
+    /// <summary>A coin is up or came down in the last seconds.</summary>
+    public static bool Flying => Environment.TickCount64 < _until;
+    static long _until;
+    static void Close() { _until = Environment.TickCount64 + 6000; if (IsInstanceValid(_now)) _now!.QueueFree(); _now = null; }
 
     /// <summary>The choice is open until the server has it: it comes back with the lobby, and goes when someone else took it or left.</summary>
     static void Saw(J room)
