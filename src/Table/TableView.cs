@@ -232,7 +232,8 @@ public partial class TableView : Node3D
         if (!next.Fresh)
         {
             // What leaves is meant itself, not what lies in its place now.
-            CardNode? Meant(Fx fx) => fx.Key is null ? null : Effects.Leaves(fx) && ghosts.FirstOrDefault(g => g.Move.From == fx.Key).Card is { } gone ? gone : _cards.GetValueOrDefault(fx.Key);
+            CardNode? Meant(Fx fx) => fx.Key is null ? null : Effects.Leaves(fx) && Gone(fx.Key) is { } gone ? gone : _cards.GetValueOrDefault(fx.Key) ?? Gone(fx.Key);
+            CardNode? Gone(string key) => ghosts.FirstOrDefault(g => g.Move.From == key).Card;
             foreach (var fx in next.Effects) Effects.Play(fx, Meant(fx), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
         }
         Stir();
