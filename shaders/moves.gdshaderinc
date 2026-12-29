@@ -1,3 +1,5 @@
+#ifndef HAS_MOVES
+#define HAS_MOVES
 // Motion that loops, from a picture: each thing has three columns (the rows of its matrix), each line of the picture is one moment.
 #ifdef MOVES
 uniform sampler2D moves : filter_nearest, repeat_disable;
@@ -11,4 +13,5 @@ mat4 move_of(float id) {
 	vec4 r2 = mix(texelFetch(moves, ivec2(x + 2, a), 0), texelFetch(moves, ivec2(x + 2, b), 0), k);
 	return transpose(mat4(r0, r1, r2, vec4(0., 0., 0., 1.)));
 }
+#endif
 #endif

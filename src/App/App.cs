@@ -27,6 +27,7 @@ public partial class App : Control
     public override async void _Ready()
     {
         Settings.Load();
+        Screens.AccountStart.Run();
         FitScreen();
         Look.Use(Settings.Theme);
         Theme = Look.Sheet;
