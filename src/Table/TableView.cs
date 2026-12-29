@@ -39,6 +39,8 @@ public partial class TableView : Node3D
     Laid _laid = new();
     MultiMeshInstance3D _shades = null!, _frames = null!;
     ShaderMaterial _frameLook = null!;
+    Tracery _tracery = null!;
+    void Trace(bool still) => _tracery.Write([.. _cards.Values.Where(c => c.Berth is not null && c.Piece.Zone != "hand" && c.Piece.Zone != "stone")], _slots, _laid.Names, _names.Where(l => l.Visible).Select(l => new Vector3(l.Position.X, l.Position.Y, l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize * l.Scale.X / 2)), still || Still);
     List<Slot> _slots = [];
     double _t;
 
@@ -67,6 +69,7 @@ public partial class TableView : Node3D
             m.CustomAabb = new(new(-12, -8, -1), new(24, 16, 12));
             AddChild(m);
         }
+        AddChild(_tracery = new(this, Arena));
         Ink();
     }
 
@@ -201,8 +204,11 @@ public partial class TableView : Node3D
             _cards[key] = card;
             var old = card.Placed ? card.Piece : null;
             var turns = old is not null && p.Zone != "hand" && old.Zone == p.Zone && (old.Turned != p.Turned || old.Down != p.Down);
-            card.Berth = berths.GetValueOrDefault(key);
-            if (card.Berth is { } b) card.Rest = Rest(p, b);
+            // A card dropped on its place lies there until the game follows.
+            var lies = card == _laidDown && card.Berth is not null && p.Zone == "hand" && !next.Fresh;
+            if (card == _laidDown && !lies && p.Zone != "hand") _laidDown = null;
+            if (!lies) card.Berth = berths.GetValueOrDefault(key);
+            if (card.Berth is { } b && !lies) card.Rest = Rest(p, b);
             var landing = ghosts.Where(g => g.Move.To == key).ToList();
             if (landing.Count > 0 && old is not null) { card.Later = p; card.Start = -1; }
             // Only marks have changed while a card is still on its way to this pile.
@@ -236,6 +242,7 @@ public partial class TableView : Node3D
         Mats(next);
         Lines(next);
         Frames();
+        Trace(still);
         if (!next.Fresh)
         {
             // What leaves is meant itself, not what lies in its place now.
@@ -273,7 +280,7 @@ public partial class TableView : Node3D
         {
             var now = next.Pieces.Where(p => p.Zone == "hand" && p.Side == side).Select(p => _cards[p.Key]).ToList();
             if (side < 0 || next.Fresh) { row.Clear(); row.AddRange(now); }
-            else { row.RemoveAll(c => !now.Contains(c)); row.AddRange(now.Except(row).ToList()); }
+            else { row.RemoveAll(c => !now.Contains(c)); row.AddRange(now.Except(row).Where(c => c.Berth is null).ToList()); }
         }
         if (_held is not null && !_hand.Contains(_held)) _held = null;
         if (_over is not null && !_cards.ContainsValue(_over)) _over = null;
@@ -290,6 +297,7 @@ public partial class TableView : Node3D
             var t = b.To is null ? null : Find(b.To);
             var (way, hit, _) = Course(a, t);
             var from = a.Push;
+            Effects.Windup(a, t, way, hit);
             // Drawn back a little, then forward ever faster.
             Shove(a, from - way * .16f + new Vector3(0, 0, .3f), StrikeTime * .36f, () => Shove(a, way * hit + new Vector3(0, 0, .12f), StrikeTime * .64f, () =>
             {
@@ -319,8 +327,10 @@ public partial class TableView : Node3D
 
     (Vector3 Way, float Hit, float Wait) Course(CardNode a, CardNode? t)
     {
-        var from = a.Rest.At;
-        var to = t?.Rest.At ?? new Vector3(from.X * .4f, a.Piece.Side * 3.5f, 0);
+        // One that is about to leave is still met where it lies.
+        static Vector3 Where(CardNode c) => c.Flying ? c.Now.At : c.Rest.At;
+        var from = Where(a);
+        var to = t is not null ? Where(t) : new Vector3(from.X * .4f, a.Piece.Side * 3.5f, 0);
         var d = new Vector3(to.X - from.X, to.Y - from.Y, 0);
         float way = Math.Max(.01f, d.Length()), hit = t is null ? way : Math.Max(.25f, way - a.Rest.Size * .82f);
         return (d / way, hit, Math.Min(hit * .6f, .26f + way * .07f));
@@ -410,10 +420,13 @@ public partial class TableView : Node3D
         for (var i = 0; i < _slots.Count; i++)
         {
             var s = _slots[i];
-            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new(s.W + .3f, s.H + .3f, 1)), new(s.X, s.Y, .002f)));
-            m.SetInstanceCustomData(i, new(s.W, s.H, State(s), s.Row ? 2 : s.Mark ? 1 : 0));
+            var (w, h) = Drawn(s);
+            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new(w + .3f, h + .3f, 1)), new(s.X, s.Y, .002f)));
+            m.SetInstanceCustomData(i, new(w, h, State(s), s.Row ? 2 : s.Mark ? 1 : 0));
         }
     }
+    // The outline of a whole row stands clear of the next one and of the line across the middle.
+    internal static (float W, float H) Drawn(Slot s) => s.Row ? (s.W - .1f, s.H - .16f) : (s.W, s.H);
     Slot? _aim;
     float State(Slot s)
     {
@@ -424,7 +437,7 @@ public partial class TableView : Node3D
     }
     /// <summary>The place in a flow row that the dragged card would take is drawn too.</summary>
     bool _gap;
-    void Lit() { if (_aim is { Gap: true } a && !_slots.Contains(a) || _gap && _aim is not { Gap: true }) { Frames(); return; } for (var i = 0; i < _slots.Count; i++) { var s = _slots[i]; _frames.Multimesh.SetInstanceCustomData(i, new(s.W, s.H, State(s), s.Row ? 2 : s.Mark ? 1 : 0)); } }
+    void Lit() { if (_aim is { Gap: true } a && !_slots.Contains(a) || _gap && _aim is not { Gap: true }) { Frames(); return; } for (var i = 0; i < _slots.Count; i++) { var s = _slots[i]; var (w, h) = Drawn(s); _frames.Multimesh.SetInstanceCustomData(i, new(w, h, State(s), s.Row ? 2 : s.Mark ? 1 : 0)); } }
 
     // ---- each frame ----
     static float Ease(float k) => k * k * (3 - 2 * k);
@@ -460,6 +473,7 @@ public partial class TableView : Node3D
             _stir = 2;
         }
         Draws();
+        if (_tracery.Tick(_cards.Values)) Trace(false);
         Effects.Tick((float)delta);
         if (_stir > 0 || _held is not null) { _stir--; Shades(); }
     }

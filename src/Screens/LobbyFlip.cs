@@ -17,13 +17,23 @@ public partial class CoinFlip : ColorRect
     Control _pick = null!;
     Coin _coin = null!;
 
-    public static void Start() { Play.Got += (type, body) => { if (type == "room.flip") Show(body); }; Rooms.Changed += Saw; }
+    public static void Start() { Play.Got += (type, body) => { if (type == "room.flip") Show(body); }; Rooms.Changed += Saw; Rooms.Changed += _ => Near(); Settings.Changed += Near; }
+
+    /// <summary>In a lobby the arena is made ready, so that it stands when the coin lands.</summary>
+    static void Near()
+    {
+        if (!Rooms.Sitting.None) { if (Route.Now is not Duel.DuelScreen) Arenas.ArenaView.Prepare(Settings.Arena, Settings.Mini, Settings.Quality); }
+        else App.It.GetTree().CreateTimer(3).Timeout += () => { if (Rooms.Sitting.None && Route.Now is not Duel.DuelScreen) Arenas.ArenaView.Forget(); };
+    }
 
     /// <summary>`body`: roomId, winner, names, picks and you, as room.flip has them.</summary>
-    static void Show(J body) { Close(); App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
+    static void Show(J body) { Close(); _until = long.MaxValue; App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
     /// <summary>The coin lies over the duel: the table waits with its news.</summary>
     public static bool Open => _now is not null && IsInstanceValid(_now) && !_now.IsQueuedForDeletion();
-    static void Close() { if (IsInstanceValid(_now)) _now!.QueueFree(); _now = null; }
+    /// <summary>A coin is up or came down in the last seconds.</summary>
+    public static bool Flying => Environment.TickCount64 < _until;
+    static long _until;
+    static void Close() { _until = Environment.TickCount64 + 6000; if (IsInstanceValid(_now)) _now!.QueueFree(); _now = null; }
 
     /// <summary>The choice is open until the server has it: it comes back with the lobby, and goes when someone else took it or left.</summary>
     static void Saw(J room)
@@ -55,7 +65,8 @@ public partial class CoinFlip : ColorRect
 
     public override void _Process(double delta)
     {
-        _time += delta;
+        // A slow frame holds the coin up; it doesn't skip its flight.
+        _time += Math.Min(delta, .05);
         Turn();
         if (_landed && !_asks && _time > Air + Read) Close();
     }

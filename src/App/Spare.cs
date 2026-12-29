@@ -12,6 +12,8 @@ public static class Spare
     {
         var mine = Interlocked.Increment(ref _asked);
         await Task.Delay(700).ConfigureAwait(false);
+        // Not while a coin is in the air or the first cards are dealt: this holds everything up for a moment.
+        while (Screens.CoinFlip.Flying) await Task.Delay(1000).ConfigureAwait(false);
         if (mine != Volatile.Read(ref _asked)) return;
         // What the first round finds unused lets go of the engine's things; what those held goes in the second.
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true);

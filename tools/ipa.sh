@@ -24,7 +24,16 @@ godot=$(find build/get/godot -path '*/Contents/MacOS/Godot' | head -1)
 sed -i '' "s|application/version=\"1\"|application/version=\"$number\"|" export_presets.cfg
 sed -i '' "s|config/version=\"\(.*\)\"|config/version=\"\1.$number\"|" project.godot
 "$godot" --headless --path . --import
-"$godot" --headless --path . --export-release iOS build/ios/OmnigraveNext.ipa
+dotnet build -v q 2>&1 | tail -3
+tools/looks.sh "$godot"
+# With a window: only then the export makes the shaders ready for the device.
+"$godot" --path . --rendering-method mobile --rendering-driver metal --audio-driver Dummy --export-release iOS build/ios/OmnigraveNext.ipa > build/export.txt 2>&1 &
+export=$!
+(sleep 720; kill $export 2>/dev/null) &
+wait $export || true
+grep -v "Baking\.\.\." build/export.txt | tail -40
+find .godot/exported -name '*.cache' | wc -l
+test -d build/ios/OmnigraveNext.xcodeproj || "$godot" --headless --path . --export-release iOS build/ios/OmnigraveNext.ipa
 test -d build/ios/OmnigraveNext.xcodeproj
 
 xcodebuild -project build/ios/OmnigraveNext.xcodeproj -scheme OmnigraveNext -configuration Release -sdk iphoneos \

@@ -109,7 +109,7 @@ public partial class EffectsTry : Screen
             App.Uncover();
             _table.Lay(What(kind));
             IEnumerable<double> times = at.StartsWith("clip:") ? Enumerable.Range(0, (int)(N(at[5..]) * .03f)).Select(i => i / .03) : at.Split(',').Select(s => (double)N(s));
-            var n = 0;
+            var n = 0; var (before, had) = (spent, frames);
             foreach (var t in times)
             {
                 await To(from + t);
@@ -120,7 +120,7 @@ public partial class EffectsTry : Screen
                 draws = Math.Max(draws, (int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame));
                 GetViewport().GetTexture().GetImage().SavePng($"{outTo}{kind}-{n++:000}.png");
             }
-            GD.Print(kind, " ", n, " pictures");
+            GD.Print($"{kind} {n} pictures, {(spent - before) / Math.Max(1, frames - had):0} ms each");
         }
         GD.Print($"{spent / Math.Max(1, frames):0} ms a picture, at most {draws} draw calls");
         GetTree().Quit();
@@ -129,10 +129,10 @@ public partial class EffectsTry : Screen
     // ---- pictures out of a real duel ----
     static readonly string? Film_ = Arg("film", "") is { Length: > 0 } to ? to : null;
     static readonly Dictionary<string, int> Filmed = [];
-    /// <summary>With --film=/tmp/duel- every kind of thing that happens in a duel is pictured the first times (--times=2), three times each. Best with a low Speed.</summary>
+    /// <summary>With --film=/tmp/duel- every kind of thing that happens in a duel is pictured the first times (--times=2; --only=attack,destroy), three times each. Best with a low Speed.</summary>
     internal static async void Film(TableView table, Fx fx, string about)
     {
-        if (Film_ is null) return;
+        if (Film_ is null || Arg("only", "") is { Length: > 0 } only && !only.Split(',').Contains(fx.Kind)) return;
         var name = fx.Kind + (fx.How == "" ? "" : "-" + fx.How);
         var n = Filmed[name] = Filmed.GetValueOrDefault(name) + 1;
         GD.Print($"fx {name} {fx.Key}>{fx.To} side {fx.Side} amount {fx.Amount} {about}");
@@ -147,7 +147,7 @@ public partial class EffectsTry : Screen
     {
         var began = TableView.Now;
         var i = 0;
-        foreach (var at in new[] { 180, 480, 720 })
+        foreach (var at in new[] { 230, 440, 620 })
         {
             while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
             // A script that plays by itself leaves the drawing off (Devtools): time stands still, then the picture is drawn in one go.

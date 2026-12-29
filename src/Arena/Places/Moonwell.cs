@@ -78,7 +78,7 @@ public sealed class Moonwell : Place
         // Paper lanterns that someone lets go behind the gate.
         var sky = new List<(Vector3, Vector4)>();
         float gate = mini ? 262 : 318;
-        for (var i = 0; i < (q == 1 ? 6 : 12); i++) sky.Add((new((Mix(i, .618f) - .5f) * 150, gate + (Mix(i, .381f) - .5f) * 110, 4), new(Mix(i, .7549f), Mix(i, .5698f), 15 + 5 * Mix(i, .3f), 0)));
+        for (var i = 0; i < (q == 1 ? 6 : 12); i++) sky.Add((new((Mix(i, .618f) - .5f) * (mini ? 66 : 110), gate + (Mix(i, .381f) - .5f) * 110, 4), new(Mix(i, .7549f), Mix(i, .5698f), 15 + 5 * Mix(i, .3f), 0)));
         site.Specks(Of("LANTERN", "ff9a3c", false), sky, 3);
 
         // Moonlight between the crowns: the way it comes is the way of the light that throws the shadows.

@@ -243,31 +243,6 @@ public partial class Effects
     }
 
     // ---- cards that go ----
-    static readonly Kin Ember = Kin.Named("fire");
-    CardNode? _hit; Vector3 _hitWay; float _hitAt = -99;
-
-    void Destroy(Fx fx, CardNode card, CardNode? to)
-    {
-        var from = Leaves_(card);
-        When(from, () =>
-        {
-            if (!GodotObject.IsInstanceValid(card)) return;
-            var p = Lies(card, false);
-            var fought = _hit == card && _now - _hitAt < .5f;
-            var way = fought ? _hitWay : default;
-            var turn = card.Now.Turn.Inverse() * -way;
-            Break(card, Ember.Main, fought ? new(turn.X * .3f, turn.Y * .4f) : new(Any(-.15f, .15f), Any(-.2f, .2f)), way * 1.6f);
-            Ghost(card, Ember.Main, from);
-            Lay(Sign.Wave, p.At, 3.4f, Ember.Main.A(.8f), .5f);
-            Lay(Sign.Cracks, p.At, 2.7f, Ember.Main.A(.85f), 1.1f);
-            Lay(Sign.Pool, p.At, 3.4f, Ember.Main.A(.75f), .45f);
-            Stand(Sign.Flash, High(p.At, .25f), 2.8f, 1.8f, Ember.Second.A(.6f), .28f);
-            for (int i = 0, all = Count(34); i < all; i++) Spark(i % 4 == 3 ? Bit.Smoke : Bit.Glow, p.Face(), new Vector3(Any(-1.3f, 1.3f), Any(-1.3f, 1.3f), Any(.6f, 2.8f)) + way * 1.4f, i % 4 == 3 ? new(.16f, .12f, .13f, .45f) : i % 2 == 0 ? Ember.Main : Ember.Second, i % 4 == 3 ? Any(.6f, 1) : Any(.1f, .22f), Any(.6f, 1.3f), i % 4 == 3 ? .7f : .9f, 1.8f, i % 4 == 3 ? 0 : 1);
-            if (to is not null) Stream(p, Lies(to).At, Ember.Main, Bit.Glow, 8);
-        });
-        _greeted[card] = Lands(card) + .1f;
-    }
-
     /// <summary>Lights that go along with a card on its way.</summary>
     void Stream(Place_ p, Vector3 to, Color tint, Bit bit, float n)
     {
@@ -303,104 +278,23 @@ public partial class Effects
         });
     }
 
-    // ---- fights ----
-    sealed class Arrow { public required CardNode From; public CardNode? To; public required Color Tint; public int Place; public float Since; public Vector3 A, B; public bool Seen; }
-    readonly List<Arrow> _arrows = [];
-    readonly Dictionary<CardNode, Kin> _fighters = [];
-
-    Vector3 Aim(CardNode from, CardNode? to) => to is not null ? Lies(to).At : new(Lies(from).At.X * .4f, from.Piece.Side * 4.1f, 0);
-
-    void Attack(Fx fx, CardNode? card, CardNode? to)
-    {
-        if (card is null) return;
-        var k = Kin.Of(fx, "hurt");
-        _fighters.Clear();
-        _fighters[card] = k;
-        _arrows.RemoveAll(a => { Fade(a); return true; });
-        var p = Lies(card);
-        Lay(Sign.Outline, p.At, 2 * p.W + 1.8f, 2 * p.H + 1.8f, k.Main, .5f);
-        Lay(Sign.Pool, p.At, 3, k.Main.A(.6f), .5f);
-        Veil(card, Gleam.Runs, k.Second, .45f);
-        Risen(p, k, 10);
-        if (table.Striking) return;
-        var tint = new Color(1, .30f, .20f);
-        var (a, b) = Reach(card, to);
-        _arrows.Add(new() { From = card, To = to, Tint = tint, Since = _now, A = a, B = b, Place = Ribbon(0, a, b, tint.A(.95f), .36f, .55f, 60) });
-        if (to is not null) { var t = Lies(to); Lay(Sign.Outline, t.At, 2 * t.W + 1.8f, 2 * t.H + 1.8f, tint, .6f, -1, .2f); }
-        else Lay(Sign.Pool, Aim(card, null), 4, 2.2f, tint.A(.6f), .6f, -1, .2f);
-    }
-
-    // From the attacker's front edge to a little before the middle of what it goes for.
-    (Vector3, Vector3) Reach(CardNode from, CardNode? to)
-    {
-        var a = Lies(from); var b = Aim(from, to);
-        var way = (b - a.At) with { Z = 0 };
-        var far = Math.Max(.1f, way.Length()); way /= far;
-        return (High(a.At + way * Math.Min(a.Size * .32f, far * .3f), .12f), High(b - way * (to is null ? 0 : Lies(to).Size * .18f), .10f));
-    }
-
-    /// <summary>An arrow stays while the attack waits for an answer.</summary>
-    void Arrows()
-    {
-        for (var i = _arrows.Count - 1; i >= 0; i--)
-        {
-            var a = _arrows[i];
-            var valid = GodotObject.IsInstanceValid(a.From) && !a.From.IsQueuedForDeletion() && (a.To is null || GodotObject.IsInstanceValid(a.To) && !a.To.IsQueuedForDeletion());
-            if (valid && a.From.Piece.Attacking) { a.Seen = true; continue; }
-            // Boards may tell of the attack a moment before they mark it.
-            if (valid && !a.Seen && _now - a.Since < .5f) continue;
-            Fade(a);
-            _arrows.RemoveAt(i);
-        }
-    }
-    void Fade(Arrow a)
-    {
-        var t = Math.Max(.02f, _now - a.Since);
-        // Half its life is over at once, the rest fades. It keeps its birth, so it is still fully drawn.
-        _ribbons!.Set(a.Place, a.B - a.A, new(.55f, 0, .36f), Vector3.Back, a.A, a.Tint, a.Since, Math.Min(t * 2, t + .25f), 0, 0);
-    }
-
-    void Struck(CardNode from, CardNode? to, Vector3 way)
-    {
-        foreach (var a in _arrows) Fade(a);
-        _arrows.Clear();
-        var k = _fighters.GetValueOrDefault(from) ?? Kin.Named("hurt");
-        var at = to is not null ? Lies(to, false).At : Lies(from, false).At + way * .4f;
-        (_hit, _hitWay, _hitAt) = (to, way, _now);
-        var turn = MathF.Atan2(way.Y, way.X);
-        var direct = to is null;
-        Lay(Sign.Slash, High(at, 0), 3.4f, 2.1f, k.Main, .42f, -1, 0, turn + 2.2f, .42f);
-        if (_made > 0) Lay(Sign.Slash, High(at, 0), 3, 1.7f, k.Second.A(.9f), .38f, -1, .06f, turn + .95f, .46f);
-        Stand(Sign.Flash, High(at, .45f), direct ? 5.5f : 4.2f, direct ? 3.4f : 2.6f, k.Second.A(.9f), .32f);
-        Lay(Sign.Wave, at, direct ? 6.5f : 4.6f, k.Main, .6f);
-        Lay(Sign.Pool, at, 4.4f, k.Main.A(.8f), .4f);
-        if (direct) Lay(Sign.Cracks, at, 4.6f, k.Main, 1.2f);
-        if (to is not null) Veil(to, Gleam.Blow, k.Second.A(.8f), .35f);
-        var side = new Vector3(-way.Y, way.X, 0);
-        for (int i = 0, all = Count(direct ? 60 : 44); i < all; i++)
-        {
-            var go = way * Any(.6f, 6) + side * Any(-3.2f, 3.2f) + new Vector3(0, 0, Any(.4f, 3.6f));
-            var b = i % 5 == 4 ? k.Loose : Bit.Streak;
-            Spark(b, High(at, .22f), go, b == Bit.Smoke ? k.Main.Darkened(.5f).A(.5f) : i % 2 == 0 ? k.Main : k.Second, b == Bit.Streak ? Any(.05f, .1f) : Large(b), Any(.3f, .75f), -6, 1.6f, Shine(b), Long(b));
-        }
-        if (_made > 1) Loose(new(at, .5f, .5f, 1), Local.Of(Table.Arena.Data.Id), 10, 1.4f);
-    }
-
+    // ---- the last blow, and what players feel (fights: Battle.cs) ----
     void Finish(int side)
     {
         var at = Edge(side) * .55f;
-        var ink = new Color(1, .30f, .16f);
-        var second = new Color(1, .86f, .55f);
+        var s = Ours;
+        var (ink, second) = (s.Main, s.Second);
         Omnigrave.Sound.Play("finish", 0);
         Lay(Sign.Dusk, at, 24, 24, new(0, 0, 0, .55f), 1.6f);
         When(_now + .28f, () => Rise(Sign.Finish, High(at, 1), ink, 5.2f, 1.25f));
         When(_now + .45f, () =>
         {
+            Blow(s, at, new(0, -side, 0), 2.1f);
             Lay(Sign.Cracks, at, 8.5f, ink, 1.7f);
             Lay(Sign.Wave, at, 12, second, 1);
             Lay(Sign.Wave, at, 7, ink, .8f, -1, .1f);
             Stand(Sign.Flash, High(at, .8f), 10, 5, second, .5f);
-            Lens(0, ink, .45f, .8f);
+            Lens(0, new(1, .30f, .16f), .45f, .8f);
             Table.Shake(.09f);
             for (int i = 0, all = Count(110); i < all; i++) { var a = Turned(); Spark(i % 4 == 0 ? Bit.Splinter : i % 4 == 1 ? Bit.Glow : Bit.Streak, High(at, .3f), new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * Any(1.2f, 7) + new Vector3(0, 0, Any(.6f, 5)), i % 2 == 0 ? ink : second, i % 4 < 2 ? Any(.14f, .26f) : Any(.06f, .11f), Any(.5f, 1.3f), -5, 1.3f, i % 4 == 0 ? .3f : 1, i % 4 > 1 ? .5f : 0); }
         });
@@ -417,6 +311,8 @@ public partial class Effects
         Lay(Sign.Flames, e + new Vector3(0, fx.Side >= 0 ? .9f : -.9f, 0), Wide * 2, 1.6f + 1.5f * big, ink.A(.6f + .4f * big), .85f, 0, 0, turn);
         Lay(Sign.Wave, e, 4 + 7 * big, ink.A(.45f), .8f);
         for (int i = 0, all = Count(36 * big); i < all; i++) Spark(i % 3 == 0 ? Bit.Splinter : Bit.Glow, e + new Vector3(Any(-Wide, Wide) * .75f, 0, .1f), new Vector3(Any(-.8f, .8f), Any(.4f, 2.2f) * (fx.Side >= 0 ? 1 : -1), Any(.8f, 3)), i % 2 == 0 ? ink : new(1, .6f, .3f), Any(.12f, .24f), Any(.5f, 1.1f), i % 3 == 0 ? -5 : -.5f, 1.4f, i % 3 == 0 ? .3f : 1);
+        var ours = Ours;
+        Fling(ours.Throws, e, new(0, fx.Side >= 0 ? .5f : -.5f, 0), 14 * big, ours.Throws == Bit.Page ? Paper : ours.Main, ours.Second, 3.4f, 2.6f, ours.Throws is Bit.Petal or Bit.Page ? -.6f : -5, 1.2f);
         if (fx.Side > 0) { Lens(0, ink, .16f + .34f * big, .7f); Table.Shake(.02f + .05f * big); }
         else Table.Shake(.015f + .02f * big);
     }

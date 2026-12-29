@@ -22,4 +22,17 @@ public static class Shaders
 
     /// <summary>A whole shader file: "flame" or "arenas/pearlwater_sea".</summary>
     public static Shader File(string file) => Made.GetOrAdd(file, f => GD.Load<Shader>($"res://shaders/{f}.gdshader"));
+
+    /// <summary>Saves everything asked for so far as materials, so that an export with ready-made shaders finds them (tools/looks.sh).</summary>
+    public static void Save(string dir)
+    {
+        DirAccess.MakeDirRecursiveAbsolute(dir);
+        var n = 0;
+        foreach (var (key, shader) in Made.OrderBy(m => m.Key, StringComparer.Ordinal))
+        {
+            var look = new ShaderMaterial { Shader = shader };
+            if (ResourceSaver.Save(look, $"{dir}/{++n:000}.tres") != Error.Ok) GD.PrintErr($"not saved: {key}");
+        }
+        GD.Print($"{n} looks");
+    }
 }
