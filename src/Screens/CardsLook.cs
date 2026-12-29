@@ -158,7 +158,6 @@ public partial class CardFilters : VBoxContainer
             _open.Toggled += on => { if (on) Opened.Add(key); else Opened.Remove(key); Fold(); };
         }
         var low = App.It.Size.Y < 500 && _open is not null;
-        var first = low ? null! : Ui.Row(6, Search, sort);
         if (low)
         {
             // A phone on its side: one row, and the rest behind Filters.
@@ -170,8 +169,9 @@ public partial class CardFilters : VBoxContainer
         }
         else if (tight)
         {
+            var first = Ui.Row(6, Search, sort, style);
             AddChild(first);
-            var second = Ui.Flow(6, names, style, size);
+            var second = Ui.Flow(6, names, size);
             _hides.Add(second);
             var filters = quick is null ? null : Ui.Row(6, Sideways(quick), _open);
             if (filters is not null) AddChild(filters); else if (_open is not null) first.AddChild(_open);
@@ -179,7 +179,8 @@ public partial class CardFilters : VBoxContainer
         }
         else
         {
-            AddChild(first.With(names, style, size));
+            // A narrow list takes a second line for them.
+            AddChild(Ui.Flow(6, Search, sort, names, style, size));
             if (quick is not null || _open is not null) AddChild(Ui.Row(6, quick, Ui.Space(), _open));
         }
         if (more is not null)
