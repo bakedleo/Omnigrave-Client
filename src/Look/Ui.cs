@@ -184,6 +184,9 @@ public static class Ui
         if (press is not null) b.Pressed += press;
         var pad = Pad(inside, 12, 0).Fill();
         Quiet(pad);
+        // A button does not grow with what lies on it by itself; words that wrap need it to.
+        void Fit() { var high = pad.GetCombinedMinimumSize().Y + 10; if (high > Math.Max(b.CustomMinimumSize.Y, height)) b.CustomMinimumSize = new(b.CustomMinimumSize.X, high); }
+        pad.MinimumSizeChanged += Fit;
         return b.With(pad);
     }
     /// <summary>Lets presses through to what lies under a control.</summary>

@@ -136,7 +136,7 @@ public static class FowMoves
     }
 
     /// <summary>Where a card shows on the table: itself, or the pile it lies in.</summary>
-    static string PlaceOf(FowBoard b, string key)
+    public static string PlaceOf(FowBoard b, string key)
     {
         foreach (var s in b.Sides)
         {

@@ -58,7 +58,7 @@ public partial class DuelScreen
     }
 
     // A window or tablet: the plates lie on the table, the rail stands at the right.
-    void Wide()
+    private protected virtual void Wide()
     {
         var wide = RailWide(App.It.Size.X);
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
@@ -104,7 +104,7 @@ public partial class DuelScreen
     static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34);
 
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
-    void Tall()
+    private protected virtual void Tall()
     {
         var col = Ui.Col(0).Fill();
         var line = Ui.Row(0);
@@ -117,7 +117,7 @@ public partial class DuelScreen
     }
 
     // Held sideways: the table fills the height, a narrow rail has both players, the phases and the question.
-    void Low()
+    private protected virtual void Low()
     {
         const float wide = 212;
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
@@ -142,13 +142,13 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Math.Clamp(r.Size.X * .14f, 154, 195) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
-        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.14f : 1;
+        Table.HandScale = Form == "tall" ? Kept ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
     }
 
     // ---- what fills them ----
-    void Paint()
+    private protected virtual void Paint()
     {
         if (Rules is null || _field is null) return;
         for (var i = 0; i < 2; i++) PaintPlate(i);
@@ -158,14 +158,17 @@ public partial class DuelScreen
         PaintWindows();
     }
 
-    readonly double[] _floatAt = new double[2];
+    // Numbers still rising by seat: the next one starts below them.
+    readonly (int Count, double Until)[] _rising = new (int, double)[2];
     void Float(int seat, int n)
     {
         if (!Settings.Motion || _plateBoxes[seat == Me ? 0 : 1] is not { } box) return;
+        var row = Seconds < _rising[seat].Until ? (_rising[seat].Count + 1) % 3 : 0;
+        _rising[seat] = (row, Seconds + 1.3 / Settings.Speed);
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14);
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14 + 21 * row);
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
@@ -316,7 +319,7 @@ public partial class DuelScreen
             col.AddChild(grid);
         }
         if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
-        else col.AddChild(Ui.Button("Lobby", () => Route.Go($"/{Game}/lobby/{Room}"), primary: true));
+        else col.AddChild(Ui.Button("Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true));
     }
 
     static string EndWords(string reason) => reason switch
@@ -388,11 +391,13 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
+                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide(App.It.Size.X) - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
-                b.Ready += () => b.Tight(1);
+                // Room for the whole name: a long one takes it from the short ones.
+                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(inside.GetCombinedMinimumSize().X + 6, b.CustomMinimumSize.Y); };
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));

@@ -52,7 +52,8 @@ public partial class Seat : Camera3D
             float HeightAt(float y) => d * y * MathF.Cos(a) / (d + y * MathF.Sin(a));
             float top = HeightAt(box.Y), bottom = HeightAt(box.Z), side = box.X * d / (d + box.Z * MathF.Sin(a));
             height = Math.Max((top - bottom) / 2, side / (aspect * Open.Size.X / Open.Size.Y));
-            offset = -(top + bottom) / 4 / height;
+            // Room to spare lies at the near edge, under the hand.
+            offset = -(top - height) / 2 / height;
         }
         height /= Zoom * Open.Size.Y;
         var k = Smooth(Room);

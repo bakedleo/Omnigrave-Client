@@ -219,14 +219,16 @@ public partial class CardNode : Node3D
                 // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
                 var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
                 var y = (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+                float first = Wide(_title), last = _hurt is { Visible: true } ? Wide(_hurt) : 0;
+                // Numbers of cards that lie close together stay apart.
+                var fit = Fit;
+                (first, last) = (first * fit, last * fit);
                 if (_hurt is { Visible: true })
                 {
-                    float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
-                    float first = Wide(_title), last = Wide(_hurt);
-                    Flat(_title, new(b.X - last / 2, y, .006f + tall));
-                    Flat(_hurt, new(b.X + first / 2, y, .006f + tall));
+                    Flat(_title, new(b.X - last / 2, y, .006f + tall), fit);
+                    Flat(_hurt, new(b.X + first / 2, y, .006f + tall), fit);
                 }
-                else Flat(_title, new(b.X, y, .006f + tall));
+                else Flat(_title, new(b.X, y, .006f + tall), fit);
             }
         }
         var top = Thick * Now.Size + .02f;
@@ -237,6 +239,11 @@ public partial class CardNode : Node3D
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
     /// <summary>A word at a place of the table, whatever way the card is turned.</summary>
-    void Flat(Label3D l, Vector3 at) => l.Transform = Transform.AffineInverse() * new Transform3D(Basis.Identity, at);
+    void Flat(Label3D l, Vector3 at, float size = 1) => l.Transform = Transform.AffineInverse() * new Transform3D(Basis.Identity.Scaled(Vector3.One * size), at);
+    /// <summary>How large the words beside it are, where others stand close.</summary>
+    public float Fit = 1;
+    /// <summary>How wide they are at their full size.</summary>
+    public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt));
+    static float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
     void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }
 }

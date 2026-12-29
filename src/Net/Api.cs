@@ -43,19 +43,23 @@ public static class Api
         HttpResponseMessage answer;
         byte[] bytes;
         try { answer = await Http.SendAsync(ask, stop); bytes = await answer.Content.ReadAsByteArrayAsync(stop); }
-        catch (HttpRequestException) { throw new ApiError("offline", "The server can't be reached", 0); }
-        catch (TaskCanceledException) when (!stop.IsCancellationRequested) { throw new ApiError("offline", "The server did not answer", 0); }
+        catch (HttpRequestException e) { Noted(method, path, $"{e.Message} {e.InnerException?.Message}"); throw new ApiError("offline", "The server can't be reached", 0); }
+        catch (TaskCanceledException) when (!stop.IsCancellationRequested) { Noted(method, path, "no answer in time"); throw new ApiError("offline", "The server did not answer", 0); }
         using (answer)
         {
             if (answer.IsSuccessStatusCode) return (bytes, answer.Content.Headers);
             var said = default(J);
             try { said = J.Parse(bytes); } catch (System.Text.Json.JsonException) { }
             var status = (int)answer.StatusCode;
+            Noted(method, path, $"{status} {said["code"].Str}");
             var no = said["error"].IsObject ? said["error"] : said;
             if (status == 401 && Token is not null && !path.Contains("/auth/")) { Keep(null); Session.Lost(); }
             throw new ApiError(no["code"].Or(status == 401 ? "sign_in" : "failed"), no["message"].Or(no["text"].Or(no["title"].Or($"The server answered {status}"))), status);
         }
     }
+
+    /// <summary>A line in the app's log, to find a fault later: never what was sent, and only the start of the path.</summary>
+    static void Noted(string method, string path, string what) => GD.Print($"{DateTime.UtcNow:HH:mm:ss} {method} {string.Join('/', path.Split('?')[0].Split('/').Take(5))}: {what}");
 
     /// <summary>How Signed-In Devices calls this one: the computer's name, or iPhone and iPad. Plain letters only, as a header needs them.</summary>
     static readonly string DeviceName = new string((OperatingSystem.IsIOS() ? OS.GetModelName().StartsWith("iPad") ? "iPad" : "iPhone" : System.Environment.MachineName).Where(c => c is >= ' ' and <= '~').ToArray()) is { Length: > 0 } name ? name : "Omnigrave";
