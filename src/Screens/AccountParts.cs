@@ -17,10 +17,10 @@ static class PageParts
     public static Control Heading(string text, params Node?[] right)
     {
         var title = Ui.Title(text, Low ? 22 : Narrow ? 28 : 34);
-        title.AddThemeColorOverride("font_shadow_color", Look.Bg0);
+        title.AddThemeColorOverride("font_shadow_color", Look.Bg0.A(.45f));
         title.AddThemeConstantOverride("shadow_offset_x", 0);
-        title.AddThemeConstantOverride("shadow_offset_y", 1);
-        title.AddThemeConstantOverride("shadow_outline_size", 10);
+        title.AddThemeConstantOverride("shadow_offset_y", 2);
+        title.AddThemeConstantOverride("shadow_outline_size", 4);
         return Ui.Flow(8, title.Do(t => t.Grow())).With(right).Do(f => { f.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; });
     }
 
@@ -148,6 +148,9 @@ partial class PageTiles : Container
 {
     readonly float _least = 160, _gap = 8;
     readonly bool _even, _fill;
+    /// <summary>The gap between rows, when it is another than between columns.</summary>
+    public float Rows { get; set; } = -1;
+    float Down => Rows < 0 ? _gap : Rows;
     public PageTiles() { }
     /// <summary>`even` makes all of a row as high as its highest; `fill` lets few children take the whole width.</summary>
     public PageTiles(float least, float gap, bool even = true, bool fill = false) { _least = least; _gap = gap; _even = even; _fill = fill; MouseFilter = MouseFilterEnum.Pass; SizeFlagsHorizontal = SizeFlags.ExpandFill; Resized += UpdateMinimumSize; }
@@ -164,7 +167,7 @@ partial class PageTiles : Container
         var all = Shown;
         var (n, _) = Columns(all.Count);
         float high = 0;
-        for (var i = 0; i < all.Count; i += n) high += all.Skip(i).Take(n).Max(c => c.GetCombinedMinimumSize().Y) + (i > 0 ? _gap : 0);
+        for (var i = 0; i < all.Count; i += n) high += all.Skip(i).Take(n).Max(c => c.GetCombinedMinimumSize().Y) + (i > 0 ? Down : 0);
         return new(0, high);
     }
     public override void _Notification(int what)
@@ -178,7 +181,7 @@ partial class PageTiles : Container
             var row = all.Skip(i).Take(n).ToList();
             var high = row.Max(c => c.GetCombinedMinimumSize().Y);
             for (var k = 0; k < row.Count; k++) FitChildInRect(row[k], new(k * (wide + _gap), y, wide, _even ? high : row[k].GetCombinedMinimumSize().Y));
-            y += high + _gap;
+            y += high + Down;
         }
     }
 }
@@ -288,5 +291,29 @@ public partial class PageForm : VBoxContainer
             if (at >= 0) Wrong(at, e.Message); else { _bad.Text = e.Message; _bad.Visible = true; }
         }
         _busy = _go.Disabled = false;
+    }
+}
+
+/// <summary>Fills in the pictures of a long list only once their rows come near the part that shows.</summary>
+partial class PageLazy : Node
+{
+    readonly ScrollContainer _in = null!;
+    readonly List<(Control Row, Action Show)> _left = [];
+    public PageLazy() { }
+    public PageLazy(ScrollContainer s) { _in = s; s.AddChild(this, false, InternalMode.Back); }
+    public void Add(Control row, Action show) { _left.Add((row, show)); SetProcess(true); }
+    public override void _Process(double delta)
+    {
+        if (!_in.IsVisibleInTree()) return;
+        var near = _in.GetGlobalRect().Grow(300);
+        for (var i = _left.Count - 1; i >= 0; i--)
+        {
+            var (row, show) = _left[i];
+            if (!IsInstanceValid(row)) { _left.RemoveAt(i); continue; }
+            if (row.Size.X <= 0 || !near.Intersects(row.GetGlobalRect())) continue;
+            _left.RemoveAt(i);
+            show();
+        }
+        if (_left.Count == 0) SetProcess(false);
     }
 }
