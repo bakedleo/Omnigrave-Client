@@ -21,7 +21,7 @@ sealed class Site
         Info = J.File(dir + "place.json");
         Scale = Info["scale"].F;
         _root = v.Put(new Node3D { Transform = new Transform3D(Basis.FromScale(Vector3.One * Scale), new Vector3(0, 0, Info["lift"].F)) });
-        var m = new Image();
+        using var m = new Image();
         if (m.LoadWebpFromBuffer(FileAccess.GetFileAsBytes(dir + "shore.webp")) == Error.Ok) { m.Convert(Image.Format.R8); _shore = ImageTexture.CreateFromImage(m); }
     }
 

@@ -41,7 +41,7 @@ public partial class App : Control
         Window(true);
         AddChild(Shell = new Shell());
         AddChild(_over = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill());
-        AddChild(_said = Ui.Col().Do(c => { c.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); c.GrowVertical = GrowDirection.Begin; c.OffsetBottom = -24; c.MouseFilter = MouseFilterEnum.Ignore; c.Alignment = BoxContainer.AlignmentMode.End; }));
+        AddChild(_said = Ui.Col().Do(c => { c.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); c.MouseFilter = MouseFilterEnum.Ignore; }));
         Sound.Start();
         AddChild(new Meter());
         GetViewport().SizeChanged += Fit;
@@ -114,12 +114,22 @@ public partial class App : Control
     /// <summary>A short message at the foot of the screen.</summary>
     public static void Say(string text, bool bad = false)
     {
-        var p = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
-        p.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn, bad ? Look.Red : Look.Edge, 16, 10));
-        p.AddChild(Ui.Text(text, bad ? Look.Red2 : Look.Text, 13, 600));
+        // The same words twice stay one message.
+        foreach (var o in It._said.GetChildren().OfType<PanelContainer>()) if (o.GetMeta("said").AsString() == text) o.QueueFree();
+        var p = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Stop };
+        p.SetMeta("said", text);
+        var box = LookTheme.Flat(Look.Pn, Look.Edge, 14, 7);
+        box.BorderColor = bad ? Look.Red : Look.Green;
+        p.AddThemeStyleboxOverride("panel", box);
+        var words = Ui.Text(text, bad ? Look.Red2 : Look.Text, 13, 600);
+        if (words.GetCombinedMinimumSize().X > It.Size.X - 90) { words.AutowrapMode = TextServer.AutowrapMode.WordSmart; words.CustomMinimumSize = new(It.Size.X - 90, 0); }
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        p.AddChild(Ui.Row(10, words, Ui.IconButton("x", "Close", p.QueueFree, Step.Small, "Ghost")));
         It._said.AddChild(p);
+        It._said.OffsetTop = Safe.T + Shell.Bar + 8;
         var t = p.CreateTween();
-        t.TweenInterval(bad ? 5 : 3);
+        t.TweenProperty(p, "modulate:a", 1f, .15).From(0f);
+        t.TweenInterval(bad ? 10 : 4);
         t.TweenProperty(p, "modulate:a", 0f, .3);
         t.TweenCallback(Callable.From(p.QueueFree));
     }
@@ -159,7 +169,8 @@ public partial class App : Control
     public static void Ask(string title, string yes, Action then)
     {
         Action close = () => { };
-        close = Dialog(title, Ui.Pad(Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true)), 16, 16), Math.Clamp(title.Length * 13, 340, 560));
+        var words = Ui.Lines(title, Look.Text);
+        close = Dialog(null, Ui.Pad(Ui.Col(16, words, Ui.Row(8, Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true))), 18, 16), 380);
     }
 
     /// <summary>A menu that hangs from a button.</summary>
@@ -191,10 +202,17 @@ public partial class App : Control
     public static bool Covered => It._over.GetChildCount() > 0;
     public static void Uncover() { foreach (var c in It._over.GetChildren()) c.QueueFree(); }
 
+    public override void _Input(InputEvent e)
+    {
+        // The mouse's own back button.
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Xbutton1, Pressed: true }) { GetViewport().SetInputAsHandled(); if (_over.GetChildCount() == 0) Route.Return(); }
+    }
+
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode == Key.Escape && _over.GetChildCount() > 0) { _over.GetChild(_over.GetChildCount() - 1).GetMeta("close").AsCallable().Call(); AcceptEvent(); }
+        else if (k is { Keycode: Key.Left, AltPressed: true }) { AcceptEvent(); Route.Return(); }
         else if (k.Keycode == Key.F3) { Settings.Meter = !Settings.Meter; Settings.Save(); AcceptEvent(); }
     }
 }

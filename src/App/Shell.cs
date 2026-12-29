@@ -5,7 +5,8 @@ namespace Omnigrave;
 /// <summary>The frame of the app: the picture behind, the title bar (which is the window's own on a computer), the screen, and on a phone the tabs below.</summary>
 public partial class Shell : Control
 {
-    public const float Bar = 52;
+    /// <summary>How high the title bar is.</summary>
+    public static float Bar => !App.Phone ? 52 : App.Upright ? 48 : 44;
     static readonly (string Id, string Name, string Icon)[] Tabs = [("home", "Home", "home"), ("play", "Play", "swords"), ("decks", "Decks", "deck"), ("cards", "Cards", "cards")];
     static bool Windowed => !OS.HasFeature("mobile") && !App.Touch;
 
@@ -84,15 +85,18 @@ public partial class Shell : Control
         row.AddChild(Ui.Space());
         if (known)
         {
+            if (Session.In && !Play.Open && !_fresh) row.AddChild(Ui.Text("Offline", Look.Red2, 12, 600));
+            if (s is Duel.DuelScreen && Screens.Report.About is not null) row.AddChild(w < 1200 ? Ui.IconButton("flag", "Report", () => Screens.Report.Open(), kind: "Glass") : Ui.Button("Report", () => Screens.Report.Open(), "flag", kind: "Glass"));
             row.AddChild(Ui.IconButton(Settings.Mute ? "mute" : "sound", Settings.Mute ? "Sound On" : "Sound Off", () => { Settings.Mute = !Settings.Mute; Settings.Save(); Refresh(); }, kind: "Glass"));
             row.AddChild(Screens.Friends.Button(w < 1150));
             var face = Ui.Button("", kind: "Glass").Do(b => { b.TooltipText = b.AccessibilityName = "Account"; });
-            var who = Ui.Row(8, new Screens.Face(Session.Name, Session.Me["picture"], 22), w < 1200 ? null : Ui.Text(Session.Name, null, 13, 600), Ui.Icon("chev", 14));
+            var who = Ui.Row(8, new Screens.Face(Session.Name, Session.Me["picture"], 22), w < (App.Touch ? 900 : 1200) ? null : Ui.Text(Session.Name, null, 13, 600), Ui.Icon("chev", 14));
             Ui.Quiet(who);
             face.AddChild(Ui.Pad(who, 8, 0).Fill().Do(Ui.Quiet));
             face.CustomMinimumSize = new(who.GetCombinedMinimumSize().X + 16, face.CustomMinimumSize.Y);
             face.Pressed += () => App.Menu(face, Ui.Col(0,
                 App.MenuItem("My Profile", () => Route.Go("/profile"), "user"), App.MenuItem("Replays", () => Route.Go("/replays"), "play"), App.MenuItem("Settings", () => Route.Go("/account"), "gear"),
+                Session.Me["isAdmin"].Bool ? App.MenuItem("Admin", () => OS.ShellOpen(Api.Server + "/#/admin"), "lock") : null,
                 App.MenuItem("Report a Problem", () => Screens.Report.Open(), "flag"),
                 App.MenuItem("Sign Out", () => App.Ask("Sign Out", "Sign Out", () => App.Try(Session.SignOut)), "leave")), true);
             row.AddChild(face);
@@ -109,10 +113,17 @@ public partial class Shell : Control
         Foot(s, game, known);
     }
 
+    static string _last = "";
+    // Says nothing about the line in the first moments, while it is still being opened.
+    static bool _fresh => Time.GetTicksMsec() < 8000;
+
     void Foot(Screen? s, J game, bool known)
     {
         _foot.Clear();
-        _foot.Visible = known && !game.None && App.Upright && s is { Full: false };
+        // Pages without a game of their own keep the tabs of the last one.
+        if (!game.None) _last = s!.Game;
+        var of = _last == "" && Session.Games.Any() ? Session.Games.First()["id"].Str : _last;
+        _foot.Visible = known && of != "" && App.Upright && s is { Full: false } and not Duel.DuelScreen;
         if (!_foot.Visible) return;
         _foot.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn.A(.94f)));
         var row = Ui.Row(0);
@@ -125,7 +136,7 @@ public partial class Shell : Control
             inside.Alignment = BoxContainer.AlignmentMode.Center;
             Ui.Quiet(inside);
             // Over the page lies the list of friends: its own tab only takes that away.
-            b.Pressed += () => { if (here && Screens.Friends.Shown) { Screens.Friends.Close(); return; } Screens.Friends.Close(); Route.Go($"/{s!.Game}/{id}"); };
+            b.Pressed += () => { if (here && Screens.Friends.Shown) { Screens.Friends.Close(); return; } Screens.Friends.Close(); Route.Go($"/{of}/{id}"); };
             row.AddChild(b.With(inside.Fill()));
         }
         row.AddChild(Screens.Friends.Tab());

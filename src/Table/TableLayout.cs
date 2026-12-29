@@ -171,7 +171,7 @@ public class TableLayout
                     for (var i = 0; i < here.Count; i++) { at[here[i].Key] = new(Middle(z, 0) * Dx * s, y0 + i * Fan * side, high, h, here[i].Turned, h, y0); high += Math.Max(1, here[i].Count) * Thin * h + .004f; }
                     continue;
                 }
-                foreach (var p in here) Lay(p, Middle(z, Math.Clamp(p.Slot, 0, z.Slots - 1)) * Dx * s, y0, h, Lip, h);
+                foreach (var p in here) Lay(p, Middle(z, Math.Clamp(p.Slot, 0, z.Slots - 1)) * Dx * s, y0, h, Lip, h, z.Slots > 1 ? z.Pitch * Dx : 99);
             }
         return at;
     }

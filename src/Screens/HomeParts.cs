@@ -205,8 +205,11 @@ public partial class DeckStrip : Container
     public IEnumerable<DeckTile> Decks => _tiles.OfType<DeckTile>();
 
     float Wide => Math.Max(_least, (DeckTile.Cover(Size.Y - Top) - 6) * _ratio + 4);
-    public override Vector2 _GetMinimumSize() => new(_tiles.Count * (Wide + _gap) - _gap + 4, 0);
-    Rect2 Place(int i) => new(i * (Wide + _gap), Top, Wide, Size.Y - Top);
+    /// <summary>"New Deck" stands first and stays narrow in a tall window; on a phone it is as wide as a deck.</summary>
+    float First => App.Upright ? Wide : _least;
+    float Saved => _tiles.Count > 0 && _tiles[0] is not DeckTile ? Wide - First : 0;
+    public override Vector2 _GetMinimumSize() => new(_tiles.Count * (Wide + _gap) - _gap + 4 - Saved, 0);
+    Rect2 Place(int i) => new(i * (Wide + _gap) - (i > 0 ? Saved : 0), Top, i > 0 ? Wide : Wide - Saved, Size.Y - Top);
 
     public override void _Notification(int what)
     {
