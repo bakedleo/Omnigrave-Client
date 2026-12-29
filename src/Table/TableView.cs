@@ -40,7 +40,7 @@ public partial class TableView : Node3D
     MultiMeshInstance3D _shades = null!, _frames = null!;
     ShaderMaterial _frameLook = null!;
     Tracery _tracery = null!;
-    void Trace(bool still) => _tracery.Write([.. _cards.Values.Where(c => c.Berth is not null && c.Piece.Zone != "hand" && c.Piece.Zone != "stone")], _slots, _laid.Names, _names.Where(l => l.Visible).Select(l => new Vector3(l.Position.X, l.Position.Y, l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize * l.Scale.X / 2)), still || Still);
+    void Trace(bool still) => _tracery.Write([.. _cards.Values.Where(c => c.Berth is not null && c.Piece.Zone != "hand" && c.Piece.Zone != "stone")], _slots, _laid.Names, _names.Where(l => l.Visible).Select(Said), still || Still);
     List<Slot> _slots = [];
     double _t;
 
@@ -235,10 +235,14 @@ public partial class TableView : Node3D
         Rows(next);
         foreach (var c in _hand.Concat(_far)) if (!c.Placed) { c.Now = Fan(c); c.Placed = true; }
         Strikes(before, next, still);
-        // Numbers beside each other in one line share the room between their cards.
-        var numbered = _cards.Values.Where(c => c.Berth is not null && c.Piece.Title.Contains(" / ") || c.Berth is not null && c.Piece.Hurt != "").Select(c => (Card: c, B: c.Berth!, Y: c.Berth!.Y - c.Piece.Side * c.Berth!.Size * (c.Piece.Turned ? Layout.Aspect : 1) / 2)).ToList();
-        foreach (var (c, b, y) in numbered) c.Fit = Math.Clamp(numbered.Where(o => o.Card != c && Math.Abs(o.Y - y) < .2f).Select(o => Math.Abs(o.B.X - b.X) * 1.7f / (o.Card.Breadth + c.Breadth + .001f)).DefaultIfEmpty(1).Min(), .55f, 1);
         Names(next);
+        // Numbers keep off everything else that is written in their line.
+        foreach (var c in _cards.Values) c.Fit = 1;
+        var said = _cards.Values.Where(c => c.Piece.Zone != "hand").SelectMany(c => c.Said.Take(1).Select(w => ((CardNode? Card, Vector3 At, bool Number))(c, w, c.Piece.Title.Contains(" / ")))).Concat(_names.Where(l => l.Visible).Select(l => ((CardNode? Card, Vector3 At, bool Number))(null, Said(l), false))).ToList();
+        foreach (var n in said.Where(n => n.Number))
+            // A number gives way to a name all by itself, two numbers share the room.
+            n.Card!.Fit = Math.Clamp(said.Where(o => o.Card != n.Card && Math.Abs(o.At.Y - n.At.Y) < .16f)
+                .Select(o => (Math.Abs(o.At.X - n.At.X) - .1f - (o.Number ? 0 : o.At.Z)) / (n.At.Z + (o.Number ? o.At.Z : 0) + .001f)).DefaultIfEmpty(1).Min(), .5f, 1);
         Mats(next);
         Lines(next);
         Frames();
@@ -357,6 +361,9 @@ public partial class TableView : Node3D
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = engraved ? -.2f : .3f,
         };
     }
+
+    /// <summary>The room a zone's name takes: its middle and half its width.</summary>
+    static Vector3 Said(Label3D l) => new(l.Position.X, l.Position.Y, l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize * l.Scale.X / 2);
 
     void Names(Laid next)
     {

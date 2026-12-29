@@ -29,9 +29,11 @@ tools/looks.sh "$godot"
 # With a window: only then the export makes the shaders ready for the device.
 "$godot" --path . --rendering-method mobile --rendering-driver metal --audio-driver Dummy --export-release iOS build/ios/OmnigraveNext.ipa > build/export.txt 2>&1 &
 export=$!
-(sleep 720; kill $export 2>/dev/null) &
+# Each shader goes through Apple's compiler, which takes long; how far it is, every five minutes.
+(for i in $(seq 12); do sleep 300; kill -0 $export 2>/dev/null || exit 0; date; grep -c '\.metal:' build/export.txt || true; du -sh .godot/exported 2>/dev/null || true; done; kill $export 2>/dev/null) &
 wait $export || true
-grep -v "Baking\.\.\." build/export.txt | tail -40
+grep -c "Baking\|\.metal:" build/export.txt || true
+grep -v "Baking\.\.\.\|savepack\|Storing" build/export.txt | tail -20
 find .godot/exported -name '*.cache' | wc -l
 test -d build/ios/OmnigraveNext.xcodeproj || "$godot" --headless --path . --export-release iOS build/ios/OmnigraveNext.ipa
 test -d build/ios/OmnigraveNext.xcodeproj
