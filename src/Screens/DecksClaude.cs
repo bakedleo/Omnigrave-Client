@@ -6,15 +6,15 @@ namespace Omnigrave.Screens;
 public static class AiDecks
 {
     static readonly Dictionary<string, J> Status = [];
-    static readonly HashSet<string> Asked = [];
+    static readonly Once Asked = new();
     static readonly (string Id, string Name)[] Kinds = [("atMost", "At Most"), ("exactly", "Exactly"), ("atLeast", "At Least"), ("never", "Never")];
     static string At(string game) => "/me/ai/" + Api.Part(game);
 
     /// <summary>Whether to offer it. The first call asks the server and the answer counts from the next screen on.</summary>
-    public static bool On(string game) { if (Asked.Add(game)) _ = Ask(game); return Status.TryGetValue(game, out var s) && s["on"].Bool; }
+    public static bool On(string game) { if (Asked.Due(game)) _ = Ask(game); return Status.TryGetValue(game, out var s) && s["on"].Bool; }
     public static async Task Ask(string game)
     {
-        try { Status[game] = await Api.Get(At(game)); } catch (ApiError) { Asked.Remove(game); }
+        try { Status[game] = await Api.Get(At(game)); } catch (ApiError) { Asked.Failed(game); }
     }
 
     /// <summary>Opens the window. `opened`: the player wants the saved deck in the builder.</summary>

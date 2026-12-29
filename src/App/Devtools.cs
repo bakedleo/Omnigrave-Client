@@ -202,6 +202,17 @@ static class Devtools
                 case "frames": // frames COUNT PREFIX: a picture of each of the first frames that are drawn
                     for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
                     break;
+                case "keep": // keep KEY SECONDS [FILE]: a key that stays down, pictured before it comes up; alt+left too
+                    var alt = w[1].StartsWith("alt+"); var stays = OS.FindKeycodeFromString(alt ? w[1][4..] : w[1]);
+                    Input.ParseInputEvent(new InputEventKey { Keycode = stays, PhysicalKeycode = stays, AltPressed = alt, Pressed = true });
+                    await Wait(N(2));
+                    if (w.Length > 3) { await Draw(2); app.GetViewport().GetTexture().GetImage().SavePng(w[3]); }
+                    Input.ParseInputEvent(new InputEventKey { Keycode = stays, PhysicalKeycode = stays, AltPressed = alt });
+                    break;
+                case "wheel": // wheel X Y STEPS: up, or down with a minus
+                    for (var i = 0; i < Math.Abs(N(3)); i++) foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventMouseButton { Position = new Vector2(N(1), N(2)) * App.Scale, GlobalPosition = new Vector2(N(1), N(2)) * App.Scale, ButtonIndex = N(3) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = down });
+                    await Wait(.2);
+                    break;
                 case "tell": App.Say(line[5..], line.EndsWith("!")); break; // tell TEXT: a message, a bad one with ! at its end
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "keyboard": Keys(N(1)); await Wait(.6); break; // keyboard POINTS: as if one came up; 0 takes it away

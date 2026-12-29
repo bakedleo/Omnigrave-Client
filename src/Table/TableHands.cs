@@ -247,8 +247,12 @@ public partial class TableView
     bool _turning, _shifting, _drags, _skipped;
     Vector2 _turned;
     float _tiltFrom;
+    Vector2? _pointer;
     internal void Event(InputEvent e)
     {
+        // Measured from where the pointer was here before: its own report counts from anywhere, after a jump or another window.
+        var by = e is InputEventMouse at ? at.Position - (_pointer ?? at.Position) : default;
+        if (e is InputEventMouse now) _pointer = now.Position;
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b when _fingers.Count < 2:
@@ -266,9 +270,9 @@ public partial class TableView
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true } b: ZoomAt(b.Position + Pad.GlobalPosition, 1 / 1.09f); break;
             case InputEventMouseMotion m:
                 var view = GetViewport().GetVisibleRect().Size;
-                if (_turning) { _turned += m.Relative; if (_moment == Moment.Hand || _turned.Length() > 5) HeadBy(_turned); }
+                if (_turning) { _turned += by; if (_moment == Moment.Hand || _turned.Length() > 5) HeadBy(_turned); }
                 // The empty table under the pointer moves the picture.
-                else if (_drags && (_moved || (m.Position + Pad.GlobalPosition - _from).Length() > 6) || _shifting) { _moved = true; _pan = (_pan + m.Relative / view).Clamp(-Vector2.One * .9f, Vector2.One * .9f); Turned?.Invoke(); }
+                else if (_drags && (_moved || (m.Position + Pad.GlobalPosition - _from).Length() > 6) || _shifting) { _moved = true; _pan = (_pan + by / view).Clamp(-Vector2.One * .9f, Vector2.One * .9f); Turned?.Invoke(); }
                 else if (_fingers.Count < 2) Point(m.Position + Pad.GlobalPosition);
                 break;
             case InputEventScreenTouch t:
@@ -290,9 +294,9 @@ public partial class TableView
                 if (_pinch is { } was)
                 {
                     ZoomAt(middle + Pad.GlobalPosition, away / Math.Max(1, was.Away));
-                    var by = middle - was.Middle;
-                    if (_zoom > 1.02f || Eye.Box is not null) _pan = (_pan + by / GetViewport().GetVisibleRect().Size).Clamp(-Vector2.One * .9f, Vector2.One * .9f);
-                    else Tilt = _tilt - by.Y / GetViewport().GetVisibleRect().Size.Y * 1.6f;
+                    var slid = middle - was.Middle;
+                    if (_zoom > 1.02f || Eye.Box is not null) _pan = (_pan + slid / GetViewport().GetVisibleRect().Size).Clamp(-Vector2.One * .9f, Vector2.One * .9f);
+                    else Tilt = _tilt - slid.Y / GetViewport().GetVisibleRect().Size.Y * 1.6f;
                 }
                 _pinch = (away, middle);
                 break;

@@ -32,13 +32,13 @@ public static class MyDecks
 public sealed class TableFit(string game, Action told)
 {
     readonly Dictionary<string, string> _answers = [];
-    readonly HashSet<string> _asked = [];
+    readonly Once _asked = new();
     public string Format = "";
     string Key(MyDeck d) => $"{Format}|{d.Id}|{d.Rev}|{(d.Sided is null ? "" : string.Join(",", d.Sided.Select(z => z.Key + ":" + string.Join(",", z.Value))))}";
 
     public async void Ask(List<MyDeck> decks)
     {
-        var (format, fresh) = (Format, decks.Where(d => _asked.Add(Key(d))).ToList());
+        var (format, fresh) = (Format, decks.Where(d => _asked.Due(Key(d))).ToList());
         var keys = fresh.Select(Key).ToList();
         for (var i = 0; i < fresh.Count; i += 100)
         {
@@ -49,7 +49,7 @@ public sealed class TableFit(string game, Action told)
                 for (var n = 0; n < part.Count; n++) _answers[keys[i + n]] = got[n].Str;
             }
             // Without an answer decks of the table's format stay open: the table checks again at Ready.
-            catch (ApiError) { foreach (var k in keys.Skip(i)) _asked.Remove(k); break; }
+            catch (ApiError) { foreach (var k in keys.Skip(i)) _asked.Failed(k); break; }
         }
         if (fresh.Count > 0) told();
     }
