@@ -264,6 +264,8 @@ public partial class DuelScreen : Screen
         }
     }
     float _takes;
+    /// <summary>What the duel waits for, for the tools.</summary>
+    public string Waits => $"{_queue.Count} steps wait, {_held - Time.GetTicksMsec():0} ms held, table {(_ready ? Table is null ? "missing" : "there" : "not ready")}, coin {Screens.CoinFlip.Open}";
 
     /// <summary>This board is on the table now. Its question follows.</summary>
     void Take(J v, object board)
