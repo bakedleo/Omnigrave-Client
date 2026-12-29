@@ -104,6 +104,8 @@ public abstract class DuelGame
     public virtual bool Quiet => false;
     /// <summary>What the question panel holds while a question is open.</summary>
     public virtual void Question(VBoxContainer box) { }
+    /// <summary>The game has a side deck: cards change places between two games of a match.</summary>
+    public virtual bool Sides => true;
     /// <summary>The rail's width for a window `w` wide.</summary>
     public virtual float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
     /// <summary>The previewed card: picture, name, line, text. `box` scrolls.</summary>

@@ -284,6 +284,7 @@ sealed class KeyForgeDuel : DuelGame
     public override Action? EndTurn { get { if (Duel.Board is null) return null; Sort(); return _ask?.End is { } end && Prompt?.Options.Find(o => o.Id == end.Id) is { } o ? () => Duel.Confirmed(Settings.ConfirmPhase, "End Your Turn?", "End Turn", o) : null; } }
 
     // ---- the rail ----
+    public override bool Sides => false;
     public override float RailWide(float w) => Math.Clamp(w * .175f, App.Touch ? 266 : 248, 340);
     public override Control? Section()
     {
