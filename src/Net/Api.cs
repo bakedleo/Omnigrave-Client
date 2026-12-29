@@ -59,7 +59,7 @@ public static class Api
     }
 
     /// <summary>A line in the app's log, to find a fault later: never what was sent, and only the start of the path.</summary>
-    static void Noted(string method, string path, string what) => GD.Print($"{DateTime.UtcNow:HH:mm:ss} {method} {string.Join('/', path.Split('?')[0].Split('/').Take(3))}: {what}");
+    static void Noted(string method, string path, string what) => GD.Print($"{DateTime.UtcNow:HH:mm:ss} {method} {string.Join('/', path.Split('?')[0].Split('/').Take(5))}: {what}");
 
     /// <summary>How Signed-In Devices calls this one: the computer's name, or iPhone and iPad. Plain letters only, as a header needs them.</summary>
     static readonly string DeviceName = new string((OperatingSystem.IsIOS() ? OS.GetModelName().StartsWith("iPad") ? "iPad" : "iPhone" : System.Environment.MachineName).Where(c => c is >= ' ' and <= '~').ToArray()) is { Length: > 0 } name ? name : "Omnigrave";
