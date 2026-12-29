@@ -80,6 +80,18 @@ static class Devtools
                     Input.ParseInputEvent(new InputEventScreenTouch { Position = t2, Pressed = false });
                     await Wait(.6);
                     break;
+                case "hold": // hold X Y FILE: a press that stays, pictured before it ends
+                    var on = new Vector2(N(1), N(2)) * App.Scale;
+                    foreach (var held in new[] { true, false })
+                    {
+                        Input.ParseInputEvent(new InputEventMouseButton { Position = on, GlobalPosition = on, ButtonIndex = MouseButton.Left, Pressed = held, ButtonMask = held ? MouseButtonMask.Left : 0 });
+                        await Wait(1);
+                        if (!held) break;
+                        await Draw(4);
+                        app.GetViewport().GetTexture().GetImage().SavePng(w[3]);
+                        GD.Print("shot ", w[3]);
+                    }
+                    break;
                 case "press": // the first visible button with this text; waits for it up to 12 seconds. "A|B" takes either.
                 case "try": // the same, once and without complaint
                     var texts = line[(w[0].Length + 1)..].Split('|');
