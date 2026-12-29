@@ -4,7 +4,7 @@ namespace Omnigrave;
 
 /// <summary>
 /// For trying the app without a hand on it: `-- --go=/ygo/decks --shot=out.png --wait=3` opens a path, waits, saves a picture and quits.
-/// `--script=file` plays lines: go PATH, wait SECONDS, tap X Y, hover X Y, drag X Y X2 Y2 [HELD], swipe X Y X2 Y2 [HELD], key NAME, type TEXT (or @FILE), shot FILE, size W H, say, quit.
+/// `--script=file` plays lines: go PATH, wait SECONDS, watch SECONDS (drawn), stat, tap X Y, hover X Y, drag X Y X2 Y2 [HELD], swipe X Y X2 Y2 [HELD], key NAME, type TEXT (or @FILE), shot FILE, size W H, say, quit.
 /// </summary>
 static class Devtools
 {
@@ -135,6 +135,8 @@ static class Devtools
                     }
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
+                case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
+                case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
                 case "say": GD.Print(line[4..]); break;
                 case "quit": app.GetTree().Quit(); return;
             }

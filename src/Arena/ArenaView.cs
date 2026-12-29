@@ -75,7 +75,10 @@ public partial class ArenaView : Node3D
     /// <summary>A node for a <see cref="Place"/>: it goes when the arena is built again.</summary>
     public T Put<T>(T node) where T : Node { _scenery.AddChild(node); return node; }
 
-    public override void _Process(double delta) => Breathe(Settings.Calm ? 0 : Math.Min(delta, .1));
+    /// <summary>Nothing moves, for pictures that belong together.</summary>
+    public bool Halted;
+
+    public override void _Process(double delta) => Breathe(Settings.Calm || Halted ? 0 : Math.Min(delta, .1));
 
     void Breathe(double step)
     {

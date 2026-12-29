@@ -9,7 +9,7 @@ public partial class DuelScreen
     /// <summary>
     /// A finished duel step by step, on the same table with the same rules object: the boards its seat was sent, the log up to there, and a
     /// timeline marked by turn. Parts[0] is the replay's id, "~file" for an opened file, "~" and a link for a shared one, or a run of the
-    /// Balance Test with the number of its duel in Parts[1].
+    /// Balance Test with the number of its duel in Parts[1]. With "test" behind it, the title bar leads back to the Balance Test.
     /// </summary>
     public partial class Replay : DuelScreen
     {
@@ -46,7 +46,7 @@ public partial class DuelScreen
                 string id = Parts.ElementAtOrDefault(0) ?? "", duel = (Parts.ElementAtOrDefault(1) ?? "").Replace("duel=", "");
                 _replay = id == Replays.Opened ? Replays.FromFile
                     : id.StartsWith('~') ? await Api.Post("/me/replays/shared", new Body { ["link"] = id[1..] })
-                    : duel != "" ? await Api.Get($"/me/balance/{Api.Part(id)}/duels/{Api.Part(duel)}/replay")
+                    : int.TryParse(duel, out _) ? await Api.Get("/me/replays/" + Api.Part((await Api.Post($"/me/balance/{Api.Part(id)}/duels/{duel}/replay"))["id"].Str))
                     : await Api.Get("/me/replays/" + Api.Part(id));
             }
             catch (ApiError e) { _missing = e.Message; }
@@ -71,7 +71,7 @@ public partial class DuelScreen
         {
             to = Math.Clamp(to, 0, _frames.Count - 1);
             if (_frames.Count == 0 || to == _at) return;
-            var follows = to == _at + 1 && _at >= 0;
+            var follows = to == _at + 1 && _at >= 0 && !Filming;
             var (before, now) = (_at < 0 ? -1 : _frames[_at]["lastSeq"].Long, _frames[to]);
             _at = to;
             // A step that comes before the last one is done shows that one at once.
@@ -82,7 +82,7 @@ public partial class DuelScreen
             _next = Time.GetTicksMsec() + 1000 / _speed;
             Change();
         }
-        void Jump(int to) { _playing = false; Go(to); Change(); }
+        void Jump(int to) { if (Filming) return; _playing = false; Go(to); Change(); }
         void Turn(int way)
         {
             if (_at < 0) return;
@@ -92,6 +92,7 @@ public partial class DuelScreen
         }
         void Toggle()
         {
+            if (Filming) return;
             _playing = !_playing && _frames.Count > 0;
             if (_playing && _at >= _frames.Count - 1) Go(0);
             _next = Time.GetTicksMsec() + 300 / _speed;
@@ -201,13 +202,13 @@ public partial class DuelScreen
             if (low)
             {
                 _count.HorizontalAlignment = HorizontalAlignment.Center;
-                _controls.With(Ui.Row(4, Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1))), Ui.Row(4, Word(false), Word(true)), _count);
+                _controls.With(Ui.Row(4, Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1))), Ui.Row(4, Word(false), Word(true)), Ui.Row(4, _count.Grow(), GifButton(true)));
                 return;
             }
             var steps = Ui.Row(2, Word(false), Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1)), Word(true));
             var speed = Ui.Choice([(1f, "1x"), (2f, "2x"), (4f, "4x")], _speed, s => _speed = s);
             speed.SizeFlagsHorizontal = SizeFlags.Fill;
-            if (phone) _controls.With(steps, Ui.Row(8, speed, _ask = Ui.Row(0), Ui.Space(), _count)); else _controls.With(Ui.Row(8, steps, speed, Ui.Space(), _count));
+            if (phone) _controls.With(steps, Ui.Row(8, speed, _ask = Ui.Row(0), Ui.Space(), _count, GifButton(true))); else _controls.With(Ui.Row(8, steps, speed, Ui.Space(), GifButton(false), _count));
         }
 
         string Result => _replay["winner"].IsNumber ? _replay["winner"].Int == _replay["seat"].Int ? "Won" : "Lost" : "Draw";
@@ -238,7 +239,8 @@ public partial class DuelScreen
             _bar.Set(_frames.Count, _at, _turns);
             _play.Icon = Look.Icon(_playing ? "pause" : "play", 16);
             _play.TooltipText = _playing ? "Pause" : "Play";
-            _count.Text = $"{_at + 1} / {_frames.Count}";
+            _count.Text = Filming ? _filmed : $"{_at + 1} / {_frames.Count}";
+            Caption();
             Preview();
             Lines();
             PaintWindows();
