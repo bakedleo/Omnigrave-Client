@@ -4,7 +4,7 @@ namespace Omnigrave;
 
 /// <summary>
 /// For trying the app without a hand on it: `-- --go=/ygo/decks --shot=out.png --wait=3` opens a path, waits, saves a picture and quits.
-/// `--script=file` plays lines: go PATH, wait SECONDS, tap X Y, key NAME, type TEXT, shot FILE, size W H, say, quit.
+/// `--script=file` plays lines: go PATH, wait SECONDS, tap X Y, hover X Y, drag X Y X2 Y2 [HELD], swipe X Y X2 Y2 [HELD], key NAME, type TEXT, shot FILE, size W H, say, quit.
 /// </summary>
 static class Devtools
 {
@@ -49,6 +49,29 @@ static class Devtools
                     await Wait(.08);
                     Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = false });
                     await Wait(.1);
+                    break;
+                case "hover":
+                    var over = new Vector2(N(1), N(2)) * App.Scale;
+                    Input.ParseInputEvent(new InputEventMouseMotion { Position = over, GlobalPosition = over });
+                    await Wait(.3);
+                    break;
+                case "drag": // drag X Y X2 Y2 [seconds held first]
+                    Vector2 a = new Vector2(N(1), N(2)) * App.Scale, z = new Vector2(N(3), N(4)) * App.Scale;
+                    void Mouse(Vector2 at, bool down) { Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = down, ButtonMask = down ? MouseButtonMask.Left : 0 }); }
+                    Input.WarpMouse(a);
+                    Mouse(a, true);
+                    await Wait(w.Length > 5 ? N(5) : .05);
+                    for (var i = 1; i <= 12; i++) { var p = a.Lerp(z, i / 12f); Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = (z - a) / 12, ButtonMask = MouseButtonMask.Left }); await Wait(.03); }
+                    Mouse(z, false);
+                    await Wait(.2);
+                    break;
+                case "swipe": // the same with a finger
+                    Vector2 f = new Vector2(N(1), N(2)) * App.Scale, t2 = new Vector2(N(3), N(4)) * App.Scale;
+                    Input.ParseInputEvent(new InputEventScreenTouch { Position = f, Pressed = true });
+                    await Wait(w.Length > 5 ? N(5) : .03);
+                    for (var i = 1; i <= 12; i++) { Input.ParseInputEvent(new InputEventScreenDrag { Position = f.Lerp(t2, i / 12f), Relative = (t2 - f) / 12, Velocity = (t2 - f) * 2 }); await Wait(.03); }
+                    Input.ParseInputEvent(new InputEventScreenTouch { Position = t2, Pressed = false });
+                    await Wait(.6);
                     break;
                 case "press": // the first visible button with this text
                     var text = line[6..];

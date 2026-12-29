@@ -8,6 +8,13 @@ namespace Omnigrave.Arenas;
 /// </summary>
 public abstract class Place
 {
+    /// <summary>
+    /// Parts of the data, by name, whose colour comes from a shader: ["deck"] = "arenas/corsair_deck" for shaders/arenas/corsair_deck.gdshaderinc with
+    /// void surface(vec3 at, vec3 n, vec2 uv, inout vec3 base, inout vec3 glow, inout float rough). It is lit and shaded like everything painted.
+    /// </summary>
+    public virtual Dictionary<string, string> Surfaces => [];
+    /// <summary>Parts of the data, by name, that this class draws in its own way instead.</summary>
+    public virtual HashSet<string> Leaves => [];
     /// <summary>Adds nodes to the arena after its data was built. Runs again when the quality changes.</summary>
     public abstract void Build(ArenaView v);
     /// <summary>Every frame, with the arena's own clock (it stands still in a calm scene).</summary>

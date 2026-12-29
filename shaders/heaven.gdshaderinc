@@ -1,3 +1,5 @@
+#ifndef HAS_HEAVEN
+#define HAS_HEAVEN
 // The colour of the clear sky in a direction (arena axes), for the dome and for water and glass that mirror it.
 uniform vec3 sun = vec3(0., 0., 1.);
 uniform vec3 horizon = vec3(.5);
@@ -14,3 +16,4 @@ vec3 heaven(vec3 d) {
 	c = mix(c, top, smoothstep(.5, 1., up));
 	return c + warm * (pow(s, 4.) * .13 + pow(s, 40.) * .3) * glow;
 }
+#endif

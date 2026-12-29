@@ -103,17 +103,28 @@ void fragment() {
 		base = mix(base, drawn.rgb, drawn.a);
 	}
 #endif
+#ifdef SURFACE
+	vec3 embers = vec3(0.);
+	surface(at, normalize(face), UV, base, embers, rough);
+#endif
 #ifndef PLAIN
 	base = pow(max(base, 0.), vec3(.74)) * .84;
 #endif
 	vec3 n = normalize(face), eye = to_arena(CAMERA_POSITION_WORLD), v = normalize(eye - at);
 	if (!FRONT_FACING) n = -n;
 	vec3 f0 = mix(vec3(.04), base, metal), flat_ = base * (1. - metal) / PI;
-	float a = rough * rough;
+	float a = rough * rough, wet = shine;
+#ifdef CLOTH
+	{
+		// No lamp mirrors itself on the ground the cards lie on: only the border shines.
+		vec2 e = abs(at.xy) - vec2(7.45, 4.65);
+		wet *= mix(.12, 1., smoothstep(-.3, .1, max(e.x, e.y)));
+	}
+#endif
 	vec3 sky = mix(sky_down, sky_up, .5 * n.z + .5), o = sky * flat_;
 	for (int i = 0; i < suns; i++) {
 		float c = max(dot(n, sun_way[i]), 0.);
-		if (c > 0.) o += sun_light[i] * (falls(c) * flat_ + c * shine * gloss(n, v, sun_way[i], a, f0));
+		if (c > 0.) o += sun_light[i] * (falls(c) * flat_ + c * wet * gloss(n, v, sun_way[i], a, f0));
 	}
 	for (int i = 0; i < lamps; i++) {
 		vec3 l = lamp_at[i] - at;
@@ -122,12 +133,15 @@ void fragment() {
 			l /= d;
 			float c = max(dot(n, l), 0.), q = d / lamp_reach[i].x, w = 1. - q * q * q * q;
 			vec3 e = lamp_light[i] * pow(max(d, .01), -lamp_reach[i].y) * w * w;
-			o += e * (falls(c) * flat_ + c * shine * gloss(n, v, l, max(a, .02), f0));
+			o += e * (falls(c) * flat_ + c * wet * gloss(n, v, l, max(a, .02), f0));
 		}
 	}
 #ifndef PLAIN
 	float edge = 1. - clamp(dot(n, v), 0., 1.);
 	o += .25 * smoothstep(.52, .83, edge) * (.35 + .65 * clamp(n.z + .3, 0., 1.)) * (base * .8 + .06) * sky;
+#endif
+#ifdef SURFACE
+	o += embers;
 #endif
 #ifdef EMIT
 #ifdef MAP
@@ -140,7 +154,7 @@ void fragment() {
 	vec3 dark = haze(finish(o, base), far);
 #ifdef SHADOWS
 	float c = max(dot(n, cast_way), 0.);
-	vec3 full = o + cast_light * (falls(c) * flat_ + c * shine * gloss(n, v, cast_way, a, f0));
+	vec3 full = o + cast_light * (falls(c) * flat_ + c * wet * gloss(n, v, cast_way, a, f0));
 	shadowed = max(haze(finish(full, base), far) - dark, 0.);
 	ALBEDO = vec3(1.);
 	SPECULAR = 0.;
