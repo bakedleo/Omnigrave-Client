@@ -34,7 +34,7 @@ static class HomeParts
     }
 
     /// <summary>What a panel says while it has nothing to show.</summary>
-    public static Control None(string text) => Ui.Pad(Ui.Text(text, Look.Dim).Do(l => l.VerticalAlignment = VerticalAlignment.Top), 16, 14);
+    public static Control None(string text) => Ui.Pad(Ui.Text(text, Look.Dim).Do(l => l.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin), 16, 14);
 
     /// <summary>A main button with its icon right beside the word, both in the middle.</summary>
     public static Button Open(string text, string icon, Action press)
@@ -58,10 +58,13 @@ static class HomeParts
         return c;
     }
 
+    /// <summary>How much longer words are than in the usual text size. Smaller text keeps the usual places.</summary>
+    public static float Type => Math.Max(1, Look.Type);
+
     /// <summary>One cell of a table: a label of a fixed width.</summary>
     public static Label Cell(string text, float width, Color? color = null, int weight = 500, bool right = false, int size = 13)
     {
-        var l = Ui.Text(text, color, size, weight, cut: true).Wide(width);
+        var l = Ui.Text(text, color, size, weight, cut: true).Wide(width * Type);
         l.SizeFlagsHorizontal = Control.SizeFlags.Fill;
         if (right) l.HorizontalAlignment = HorizontalAlignment.Right;
         return l;
@@ -71,8 +74,7 @@ static class HomeParts
 /// <summary>A deck's cover in the shape of the game's cards, as the top of a small pile.</summary>
 public partial class DeckFace : Control
 {
-    static Shader? _cut;
-    readonly CardArt _art = new("") { StretchMode = TextureRect.StretchModeEnum.Scale };
+    readonly DeckArt _art = null!;
     readonly int _sheets;
     bool _chosen;
     public float Round;
@@ -84,21 +86,12 @@ public partial class DeckFace : Control
     {
         _sheets = sheets;
         MouseFilter = MouseFilterEnum.Ignore;
-        _cut ??= new Shader { Code = "shader_type canvas_item; uniform float corner; uniform float tall = 1.4; void fragment() { vec2 p = vec2(UV.x, UV.y * tall), half_ = vec2(.5, tall * .5); vec2 q = abs(p - half_) - half_ + corner; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - corner; COLOR.a *= clamp(.5 - d / fwidth(p.x), 0., 1.); }" };
-        _art.Material = new ShaderMaterial { Shader = _cut };
-        AddChild(_art);
-        _art.Show(deck["cover"].Str == "" ? "" : $"/content/art/{game}/{size}/{Api.Part(deck["cover"].Str)}");
+        AddChild(_art = new DeckArt(game, deck, size));
         _art.Draw += QueueRedraw;
         Resized += Fit;
     }
     public override void _Ready() => Fit();
-
-    public void Fit()
-    {
-        _art.Size = Size;
-        if (_art.Material is ShaderMaterial m) { m.SetShaderParameter("corner", Round); m.SetShaderParameter("tall", Size.X > 0 ? Size.Y / Size.X : 1.4f); }
-        QueueRedraw();
-    }
+    void Fit() { if (_art is null) return; _art.Size = Size; QueueRedraw(); }
 
     static StyleBoxFlat Sheet(Color fill, float round) => new() { BgColor = fill, CornerRadiusTopLeft = (int)round, CornerRadiusTopRight = (int)round, CornerRadiusBottomLeft = (int)round, CornerRadiusBottomRight = (int)round, CornerDetail = 6 };
 
@@ -107,7 +100,7 @@ public partial class DeckFace : Control
         var round = Round * Size.X;
         var all = new Rect2(Vector2.Zero, Size);
         var under = Sheet(Look.Pn2, round);
-        under.ShadowColor = _chosen ? Look.Gold.A(.4f) : Colors.Black.A(.45f); under.ShadowSize = _chosen ? 14 : 10 + 4 * _sheets; under.ShadowOffset = _chosen ? Vector2.Zero : new(0, 6);
+        under.ShadowColor = _chosen ? Look.Gold.A(.4f) : Colors.Black.A(Look.Light ? .22f : .45f); under.ShadowSize = _chosen ? 14 : 10 + 4 * _sheets; under.ShadowOffset = _chosen ? Vector2.Zero : new(0, 6);
         DrawStyleBox(under, all);
         if (_chosen) DrawStyleBox(Sheet(Look.Gold, round + 2), all.Grow(2));
         else for (var i = _sheets; i > 0; i--)
@@ -116,7 +109,7 @@ public partial class DeckFace : Control
             DrawStyleBox(Sheet(i == 1 ? Look.Line2 : Look.Metal2, round), at.Grow(.5f));
             DrawStyleBox(Sheet(Look.Pn2, round), new(at.Position - Vector2.One, at.Size));
         }
-        if (_art.Texture is not null) return;
+        if (_art?.Texture is not null) return;
         DrawStyleBox(Sheet(Look.Bg1, round), all);
         var icon = Look.Icon("deck", 28);
         DrawTexture(icon, (Size - icon.GetSize()) / 2, Look.Dim);
@@ -127,7 +120,7 @@ public partial class DeckFace : Control
 public partial class DeckTile : BaseButton
 {
     /// <summary>What stands under the cover takes this much.</summary>
-    public const float Words = 62;
+    public static float Words => 11 + 51 * HomeParts.Type;
     public readonly J Deck;
     readonly DeckFace _face = null!;
     readonly Label _name = null!, _format = null!, _record = null!;
@@ -169,12 +162,11 @@ public partial class DeckTile : BaseButton
         var tall = Math.Min(Cover(Size.Y) - 6, (w - 4) / _shape);
         _face.Position = new(0, 5 - _lift);
         _face.Size = new(tall * _shape, tall);
-        _name.Position = new(0, tall + 13); _name.Size = new(w, 34);
-        var lines = _name.GetLineCount() > 1 ? 2 : 1;
-        var y = tall + 13 + lines * 17;
+        _name.Position = new(0, tall + 13); _name.Size = new(w, 34 * HomeParts.Type);
+        float line = 17 * HomeParts.Type, y = tall + 13 + (_name.GetLineCount() > 1 ? 2 : 1) * line;
         var side = _record.Text == "" ? 0 : _record.GetCombinedMinimumSize().X;
-        _record.Position = new(w - side, y); _record.Size = new(side, 17);
-        _format.Position = new(0, y); _format.Size = new(Math.Max(0, w - side - 6), 17);
+        _record.Position = new(w - side, y); _record.Size = new(side, line);
+        _format.Position = new(0, y); _format.Size = new(Math.Max(0, w - side - 6), line);
     }
 
     public override void _Draw() { if (HasFocus(true)) DrawRect(new(Vector2.Zero, Size), Look.Gold2, false, 1); }
