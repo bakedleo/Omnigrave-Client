@@ -400,7 +400,9 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
+        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
     }
+    bool _seen;
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)

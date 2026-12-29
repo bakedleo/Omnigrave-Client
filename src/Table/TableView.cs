@@ -533,6 +533,8 @@ public partial class TableView : Node3D
         float x = j * step, y = Math.Max(-.792f - .0011f * j * j + .102f * c.Lift, -.958f + high * 1.1f);
         if (Eye.Box is not null) y = -1 + high * (1.08f + .1f * c.Lift) + HandUp * 2;
         if (_held == c && _loose is { } free) { x = (free.X - open.GetCenter().X) / open.Size.Y; y = -(free.Y - open.GetCenter().Y) / open.Size.Y * 2; }
+        // While the player looks around, the hand is lowered out of sight.
+        y -= 1.1f * Ease(Eye.Room);
         var on = open.GetCenter() + new Vector2(x, -y / 2) * open.Size.Y;
         var depth = Eye.Hand - i * .012f - c.Lift * .6f;
         // Godot's ProjectPosition leaves out the offset of a frustum camera.
