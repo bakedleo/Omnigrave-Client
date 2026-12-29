@@ -129,6 +129,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             if (_place?.Leaves.Contains(p["name"].Str) == true) continue;
             if (level < 0 ? quality > 0 : level > Math.Min(quality, 2)) continue;
             var m = _materials[p["material"].Int];
+            if (m["shader"].Str == "sky") { if (_sky is null) root.AddChild(_sky = Sky(m)); continue; }
             switch (p["kind"].Str)
             {
                 case "one" or "many":
@@ -153,7 +154,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         if (_moves.Count > 0) _movePicture = MovePicture();
         foreach (var l in _lumps.Values) if (l.Index.Count > 0) root.AddChild(Mesh(l));
         foreach (var (key, list) in halos) root.AddChild(Halos(haloOf[key], list));
-        foreach (var m in _materials) if (m["shader"].Str == "sky" && _sky is null) root.AddChild(_sky = Sky(m));
+
         Suns(root);
         return root;
     }

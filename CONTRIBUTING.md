@@ -67,6 +67,12 @@ An arena is data: `data/arenas/ID/arena.json` and `scene.bin.gz` with its pictur
 
 **What data can't say** (water, special skies, fish, glass, light that reaches over the table, motes) is code: `src/Arena/Places/ID.cs`, a class `ID : Place` with `Build(ArenaView v)` and `Tick(double time)`, and shaders in `shaders/arenas/`. Add what makes the place alive there.
 
+`src/Arena/Place.cs` says how: `Surfaces` gives a part of the data (by name) colours from a shader while it keeps the shared light, `Leaves` takes a part out so that you draw it yourself, `v.Put(node)` adds nodes in arena axes, `v.Light(material, false)` gives your own shader the lamps when it includes `paint.gdshaderinc`. Water and glass that mirror the sky include `heaven.gdshaderinc`. Moving things go through one mesh or MultiMesh and a shader with `arena_time`, not through a node for each. Merge what never moves. Try it with
+
+    godot --path . -- --go=/arena/ID/room --quality=2 --shot=a.png    # home, seat, over, room, room1.2 (head turned), and /mini at the end
+
+It also prints draws, triangles and memory.
+
 **Quality.** 0 Low: no shadows, few parts, no particles beyond a handful, half the resolution of the table's surroundings. 1 Medium: a phone's usual level, no more than about 150 draws and 300,000 triangles. 2 High: everything. 3 Cinematic: more particles, glow, finer edges. `v.Quality` tells it. *Calm Scene* (`Settings.Calm`) stops all motion.
 
 **Style.** One hand drew all arenas: flat, broad tones, two steps of light, cool shade never black, thin sky light on upper edges, little fine grain, clear shapes. Colours are rich, not grey. Nothing flickers, and nothing bright stands behind the cards.
