@@ -72,6 +72,7 @@ public partial class Decks : Screen
     List<Control> Tools()
     {
         List<Control> all = [];
+        if (!Fixed) all.Add(LibrarySync.Button(game: Game, changed: Look_).Do(b => b.ThemeTypeVariation = "Glass"));
         if (AiDecks.On(Game) && !Fixed) all.Add(Small("Claude", "sparkle", () => AiDecks.Open(Game, "", _ => { })));
         if (!Fixed)
         {

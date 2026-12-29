@@ -88,25 +88,25 @@ public partial class CardPanels : Container
             p.Held = false;
             if (_mark is null) return;
             _mark.QueueFree(); _mark = null; p.Panel.Modulate = Colors.White;
-            if (Under() is not { } to || to == p) return;
+            if (Under(b.GlobalPosition) is not { } to || to == p) return;
             int i = _panes.IndexOf(p), j = _panes.IndexOf(to);
             (_panes[i], _panes[j]) = (to, p);
             QueueSort(); Remember();
         }
-        if (e is not InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } || !p.Held) return;
+        if (e is not InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } m || !p.Held) return;
         if (_mark is null)
         {
-            if (new Rect2(Vector2.Zero, head.Size).Grow(6).HasPoint(head.GetLocalMousePosition())) return;
+            if (new Rect2(Vector2.Zero, head.Size).Grow(6).HasPoint(m.GlobalPosition - head.GlobalPosition)) return;
             p.Panel.Modulate = Colors.White.A(.6f);
             _mark = new Control { MouseFilter = MouseFilterEnum.Ignore, TopLevel = true };
             _mark.Draw += () => { _mark.DrawRect(new(Vector2.Zero, _mark.Size), Look.Gold.A(.1f)); _mark.DrawRect(new(Vector2.One, _mark.Size - 2 * Vector2.One), Look.Gold, false, 2); };
             AddChild(_mark);
         }
-        var over = Under();
+        var over = Under(m.GlobalPosition);
         _mark.Visible = over is not null && over != p;
         if (over is not null) { _mark.GlobalPosition = over.Panel.GlobalPosition; _mark.Size = over.Panel.Size; }
     }
-    Pane? Under() => _panes.Find(p => p.Panel.GetGlobalRect().HasPoint(GetGlobalMousePosition()));
+    Pane? Under(Vector2 at) => _panes.Find(p => p.Panel.GetGlobalRect().HasPoint(at));
 
     void Remember() { Settings.More[_key] = string.Join(',', _panes.Select(p => FormattableString.Invariant($"{p.Id}:{p.Share:0.###}"))); Settings.Save(); }
 }
