@@ -136,6 +136,10 @@ static class Devtools
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
                 case "say": GD.Print(line[4..]); break;
+                case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
+                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                    GD.Print($"mem {line[3..]}: engine {OS.GetStaticMemoryUsage() >> 20} MB, C# {GC.GetTotalMemory(true) >> 20} MB, pictures {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) >> 20} MB, buffers {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed) >> 20} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
+                    break;
                 case "quit": app.GetTree().Quit(); return;
             }
         }
