@@ -168,7 +168,7 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Rules.PlateWide(r.Size.X) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
-        Table.HandScale = Form == "tall" ? Kept ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
+        Table.HandScale = Form == "tall" ? Kept || App.Clear.Size.X >= 600 ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
     }
