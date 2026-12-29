@@ -337,7 +337,7 @@ public partial class TableView : Node3D
         const int px = 56;
         return new Label3D
         {
-            Font = engraved ? Look.Display(700) : Look.Sans(700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
+            Font = engraved ? Look.Far("cinzel", 700) : Look.Far("inter", 700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
             Modulate = engraved ? Arena.Number.A(.92f) : Colors.White, OutlineSize = engraved ? 9 : 16, OutlineModulate = new(0, 0, 0, engraved ? .55f : .85f),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = engraved ? -.2f : .3f,
         };
@@ -534,7 +534,7 @@ public partial class TableView : Node3D
         if (Eye.Box is not null) y = -1 + high * (1.08f + .1f * c.Lift) + HandUp * 2;
         if (_held == c && _loose is { } free) { x = (free.X - open.GetCenter().X) / open.Size.Y; y = -(free.Y - open.GetCenter().Y) / open.Size.Y * 2; }
         var on = open.GetCenter() + new Vector2(x, -y / 2) * open.Size.Y;
-        var depth = 9 - i * .012f - c.Lift * .6f;
+        var depth = Eye.Hand - i * .012f - c.Lift * .6f;
         // Godot's ProjectPosition leaves out the offset of a frustum camera.
         float half = Eye.Size / 2, nx = on.X / view.X * 2 - 1, ny = 1 - on.Y / view.Y * 2;
         var at = Eye.GlobalTransform * (new Vector3(Eye.FrustumOffset.X + nx * half * view.X / view.Y, Eye.FrustumOffset.Y + ny * half, -Eye.Near) * (depth / Eye.Near));

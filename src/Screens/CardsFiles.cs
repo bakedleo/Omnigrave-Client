@@ -10,7 +10,7 @@ public sealed record CardFile(string Name, byte[] Bytes) { public string Text =>
 public static class CardFiles
 {
     /// <summary>False on a device without a window for files: offer the clipboard only.</summary>
-    public static bool Can => !OS.HasFeature("mobile") || DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
+    public static bool Can => OperatingSystem.IsIOS() || !OS.HasFeature("mobile") || DisplayServer.HasFeature(DisplayServer.Feature.NativeDialogFile);
 
     static FileDialog Window(FileDialog.FileModeEnum mode, string[] endings)
     {
@@ -22,8 +22,15 @@ public static class CardFiles
     }
 
     /// <summary>`endings` such as ".ydk"; none for any file.</summary>
-    public static void Open(string[] endings, bool many, Action<List<CardFile>> then)
+    public static async void Open(string[] endings, bool many, Action<List<CardFile>> then)
     {
+        // An iPhone or iPad has a window of its own, for one file.
+        if (OperatingSystem.IsIOS())
+        {
+            if (await IosFiles.Open() is not { } path) return;
+            if (FileAccess.GetFileAsBytes(path) is { Length: > 0 } bytes) then([new(System.IO.Path.GetFileName(path), bytes)]); else App.Say($"{System.IO.Path.GetFileName(path)} could not be read", true);
+            return;
+        }
         var d = Window(many ? FileDialog.FileModeEnum.OpenFiles : FileDialog.FileModeEnum.OpenFile, endings);
         void Read(string[] paths)
         {
@@ -45,6 +52,7 @@ public static class CardFiles
 
     public static void Save(string name, string ending, byte[] bytes)
     {
+        if (OperatingSystem.IsIOS()) { App.Try(() => AccountFiles.Save(Clean(name) + ending, bytes)); return; }
         var d = Window(FileDialog.FileModeEnum.SaveFile, [ending]);
         d.CurrentFile = Clean(name) + ending;
         d.FileSelected += p =>

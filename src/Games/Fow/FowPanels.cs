@@ -78,7 +78,7 @@ public static class FowPanels
         grid.AddThemeConstantOverride("h_separation", 4); grid.AddThemeConstantOverride("v_separation", 4);
         if (chase) grid.AddChild(Small("Chase Clears", d.Advance));
         foreach (var s in stops) grid.AddChild(Small(s.Short, () => d.Begin(s)).Do(b => b.TooltipText = s.Label));
-        foreach (var b in grid.GetChildren().OfType<Button>()) b.CustomMinimumSize = new(70, 0);
+        foreach (var b in grid.GetChildren().OfType<Button>()) b.CustomMinimumSize = new(70, App.Touch ? 36 : 27);
         return Ui.Col(6, Ui.Caps("Pass Until", Look.Gold), grid);
     }
 

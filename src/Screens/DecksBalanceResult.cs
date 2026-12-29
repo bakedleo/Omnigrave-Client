@@ -196,7 +196,7 @@ public partial class BalanceResult : VBoxContainer
         try
         {
             var got = await Api.Post($"/me/balance/{_run}/duels/{number}/replay", new Body());
-            if (IsInstanceValid(this) && IsInsideTree()) Route.Go($"/{_game}/replay/{Api.Part(got["id"].Str)}");
+            if (IsInstanceValid(this) && IsInsideTree()) Route.Go($"/{_game}/replay/{Api.Part(got["id"].Str)}/test");
         }
         catch (ApiError e) { App.Say(e.Message, true); }
         _opening = false;
