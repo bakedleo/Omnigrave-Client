@@ -417,6 +417,7 @@ public partial class DuelScreen : Screen
     public override void _Process(double delta)
     {
         if (Form != _form && _started) { _form = Form; Omnigrave.App.It.Shell.Refresh(); this.Clear(); Frame(); Seat(); _dirty = true; }
+        WatchRail();
         if (_ready && Table is not null)
         {
             var now = Time.GetTicksMsec();

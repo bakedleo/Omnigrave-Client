@@ -41,11 +41,15 @@ public partial class DuelScreen
     readonly List<Control> _besideRail = [];
     Control? _grip;
 
+    // How wide it was put last: a window that grows gives it more room.
+    float _railStands;
+    void WatchRail() { if (_rail is not null && _form is ("" or "wide") && _railStands != RailWide) { PlaceRail(); Change(); } }
+
     /// <summary>Puts the rail, and what stands beside it, in their places.</summary>
     void PlaceRail()
     {
         if (_rail is null) return;
-        var wide = RailWide;
+        var wide = _railStands = RailWide;
         foreach (var c in _besideRail)
         {
             c.AnchorLeft = 0; c.AnchorRight = 1;

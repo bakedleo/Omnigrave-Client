@@ -10,6 +10,8 @@ static class Devtools
 {
     /// <summary>A run that plays a script or takes a picture.</summary>
     public static readonly bool On = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--script=") || a.StartsWith("--shot="));
+    /// <summary>The same on the machine that pictures are made on: it has no graphics card, but they should show what a player sees.</summary>
+    public static bool Pictures => On && OS.GetName() == "Linux";
 
     public static async void Start(App app)
     {
@@ -169,7 +171,7 @@ static class Devtools
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
                 case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
-                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); break; // set quality 0
+                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); break; // set quality 0
                 case "fps": // fps SECONDS: draws and tells the speed and the memory
                     await Draw(1);
                     Engine.MaxFps = 0;
