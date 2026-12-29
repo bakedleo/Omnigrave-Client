@@ -445,7 +445,7 @@ public sealed class YgoDuel : DuelGame
     {
         if (look is not BoardCard c) return;
         var d = _cards.Get(c.Id);
-        var tall = Math.Clamp(App.It.Size.Y * .3f, 150, 460);
+        var tall = Math.Min(Math.Clamp(App.It.Size.Y * .3f, 150, 460), (Duel.RailWide - 26) / .69f);
         if (d is { Image: not "" }) box.AddChild(new CardArt(PreviewImage(c)) { CustomMinimumSize = new(tall * .69f, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter });
         if (d is null) { box.AddChild(Ui.Text("Token", null, 14, 700)); if (c.HasStats) box.AddChild(Ui.Text($"ATK {c.Atk}  DEF {c.Def}", null, 13, 700)); return; }
         box.AddChild(Ui.Lines(d.Name, null, 14, 700));
