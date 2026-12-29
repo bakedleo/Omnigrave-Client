@@ -32,5 +32,5 @@ xcodebuild -project build/ios/OmnigraveNext.xcodeproj -scheme OmnigraveNext -con
 app=$(find build/data/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app')
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")
 rm -rf build/Payload && mkdir build/Payload && cp -R "$app" build/Payload/
-(cd build && zip -qry "OmnigraveNext-$version.ipa" Payload)
+(cd build && zip -qry "OmnigraveNext-$version.$number.ipa" Payload)
 ls -l build/*.ipa; find "$app" | head -60; plutil -p "$app/Info.plist"
