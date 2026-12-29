@@ -98,7 +98,7 @@ static class DeckHistory
             }
             finally { if (GodotObject.IsInstanceValid(back)) back.Disabled = false; }
         });
-        var high = Math.Min(660, App.It.Size.Y - 90);
+        var high = Math.Min(660, App.Clear.Size.Y - 90);
         Control left = Ui.Scroll(rows), right = Ui.Scroll(Ui.Pad(view, 4, 0, 12, 0));
         Control both = small ? Ui.Col(8, left.High(Math.Min(180, high * .35f)).Do(l => l.SizeFlagsVertical = Control.SizeFlags.Fill), right) : Ui.Row(12, left.Wide(280).Do(l => l.SizeFlagsHorizontal = Control.SizeFlags.Fill), right);
         both.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
@@ -130,7 +130,7 @@ static class DeckBack
         var g = Games.For(game);
         var tall = CardShape.Of(game).Tall;
         string File_(string path) => $"/content/games/{game}/{Session.Game(game)["version"].Str}/{path}";
-        Vector2 Room() { var full = new Vector2(220, MathF.Round(220 * tall)); return App.It.Size.Y < 560 ? full * Math.Clamp((App.It.Size.Y - 200) / full.Y, .4f, 1) : full; }
+        Vector2 Room() { var full = new Vector2(220, MathF.Round(220 * tall)); return App.Clear.Size.Y < 560 ? full * Math.Clamp((App.Clear.Size.Y - 200) / full.Y, .4f, 1) : full; }
         var size = Room();
         Image? picture = null;
         var spot = new Vector2(.5f, .5f);

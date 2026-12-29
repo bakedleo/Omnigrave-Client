@@ -74,9 +74,9 @@ partial class NamePicker : VBoxContainer
     public NamePicker(Prompt p, Action<Option> choose, Action<string> look, Catalog cards, string typed, Action<string> keep)
     {
         AddThemeConstantOverride("separation", 8);
-        CustomMinimumSize = new(Math.Min(360, App.It.Size.X - 48), 0);
+        CustomMinimumSize = new(Math.Min(360, App.Clear.Size.X - 48), 0);
         var list = Ui.Col(0);
-        var rows = Ui.Scroll(list).High(Math.Min(320, App.It.Size.Y * .45f));
+        var rows = Ui.Scroll(list).High(Math.Min(320, App.Clear.Size.Y * .45f));
         List<Option> found = [];
         void Fill(string typed)
         {

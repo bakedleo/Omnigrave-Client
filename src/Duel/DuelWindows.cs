@@ -143,7 +143,7 @@ public partial class DuelScreen
         void Put()
         {
             var r = Table?.Anchor(key);
-            float high = Math.Min(col.GetCombinedMinimumSize().Y, App.It.Size.Y * .65f);
+            float high = Math.Min(col.GetCombinedMinimumSize().Y, App.Clear.Size.Y * .65f);
             scroll.CustomMinimumSize = new(212, high);
             box.Size = new(232, high + 20);
             var area = Area();
@@ -193,7 +193,7 @@ public partial class DuelScreen
         var box = Ui.Panel("Undo Request", Ui.Pad(Ui.Col(12, Ui.Row(10, Rooms.Face(name, 36), Ui.Col(0, Ui.Text(name, null, 14, 700), Ui.Muted("Take Back Last Move"))),
             Ui.Row(8, Ui.Chip(seen ? "Hidden Cards Seen" : "No Hidden Cards Seen", seen ? Ui.Tone.Bad : Ui.Tone.Good), Ui.Chip($"Undo {undo["used"].Int}")),
             Ui.Row(8, Ui.Button("Decline", () => Reply(false)).Do(b => b.Grow()), Ui.Button("Allow", () => Reply(true), primary: true).Do(b => b.Grow()))), 14, 14));
-        box.CustomMinimumSize = new(Math.Min(420, App.It.Size.X - 16), 0); box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        box.CustomMinimumSize = new(Math.Min(420, App.Clear.Size.X - 16), 0); box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         return dim.With(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(box));
     }
 
@@ -309,7 +309,7 @@ public partial class DuelScreen
         }
         Fill();
         var scroll = Ui.Scroll(Ui.Pad(col, 12, 12));
-        scroll.CustomMinimumSize = new(300, Math.Min(col.GetCombinedMinimumSize().Y + 24, App.It.Size.Y - 70));
+        scroll.CustomMinimumSize = new(300, Math.Min(col.GetCombinedMinimumSize().Y + 24, App.Clear.Size.Y - 70));
         if (from is not null) App.Menu(from, scroll, width: 300);
         else App.Dialog("Arena", scroll, 320);
     }

@@ -103,6 +103,21 @@ public partial class DuelScreen
 
     static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34).Do(p => p.SetMeta("head", true));
 
+    /// <summary>The panels' color goes on to the edges of the glass, under the island and the home bar.</summary>
+    void Edges(float rail)
+    {
+        if (!Full) return;
+        var on = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
+        on.Draw += () =>
+        {
+            var (_, t, r, b) = App.Safe;
+            var (w, h) = (on.Size.X, on.Size.Y);
+            if (rail == 0) { on.DrawRect(new(0, -t, w, t), Look.Pn); on.DrawRect(new(0, h, w, b), Look.Pn); }
+            else { on.DrawRect(new(w, -t, r, h + t + b), Look.Pn); on.DrawRect(new(w - rail, h, rail, b), Look.Pn); }
+        };
+        AddChild(on);
+    }
+
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
     private protected virtual void Tall()
     {
@@ -113,6 +128,7 @@ public partial class DuelScreen
         _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(40));
         _foot = Ui.Col(0);
         _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
+        Edges(0);
         AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, _question.High(66)));
     }
 
@@ -122,6 +138,7 @@ public partial class DuelScreen
         const float wide = 212;
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
         AddChild(_field);
+        Edges(wide);
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
         _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;

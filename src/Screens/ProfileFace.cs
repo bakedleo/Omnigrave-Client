@@ -28,7 +28,7 @@ public partial class Face : Control
         Brush.Slant(GetCanvasItem(), r, 135, (Look.PlateHi, 0), (Look.PlateLo, 1));
         Brush.Frame(GetCanvasItem(), r, Look.Line2);
         if (_picture?.Texture is not null) return;
-        var font = Look.Sans(800);
+        var font = Look.Display(700);
         var px = (int)(Size.Y * .48f);
         var wide = font.GetStringSize(_letter, HorizontalAlignment.Left, -1, px).X;
         DrawString(font, new((Size.X - wide) / 2, (Size.Y + font.GetAscent(px) - font.GetDescent(px)) / 2), _letter, HorizontalAlignment.Left, -1, px, Look.Gold2);

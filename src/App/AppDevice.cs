@@ -56,12 +56,14 @@ public partial class App
     bool _finger;
     Vector2 _fingerAt;
     double _idle;
-    Control? _last;
+    Control? _last, _edits;
+    double _held;
 
     void Device(double delta)
     {
         var keys = Keyboard;
         var foot = (Upright ? Safe.B : 0) + Shell.Low;
+        if (_finger && Touch && (_held += delta) > .5 && _held - delta <= .5 && GetViewport().GuiGetHoveredControl() is { } on && (on is LineEdit { Editable: true } or TextEdit { Editable: true })) Edit(on);
         if (keys == 0 && Lift == 0) { if (_said.OffsetBottom != -24 - foot) _said.OffsetBottom = -24 - foot; return; }
         var field = Typing is { } f && IsAncestorOf(f) ? f : null;
         // The field is gone with its window, but iOS has not heard of it.
@@ -103,13 +105,33 @@ public partial class App
             InputEventMouseButton { ButtonIndex: MouseButton.Left } m => (m.Pressed, m.Position),
             _ => (_finger, new Vector2(float.NaN, 0))
         };
+        if (e is InputEventScreenDrag { Position: var moved } && (moved - _fingerAt).Length() > 10 || e is InputEventMouseMotion { Position: var by } && (by - _fingerAt).Length() > 10) _held = 9;
         if (float.IsNaN(at.X)) return;
-        if (down) { if (!_finger) { _finger = true; _fingerAt = at; } return; }
+        if (down) { if (!_finger) { _finger = true; _fingerAt = at; _held = 0; } return; }
         if (!_finger) return;
         // What the finger lay on hears of it first.
         Callable.From(() => _finger = false).CallDeferred();
         // A tap beside the field closes the keyboard; a drag scrolls.
-        if (Keyboard > 0 && (at - _fingerAt).Length() < 12 && Typing is { } f && !f.GetGlobalRect().HasPoint(at)) f.ReleaseFocus();
+        if (Keyboard > 0 && (at - _fingerAt).Length() < 12 && !(_edits is not null && IsInstanceValid(_edits)) && Typing is { } f && !f.GetGlobalRect().HasPoint(at)) f.ReleaseFocus();
+    }
+
+    /// <summary>A finger that rests on a text field gets what a right click gets: Godot has no such thing on iOS, and a password is often pasted.</summary>
+    void Edit(Control field)
+    {
+        if (!field.HasFocus()) field.GrabFocus();
+        var line = field as LineEdit;
+        var area = field as TextEdit;
+        var picked = line?.HasSelection() ?? area!.HasSelection();
+        var list = Ui.Col(0);
+        void Item(string name, LineEdit.MenuItems a, TextEdit.MenuItems b) =>
+            list.AddChild(MenuItem(name, () => { if (!IsInstanceValid(field)) return; if (line is not null) line.MenuOption((int)a); else area!.MenuOption((int)b); }).Do(i => i.FocusMode = FocusModeEnum.None));
+        if (OperatingSystem.IsIOS() || DisplayServer.ClipboardHas()) // asking iOS what is there would already show its question
+            Item("Paste", LineEdit.MenuItems.Paste, TextEdit.MenuItems.Paste);
+        if (picked && line is not { Secret: true }) { Item("Copy", LineEdit.MenuItems.Copy, TextEdit.MenuItems.Copy); Item("Cut", LineEdit.MenuItems.Cut, TextEdit.MenuItems.Cut); }
+        if ((line?.Text ?? area!.Text) != "") { Item("Select All", LineEdit.MenuItems.SelectAll, TextEdit.MenuItems.SelectAll); Item("Clear", LineEdit.MenuItems.Clear, TextEdit.MenuItems.Clear); }
+        if (list.GetChildCount() == 0) return;
+        Menu(field, list, width: 160);
+        _edits = (Control)_over.GetChild(_over.GetChildCount() - 1);
     }
 
     // ---- away and back ----

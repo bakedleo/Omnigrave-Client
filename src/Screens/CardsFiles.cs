@@ -27,7 +27,9 @@ public static class CardFiles
         // An iPhone or iPad has a window of its own, for one file.
         if (OperatingSystem.IsIOS())
         {
-            if (await IosFiles.Open() is not { } path) return;
+            string? path;
+            try { path = await IosFiles.Open(); } catch (ApiError e) { App.Say(e.Message, true); return; }
+            if (path is null) return;
             if (FileAccess.GetFileAsBytes(path) is { Length: > 0 } bytes) then([new(System.IO.Path.GetFileName(path), bytes)]); else App.Say($"{System.IO.Path.GetFileName(path)} could not be read", true);
             return;
         }

@@ -67,6 +67,8 @@ public static class Route
             rest = parts.Skip(2).ToArray();
             if (!Lines.TryGetValue(line, out make)) { make = Lines["/"]; game = ""; }
         }
+        // On a phone the friends list covers the page that is wanted now.
+        if (App.It.Size.X < 1100) Screens.Friends.Close();
         if (Path != "" && Path != path) Back_.Add(Path);
         Path = path;
         var s = make();

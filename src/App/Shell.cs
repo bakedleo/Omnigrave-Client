@@ -35,7 +35,7 @@ public partial class Shell : Control
         Tools = Ui.Row();
         AddChild(_safe.With(col.With(_head, _hold, _foot)));
         if (Windowed) AddChild(new Edges().Fill());
-        if (screen is not null) _hold.AddChild(screen.Fill());
+        if (screen is not null) { _hold.ClipContents = screen is not Screen { Full: true }; _hold.AddChild(screen.Fill()); }
         Fit();
         Refresh();
     }
@@ -46,6 +46,7 @@ public partial class Shell : Control
     {
         Tools.Clear();
         _hold.Clear();
+        _hold.ClipContents = !s.Full;
         _hold.AddChild(s.Fill());
         Refresh();
     }
