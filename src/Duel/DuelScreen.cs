@@ -76,23 +76,33 @@ public partial class DuelScreen : Screen
     async void Start()
     {
         if (Rules is not { } rules) { App.Say("This game has no table yet."); return; }
-        Omnigrave.Play.Got += Got;
         DisplayServer.ScreenSetKeepOn(true);
-        Omnigrave.Play.Online += Online;
         Settings.Changed += Changed;
-        Rooms.Changed += RoomChanged;
-        Report.About = new(Game, Room, () => _state["seats"].Any(s => s["bot"].Str != "" || s["isBot"].Bool), () => Task.FromResult<(string?, Image?)>((_lookName, GetViewport().GetTexture().GetImage())));
+        if (Kept) _opened = true;
+        else
+        {
+            Omnigrave.Play.Got += Got;
+            Omnigrave.Play.Online += Online;
+            Rooms.Changed += RoomChanged;
+        }
+        if (!Kept) Report.About = new(Game, Room, () => _state["seats"].Any(s => s["bot"].Str != "" || s["isBot"].Bool), () => Task.FromResult<(string?, Image?)>((_lookName, GetViewport().GetTexture().GetImage())));
         if (Rooms.Get(Room) is { None: false } known) _state = known;
         try
         {
             await Task.WhenAll(rules.Load(), OpenArena());
             if (!IsInstanceValid(this)) return;
             _ready = true;
-            if (Omnigrave.Play.Open) await Join();
+            if (Kept) await Opened();
+            else if (Omnigrave.Play.Open) await Join();
         }
         catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
     }
     bool _ready;
+    /// <summary>A duel that is over and only looked at: nothing goes to the server.</summary>
+    private protected virtual bool Kept => false;
+    private protected virtual Task Opened() => Task.CompletedTask;
+    /// <summary>How much sooner than the table needs the next board may come.</summary>
+    private protected virtual float Hurry => 1;
     string? _lookName;
 
     async Task Join()
@@ -116,7 +126,7 @@ public partial class DuelScreen : Screen
     /// <summary>Leaving a running duel gives it up, so that is asked.</summary>
     public override bool Leave()
     {
-        if (_goes || Watching || Offline || Over is { } o && !o["more"].Bool || _state["phase"].Str is not ("playing" or "siding")) return true;
+        if (_goes || Kept || Watching || Offline || Over is { } o && !o["more"].Bool || _state["phase"].Str is not ("playing" or "siding")) return true;
         var to = Route.Wanted;
         App.Ask("Leave the Duel? It Counts as a Loss.", "Leave", () => { _goes = true; _ = Quietly("room.leave", Here); Route.Go(to); });
         return false;
@@ -401,7 +411,7 @@ public partial class DuelScreen : Screen
             {
                 var (act, hold) = _queue.Dequeue();
                 act();
-                if (hold is not null && hold() is var ms and > 0) _held = now + ms;
+                if (hold is not null && hold() is var ms and > 0) _held = now + ms / Hurry;
             }
         }
         Tick();
