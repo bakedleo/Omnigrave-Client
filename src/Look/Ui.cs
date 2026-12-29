@@ -76,7 +76,7 @@ public static class Ui
     /// <summary>A button. Title Case, a verb where possible. `icon` is a key of data/icons.json.</summary>
     public static Button Button(string text, Action? press = null, string? icon = null, bool primary = false, Step size = Step.Normal, string? kind = null)
     {
-        var b = new Button { Text = text, ThemeTypeVariation = kind ?? (primary ? "Primary" : "Button") + (size == Step.Normal ? "" : size.ToString()), CustomMinimumSize = new(0, High(size)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.All, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+        var b = new Button { Text = text, ThemeTypeVariation = kind ?? (primary ? "Primary" : "Button") + (size == Step.Normal ? "" : size.ToString()), CustomMinimumSize = new(0, High(size)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.All, MouseFilter = Control.MouseFilterEnum.Pass, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         if (kind is null && !primary && size == Step.Normal) b.ThemeTypeVariation = "";
         if (icon is not null) b.Icon = Look.Icon(icon, size == Step.Small ? 14 : 16);
         if (press is not null) b.Pressed += press;
@@ -116,7 +116,7 @@ public static class Ui
         var group = new ButtonGroup();
         foreach (var (v, name) in options)
         {
-            var b = new Button { Text = name, ThemeTypeVariation = "Choice", ToggleMode = true, ButtonGroup = group, ButtonPressed = EqualityComparer<T>.Default.Equals(v, value), CustomMinimumSize = new(0, High(Step.Normal) - 2), MouseDefaultCursorShape = Control.CursorShape.PointingHand };
+            var b = new Button { Text = name, ThemeTypeVariation = "Choice", ToggleMode = true, ButtonGroup = group, ButtonPressed = EqualityComparer<T>.Default.Equals(v, value), CustomMinimumSize = new(0, High(Step.Normal) - 2), MouseFilter = Control.MouseFilterEnum.Pass, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
             if (wide) b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
             b.Pressed += () => pick(v);
             if (row.GetChildCount() > 0) row.AddChild(new ColorRect { Color = Look.Line2, CustomMinimumSize = new(1, 0), MouseFilter = Control.MouseFilterEnum.Ignore });
@@ -173,7 +173,7 @@ public static class Ui
     /// <summary>A row of a list. Give `press` when it can be pressed and `on` when it is the chosen one.</summary>
     public static Button Item(Control inside, Action? press, bool on = false, float height = 44)
     {
-        var b = new Button { ThemeTypeVariation = "Item", ToggleMode = on, ButtonPressed = on, CustomMinimumSize = new(0, height), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.All };
+        var b = new Button { ThemeTypeVariation = "Item", ToggleMode = on, ButtonPressed = on, CustomMinimumSize = new(0, height), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, MouseFilter = Control.MouseFilterEnum.Pass, MouseDefaultCursorShape = Control.CursorShape.PointingHand, FocusMode = Control.FocusModeEnum.All };
         if (press is not null) b.Pressed += press;
         var pad = Pad(inside, 12, 0).Fill();
         Quiet(pad);

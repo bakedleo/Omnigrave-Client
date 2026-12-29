@@ -1,3 +1,5 @@
+#ifndef HAS_NOISE
+#define HAS_NOISE
 // Value noise. The same numbers on every device: no sin() in it.
 float g_hash(vec2 p) {
 	vec3 q = fract(p.xyx * vec3(.1031, .1030, .0973));
@@ -23,3 +25,4 @@ float g_noise3(vec3 p) {
 	return mix(mix(mix(g_hash3(i), g_hash3(i + vec3(1., 0., 0.)), f.x), mix(g_hash3(i + vec3(0., 1., 0.)), g_hash3(i + vec3(1., 1., 0.)), f.x), f.y),
 			mix(mix(g_hash3(i + vec3(0., 0., 1.)), g_hash3(i + vec3(1., 0., 1.)), f.x), mix(g_hash3(i + vec3(0., 1., 1.)), g_hash3(i + vec3(1., 1., 1.)), f.x), f.y), f.z);
 }
+#endif

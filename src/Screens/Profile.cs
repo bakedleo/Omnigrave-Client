@@ -2,7 +2,7 @@ using Godot;
 
 namespace Omnigrave.Screens;
 
-/// <summary>A player's page: /profile, /profile/NAME, /profile/NAME/deck/ID, /profile/NAME/stats or /duels. Without a name it is one's own.</summary>
+/// <summary>A player's page: /profile, /profile/NAME, /profile/NAME/DECK, /profile/NAME/stats or /duels. Without a name it is one's own.</summary>
 public partial class Profile : Screen
 {
     static readonly string[] Audience = ["Only Me", "Friends", "Public"];
@@ -21,7 +21,7 @@ public partial class Profile : Screen
     static float Gap => Flowing ? 10 : 16;
 
     /// <summary>The path of a player's page, or of one of their decks there.</summary>
-    public static string At(string player, string? deck = null) => $"/profile/{Api.Part(player)}" + (deck is null ? "" : "/deck/" + deck);
+    public static string At(string player, string? deck = null) => $"/profile/{Api.Part(player)}" + (deck is null ? "" : "/" + deck);
     /// <summary>The same as a link to send: it opens on the website and in today's app too.</summary>
     public static string Link(string player, string? deck = null) => Session.Info["address"].Or(Api.Server).TrimEnd('/') + "/#/profile?player=" + Api.Part(player) + (deck is null ? "" : "&deck=" + deck);
 
@@ -31,7 +31,7 @@ public partial class Profile : Screen
         if (_tab == "")
         {
             _tab = Parts.Length > 1 && Parts[1] is "stats" or "duels" ? Parts[1] : "decks";
-            if (Parts.Length > 2 && Parts[1] == "deck") _deckId = Parts[2];
+            if (Parts.Length > 1 && Guid.TryParse(Parts[^1], out _)) _deckId = Parts[^1];
         }
         var words = Ui.Input("Exact Username");
         words.MaxLength = 128;
