@@ -80,9 +80,19 @@ static class Tide
         }
     }
 
+    /// <summary>Medium has a small picture of the shadows: a wider edge hides its steps.</summary>
+    public static void Soften(Node scenery, int quality)
+    {
+        if (quality == 1) foreach (var sun in scenery.GetChildren().OfType<DirectionalLight3D>()) 
+        {
+            // The table's own shadow lies near the eye on a phone: finer there, none far off.
+            sun.ShadowBlur = 4; sun.DirectionalShadowMaxDistance = 44; sun.DirectionalShadowSplit1 = .5f; sun.DirectionalShadowBlendSplits = false;
+        }
+    }
+
     /// <summary>The first part of the data with this name.</summary>
     public static J Part(ArenaView v, string name, int skip = 0) => v.Data.Info["parts"].Where(p => p["name"].Str == name).Skip(skip).First();
-    public static MeshData Shape(ArenaView v, string name, int skip = 0) => v.Data.Meshes[Part(v, name, skip)["mesh"].Int];
+    public static MeshData Shape(ArenaView v, string name, int skip = 0) { var p = Part(v, name, skip); return v.Data.Meshes[p[v.Quality < 2 && p.Has("low") ? "low" : "mesh"].Int]; }
 
     public static ArrayMesh Mesh(MeshData g, Color[]? tint = null) => Mesh(g.At, g.Way, g.Index, g.On, tint: tint);
 

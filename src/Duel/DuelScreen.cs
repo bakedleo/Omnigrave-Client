@@ -77,6 +77,7 @@ public partial class DuelScreen : Screen
     {
         if (Rules is not { } rules) { App.Say("This game has no table yet."); return; }
         Omnigrave.Play.Got += Got;
+        DisplayServer.ScreenSetKeepOn(true);
         Omnigrave.Play.Online += Online;
         Settings.Changed += Changed;
         Rooms.Changed += RoomChanged;
@@ -111,15 +112,28 @@ public partial class DuelScreen : Screen
         catch (ApiError) { }
     }
 
+    bool _goes;
+    /// <summary>Leaving a running duel gives it up, so that is asked.</summary>
+    public override bool Leave()
+    {
+        if (_goes || Watching || Offline || Over is { } o && !o["more"].Bool || _state["phase"].Str is not ("playing" or "siding")) return true;
+        var to = Route.Wanted;
+        App.Ask("Leave the Duel? It Counts as a Loss.", "Leave", () => { _goes = true; _ = Quietly("room.leave", Here); Route.Go(to); });
+        return false;
+    }
+
     public override void _ExitTree()
     {
         if (!IsQueuedForDeletion()) return;
+        DisplayServer.ScreenSetKeepOn(false);
         Sound.Leave();
         Omnigrave.Play.Got -= Got;
         Omnigrave.Play.Online -= Online;
         Settings.Changed -= Changed;
         Rooms.Changed -= RoomChanged;
         Report.About = null;
+        // Whoever watches and goes is no longer among the spectators. After the last game they stay in the lobby.
+        if (Parts.Contains("watch") && _state["phase"].Str != "waiting") _ = Rooms.StopWatching(Room);
         Arena?.QueueFree();
         if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
     }
@@ -310,7 +324,7 @@ public partial class DuelScreen : Screen
         _prompt = null; Focus = null; Pile = null;
         Change();
         try { await Omnigrave.Play.Ask("duel.answer", body); }
-        catch (ApiError e) { if (!IsInstanceValid(this)) return; Laid = null; Table?.PutBack(); App.Say(e.Message, true); }
+        catch (ApiError e) { if (!IsInstanceValid(this)) return; Laid = null; Table?.PutBack(); if (e.Message.Contains(' ')) App.Say(e.Message, true); /* else a code: the question had changed */ }
     }
 
     /// <summary>Asks first when the player wants that, then answers, unless the question has changed meanwhile.</summary>

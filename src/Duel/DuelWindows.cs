@@ -219,7 +219,7 @@ public partial class DuelScreen
             AddChild(_again.Fill());
             return;
         }
-        _side = new SideBoard(Game, first, first) { Go = Ready, Unready = Back, Surrender = Surrender };
+        _side = LobbySide.Between(this);
         _side.Room(_state, Me);
         AddChild(_side.Fill());
     }

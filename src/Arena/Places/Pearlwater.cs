@@ -142,6 +142,7 @@ public sealed class Pearlwater : Place
         home.AddChild(glow);
 
         new Reach().Water(0x256a72).Motes(12, Reach.Up(3), .09f, 0x3f8f9a, 0x9fe0e4, 1.5f, Reach.Shape.Ring).Show(v);
+        Tide.Soften(home.GetParent(), q);
         Tick(v.Time);
     }
 

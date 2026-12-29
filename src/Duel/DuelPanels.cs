@@ -292,6 +292,8 @@ public partial class DuelScreen
         if (phone) return;
         _question.CustomMinimumSize = new(QuestionWide, 0);
         _question.ResetSize();
+        // Words that wrap know their height only once they have a width.
+        Callable.From(() => { if (_question is { } q && IsInstanceValid(q)) q.ResetSize(); }).CallDeferred();
     }
 
     void PaintEnd(VBoxContainer col, J over)
@@ -314,7 +316,7 @@ public partial class DuelScreen
             col.AddChild(grid);
         }
         if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
-        else col.AddChild(Ui.Button("Lobby", () => Route.Go($"/{Game}/lobby/{Room}"), primary: true));
+        else col.AddChild(Ui.Button("Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true));
     }
 
     static string EndWords(string reason) => reason switch

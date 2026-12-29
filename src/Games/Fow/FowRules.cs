@@ -45,13 +45,30 @@ public sealed class FowRules : DuelGame
     // ---- boards ----
     static List<(string Kind, J Payload)> Told(List<J> news) => [.. news.Select(e => (e["kind"].Str, e["payload"]))];
     public override object Read(J board) => FowBoard.Read(board);
-    public override TableLayout Layout(object board, string form) => _mat = new FowMat(_skin, form);
+    public override TableLayout Layout(object board, string form)
+    {
+        var saved = _mat?.Saved;
+        _mat = new FowMat(_skin, form);
+        foreach (var (key, at) in saved ?? []) _mat.Saved[key] = at;
+        if (Duel.Table is { } table && table != _table)
+        {
+            _table = table;
+            // Cards of the own field lie where the player puts them.
+            table.Slides = key => !Duel.Watching && _items.Any(p => p.Key == key && p.Zone == "field" && p.Side == 1 && p.Host is null);
+            table.Slid += (key, at) => { _mat!.Saved[key] = _mat.Point(at.X, at.Y); Duel.Mark(); };
+        }
+        return _mat;
+    }
+    TableView? _table;
+    int _game;
 
     public override Laid Lay(object board, object? before, List<J> news)
     {
         var b = (FowBoard)board;
         D.Watching = Duel.Watching;
         D.Person = Duel.RoomState["seats"].FirstOrDefault(s => s["seat"].Int != Me) is { None: false } s && s["bot"].Str == "" && !s["bot"].Bool && !s["isBot"].Bool;
+        // Another game uses the keys of its cards anew.
+        if (_game != (_game = Duel.View["game"].Int)) _mat!.Saved.Clear();
         if (b != D.Board) D.View(b, new(Duel.View["seat"].IntOr(-1), Duel.View["turnSeat"].IntOr(-1), Duel.View["phase"].Str, Duel.View["turn"].Int), before is null);
         // While an answer is on its way, and while passing goes on by itself, the cards that were lit stay as they are.
         var offers = D.Passing ? [] : D.Offers();
@@ -59,7 +76,7 @@ public sealed class FowRules : DuelGame
         var pay = D.Pay;
         _mat!.Paying = pay is not null;
         var was = _items;
-        (_items, _shown, _piles) = FowPieces.Of(D.Cards, b, new(Me, Duel.Watching) { Live = _live, Picked = D.Picked, Hint = _hint, CanCall = D.Call is not null, Pay = pay });
+        (_items, _shown, _piles) = FowPieces.Of(D.Cards, b, new(Me, Duel.Watching, b.Of(Me).Hand.Count > 0 || !Duel.Watching) { Live = _live, Picked = D.Picked, Hint = _hint, CanCall = D.Call is not null, Pay = pay });
         if (before is not FowBoard old) return FowPieces.Laid(_items, [], []);
         var told = Told(news);
         var laid = FowPieces.Laid(_items, FowMoves.Plan(was, _items, old, b, FowMoves.Read(told)), FowMoves.Strikes(told, old.Battle));
@@ -136,7 +153,7 @@ public sealed class FowRules : DuelGame
     }
 
     public override bool Quiet => D.Passing || D.MyMain && D.Pay is null && D.Loose.Count == 0;
-    public override void Question(VBoxContainer box) { foreach (var c in FowPanels.Question(D, End)) box.AddChild(c); }
+    public override void Question(VBoxContainer box) { foreach (var c in FowPanels.Question(D, End, Duel.Form is "tall" or "low")) box.AddChild(c); }
     public override Control? Passing(bool small) => D?.Board is null ? null : small ? FowPanels.PassingSmall(D) : FowPanels.Passing(D);
 
     void Confirmed(string text, string yes, FowOption o) => Duel.Confirmed(Settings.ConfirmPhase, text, yes, null!, _ => D.Choose(o));
