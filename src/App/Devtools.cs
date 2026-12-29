@@ -10,6 +10,8 @@ static class Devtools
 {
     /// <summary>A run that plays a script or takes a picture.</summary>
     public static readonly bool On = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--script=") || a.StartsWith("--shot="));
+    /// <summary>The same on the machine that pictures are made on: it has no graphics card, but they should show what a player sees.</summary>
+    public static bool Pictures => On && OS.GetName() == "Linux";
 
     public static async void Start(App app)
     {
@@ -32,14 +34,20 @@ static class Devtools
             RenderingServer.RenderLoopEnabled = true; app.GetViewport().Disable3D = false;
             for (var i = 0; i < frames; i++) await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
-        foreach (var line in lines)
+        for (var row = 0; row < lines.Count; row++)
         {
+            var line = lines[row];
             var w = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (w.Length == 0 || w[0].StartsWith('#')) continue;
             float N(int i) => float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture);
             switch (w[0])
             {
                 case "go": Route.Go(w[1]); break;
+                case "more": // more FILE: waits until the file is there, plays its lines, and waits for the next one: a duel by hand
+                    while (!File.Exists(w[1])) await Wait(.1);
+                    lines.InsertRange(row + 1, [.. File.ReadAllLines(w[1]), line]);
+                    File.Delete(w[1]);
+                    break;
                 case "wait": await Wait(N(1)); break;
                 case "size": DisplayServer.WindowSetMinSize(default); app.GetTree().Root.MinSize = default; app.GetTree().Root.Mode = Window.ModeEnum.Windowed; app.GetTree().Root.Size = new((int)N(1), (int)N(2)); await Wait(.5); break;
                 case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
@@ -80,6 +88,18 @@ static class Devtools
                     Input.ParseInputEvent(new InputEventScreenTouch { Position = t2, Pressed = false });
                     await Wait(.6);
                     break;
+                case "hold": // hold X Y FILE: a press that stays, pictured before it ends
+                    var on = new Vector2(N(1), N(2)) * App.Scale;
+                    foreach (var held in new[] { true, false })
+                    {
+                        Input.ParseInputEvent(new InputEventMouseButton { Position = on, GlobalPosition = on, ButtonIndex = MouseButton.Left, Pressed = held, ButtonMask = held ? MouseButtonMask.Left : 0 });
+                        await Wait(1);
+                        if (!held) break;
+                        await Draw(4);
+                        app.GetViewport().GetTexture().GetImage().SavePng(w[3]);
+                        GD.Print("shot ", w[3]);
+                    }
+                    break;
                 case "press": // the first visible button with this text; waits for it up to 12 seconds. "A|B" takes either.
                 case "try": // the same, once and without complaint
                     var texts = line[(w[0].Length + 1)..].Split('|');
@@ -88,6 +108,12 @@ static class Devtools
                     for (var i = 0; i < 48 && b is null && w[0] == "press"; i++) { await Wait(.25); b = Button(); }
                     if (b is null) { if (w[0] == "press") GD.PrintErr("no button ", string.Join(" or ", texts)); } else { if (b.ToggleMode) b.ButtonPressed = true; b.EmitSignal(BaseButton.SignalName.Pressed); }
                     await Wait(.1);
+                    break;
+                case "choose": // the first visible dropdown that offers this text takes it
+                    var entry = line[7..];
+                    if (app.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().Where(x => x.IsVisibleInTree()).Select(x => (Box: x, At: Enumerable.Range(0, x.ItemCount).FirstOrDefault(i => x.GetItemText(i) == entry, -1))).FirstOrDefault(x => x.At >= 0) is { Box: { } box, At: var chosen }) { box.Select(chosen); box.EmitSignal(OptionButton.SignalName.ItemSelected, chosen); }
+                    else GD.PrintErr("no choice ", entry);
+                    await Wait(.3);
                     break;
                 case "shot":
                     await Draw(4);
@@ -157,7 +183,7 @@ static class Devtools
                     var all = Device.Memory(); var net = GC.GetGCMemoryInfo().TotalCommittedBytes;
                     GD.Print($"stat {string.Join(' ', w.Skip(1))}: {Mb(all)} MB, engine {Mb(OS.GetStaticMemoryUsage())}, .NET {Mb(net)} / {Mb(GC.GetTotalMemory(true))}, textures {Mb(Of(RenderingServer.RenderingInfo.TextureMemUsed))}, buffers {Mb(Of(RenderingServer.RenderingInfo.BufferMemUsed))}, held {Mb(Of(RenderingServer.RenderingInfo.VideoMemUsed))}, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
                     break;
-                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); break; // set quality 0
+                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); break; // set quality 0
                 case "fps": // fps SECONDS: draws and tells the speed and the memory
                     await Draw(1);
                     Engine.MaxFps = 0;

@@ -84,7 +84,7 @@ public static class Rooms
     public static bool Watchable(J room) => !Seated(room) && room["watchers"].Str != "none" && (room["watchers"].Str != "friends" || room["seats"].Any(s => FriendsLine.Find(s["name"].Str) is not null));
     public static bool Full(J room) => room["seats"].All(s => s["name"].Str != "");
     public static string Host(J room) => room["seats"].FirstOrDefault(s => s["playerId"].Str == room["hostId"].Str && !s["playerId"].None)["name"].Or(room["seats"].FirstOrDefault(s => s["name"].Str != "")["name"].Str);
-    public static string Title(J room) => room["name"].Str is { Length: > 0 } name ? name : $"{Host(room)}'s table";
+    public static string Title(J room) => room["name"].Str is { Length: > 0 } name ? name : $"{(Host(room) is { Length: > 0 } host ? host : "Player")}'s table";
     public static string DuelAt(J room) => $"/{room["gameId"].Str}/duel/{room["roomId"].Str}{(Seated(room) ? "" : "/watch")}";
     /// <summary>Where a room is shown now: its lobby, or its duel.</summary>
     public static string At(J room) => room["phase"].Str == "waiting" ? $"/{room["gameId"].Str}/lobby/{room["roomId"].Str}" : DuelAt(room);
@@ -180,5 +180,22 @@ public static class Rooms
         };
         if (picture != "") return p.With(new CardArt("/api/v1/me/pictures/" + Api.Part(picture)));
         return p.With(Ui.Text(open ? "+" : name == "" ? "?" : name[..1].ToUpperInvariant(), open ? Look.Muted : Look.Gold2, (int)(size * .44f), 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
+    }
+}
+
+/// <summary>Sizes for a finger.</summary>
+public static class Touches
+{
+    /// <summary>Under a finger every button, choice and field in it is 40 high. The bars with a panel's title keep theirs.</summary>
+    public static T Finger<T>(this T all, float high = 40) where T : Control
+    {
+        if (!App.Touch) return all;
+        foreach (var c in all.FindChildren("*", "Control", true, false).OfType<Control>().Append(all))
+        {
+            var had = c.CustomMinimumSize;
+            var now = c is Button { ThemeTypeVariation: var kind } && kind == "Choice" ? high - 2 : high;
+            if (c is LineEdit or Button && had.Y is >= 26 && had.Y < now) c.CustomMinimumSize = new(had.X, now);
+        }
+        return all;
     }
 }

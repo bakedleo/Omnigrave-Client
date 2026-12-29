@@ -9,7 +9,7 @@ public static class Settings
     public static string Theme = "midnight", Arena = "lanternwick";
     public static bool Mini, Mute, Meter, Calm, FieldArt = true, ZoneLabels = true, Motion = true, ConfirmPhase;
     /// <summary>0 Low, 1 Medium, 2 High, 3 Cinematic.</summary>
-    public static int Quality = App.Touch ? 1 : Weak && !Devtools.On ? 0 : 2;
+    public static int Quality = App.Touch ? 1 : Weak && !Devtools.Pictures ? 0 : 2;
     /// <summary>Frames a second at most; 0 lets the screen decide.</summary>
     public static int Frames;
     public static double Tilt = .62, Speed = 1, Volume = .2, Music = .5, Ambience = .4, Effects = .65, Combat = .6, Abilities = .55, Interface = .25;
@@ -63,5 +63,5 @@ public static class Settings
 
     /// <summary>No graphics card: the processor draws, so everything starts at the lightest and slow.</summary>
     public static bool Weak => RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu || RenderingServer.GetVideoAdapterName().Contains("Basic Render", StringComparison.OrdinalIgnoreCase);
-    static void Apply() => Engine.MaxFps = Frames == 0 && Weak && !Devtools.On ? 20 : Frames;
+    static void Apply() => Engine.MaxFps = Frames == 0 && Weak && !Devtools.Pictures ? 20 : Frames;
 }

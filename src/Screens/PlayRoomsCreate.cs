@@ -70,9 +70,10 @@ public partial class CreateLobby : PanelContainer
             go.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             last.AddChild(go);
             last.MoveChild(go, 0);
-            all = _was == 1 ? Ui.Col(10, Ui.Row(12, nameField, kindField), last) : Ui.Col(10, nameField, kindField, last);
+            all = _was == 1 ? Ui.Col(_home ? 10 : 16, Ui.Row(12, nameField, kindField), last) : Ui.Col(_home ? 10 : 16, nameField, kindField, last);
         }
-        AddChild(Ui.Pad(all, _home ? 12 : 16, _home ? 8 : 14));
+        if (!_home) foreach (var c in all.FindChildren("*", "Control", true, false).OfType<Control>()) if (c is LineEdit || c is Button) c.CustomMinimumSize = new(c.CustomMinimumSize.X, c.ThemeTypeVariation == "Choice" ? 38 : 40);
+        AddChild(Ui.Pad(all.Finger(), _home ? 12 : 16, _home ? 8 : 14));
         if (typed >= 0) { name.GrabFocus(); name.CaretColumn = typed; }
     }
 

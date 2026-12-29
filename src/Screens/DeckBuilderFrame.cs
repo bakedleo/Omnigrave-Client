@@ -88,7 +88,7 @@ public partial class DeckFrame : CardFrame
     }
 
     /// <summary>The deck's cards: fills the panel between name and problems and scrolls by itself.</summary>
-    public void SetDeck(Control deck) => _body.Clear().AddChild(deck.Grow(true));
+    public void SetDeck(Control deck) => _body.Clear().With(deck.Grow(true), new DragScroll(deck));
 
     Control? Formats()
     {
@@ -153,5 +153,26 @@ public partial class DeckFrame : CardFrame
         if (e is not InputEventKey { Pressed: true } k || App.Covered || !k.CtrlPressed && !k.MetaPressed || !IsVisibleInTree()) return;
         if (k.Keycode == Godot.Key.Z && !k.ShiftPressed) Editor.Undo(); else if (k.Keycode == Godot.Key.Y || k.Keycode == Godot.Key.Z) Editor.Redo(); else return;
         GetViewport().SetInputAsHandled();
+    }
+}
+
+/// <summary>While a card is dragged near the top or the bottom of a list in `inside`, the list comes along.</summary>
+partial class DragScroll(Control inside) : Node
+{
+    readonly Control _inside = inside;
+    Vector2 _at;
+    float _way;
+    public DragScroll() : this(null!) { }
+    public override void _Input(InputEvent e) { if (e is InputEventMouse m) _at = m.Position; }
+    public override void _Process(double delta)
+    {
+        if (!GetViewport().GuiIsDragging()) { _way = 0; return; }
+        if (_inside.FindChildren("*", nameof(ScrollContainer), true, false).Prepend(_inside).OfType<ScrollContainer>().FirstOrDefault(s => s.IsVisibleInTree() && s.GetGlobalRect().Grow(24).HasPoint(_at)) is not { } page) return;
+        var r = page.GetGlobalRect();
+        _way += (_at.Y < r.Position.Y + 48 ? -600 : _at.Y > r.End.Y - 48 ? 600 : 0) * (float)delta;
+        if (Math.Abs(_way) < 1) return;
+        page.ScrollVertical += (int)_way; _way -= (int)_way;
+        // The pointer rests while another place comes under it.
+        GetViewport().PushInput(new InputEventMouseMotion { Position = _at, GlobalPosition = _at, ButtonMask = MouseButtonMask.Left }, true);
     }
 }

@@ -154,7 +154,7 @@ public partial class Shell : Control
 
     static Button GameButton(J game, float w)
     {
-        var b = Ui.Button(game.None ? "Games" : w < 1060 && !App.Upright ? "" : game["name"].Str, kind: "Glass");
+        var b = Ui.Button(game.None ? "Games" : w < 740 && !App.Upright ? "" : game["name"].Str, kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;
         if (!game.None) Badge(b, game["id"].Str);
         b.Pressed += () =>
@@ -187,11 +187,16 @@ public partial class Shell : Control
         b.AddChild(mark);
         mark.AnchorTop = mark.AnchorBottom = .5f;
         (mark.OffsetLeft, mark.OffsetRight, mark.OffsetTop, mark.OffsetBottom) = (10, 10 + size.X, -size.Y / 2, size.Y / 2);
-        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        // Its look is only known once it hangs in the window.
+        if (b.IsInsideTree()) Room(); else b.Ready += Room;
+        void Room()
         {
-            var box = (StyleBox)b.GetThemeStylebox(state).Duplicate();
-            box.ContentMarginLeft = 18 + size.X;
-            b.AddThemeStyleboxOverride(state, box);
+            foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+            {
+                var box = (StyleBox)b.GetThemeStylebox(state).Duplicate();
+                box.ContentMarginLeft = 18 + size.X;
+                b.AddThemeStyleboxOverride(state, box);
+            }
         }
     }
 
