@@ -7,6 +7,9 @@ namespace Omnigrave.Games.Ygo;
 /// <summary>Where the cards of a board lie on the table.</summary>
 static class Ground
 {
+    /// <summary>The path of a card's picture, in the style the player has chosen.</summary>
+    public static string Art(string key, string size = "full") => key == "" ? "" : Screens.DeckArt.CardPath("ygo", key, size);
+
     /// <summary>The place of a key from the viewer's seat. With three columns the server's zones are the middle ones.</summary>
     public static Spot? Of(string key, int me, int columns)
     {
@@ -64,7 +67,7 @@ static class Ground
             var note = notes.GetValueOrDefault(c.Key);
             return new(c.Key, zone, side)
             {
-                Name = open ? card?.Name ?? "Token" : "", Image = art == "" ? "" : "/content/art/ygo/full/" + Api.Part(art), Small = art == "" ? "" : "/content/art/ygo/small/" + Api.Part(art),
+                Name = open ? card?.Name ?? "Token" : "", Image = Art(art), Small = Art(art, "small"),
                 Down = !open, Turned = zone != "hand" && c.Sideways, Title = c.HasStats && open && zone != "hand" ? c.Link > 0 ? $"{c.Atk} / LINK-{c.Link}" : $"{c.Atk} / {c.Def}" : "",
                 Ready = live.Contains(c.Key), Picked = picked(c.Key), Hint = hint.Contains(c.Key), Steps = steps.GetValueOrDefault(c.Key) ?? [],
                 Attacking = b.Attack?.From == c.Key, Defending = b.Attack?.To == c.Key, Marks = [.. c.Counters.Where(n => n > 0).Select(n => n == 1 ? "1 Counter" : $"{n} Counters")], Note = note.Item1 ?? "", NoteTone = note.Item2

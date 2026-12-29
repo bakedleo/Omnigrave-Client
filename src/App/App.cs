@@ -24,6 +24,13 @@ public partial class App : Control
 
     public override void _EnterTree() => It = this;
 
+    /// <summary>Godot can wait forever inside its own shutdown, which would leave a closed app running. All that is kept has been written by now.</summary>
+    public override void _ExitTree()
+    {
+        Screens.AccountCrash.Stop();
+        new System.Threading.Thread(() => { System.Threading.Thread.Sleep(3000); System.Diagnostics.Process.GetCurrentProcess().Kill(); }) { IsBackground = true }.Start();
+    }
+
     public override async void _Ready()
     {
         Settings.Load();
@@ -35,6 +42,7 @@ public partial class App : Control
         AddChild(Shell = new Shell());
         AddChild(_over = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill());
         AddChild(_said = Ui.Col().Do(c => { c.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); c.GrowVertical = GrowDirection.Begin; c.OffsetBottom = -24; c.MouseFilter = MouseFilterEnum.Ignore; c.Alignment = BoxContainer.AlignmentMode.End; }));
+        Sound.Start();
         AddChild(new Meter());
         GetViewport().SizeChanged += Fit;
         Session.Changed += SignedIn;

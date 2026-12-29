@@ -62,7 +62,9 @@ public partial class ArenaView : Node3D
             root.Scaling3DScale = q switch { 0 => .6f, 1 => App.Touch ? .75f : .9f, _ => 1 };
             root.PositionalShadowAtlasSize = 0;
         }
-        RenderingServer.DirectionalShadowAtlasSetSize(q switch { 1 => 1024, 2 => 2048, _ => 4096 }, true);
+        RenderingServer.DirectionalShadowAtlasSetSize(q == 3 ? 4096 : 2048, true);
+        // Said here because phones would otherwise get hard, jagged edges.
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(q switch { 1 => RenderingServer.ShadowQuality.SoftLow, 2 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh });
         Air.GlowEnabled = q == 3;
         if (q == 3) { Air.GlowIntensity = .5f; Air.GlowStrength = .9f; Air.GlowHdrThreshold = .85f; Air.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight; }
         _place = Place.Of(Data.Id);
@@ -143,9 +145,10 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             switch (p["kind"].Str)
             {
                 case "one" or "many":
-                    var mesh = quality == 0 && p.Has("low") ? p["low"].Int : p["mesh"].Int;
-                    if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
+                    // Medium takes the coarse shape too where many of the fine one would be a crowd.
+                    var mesh = p.Has("low") && (quality == 0 || quality == 1 && p["low"].Int >= 0 && n * a.Meshes[p["mesh"].Int].Indices > 24000) ? p["low"].Int : p["mesh"].Int;
+                    if (mesh < 0) break;
                     // Medium: woods and boulders away from the table are made of the lighter shapes too.
                     if (quality == 1 && p["low"].Int > 0 && p["zone"].Str != "near" && n * a.Meshes[mesh].Indices > 12000) mesh = p["low"].Int;
                     if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
@@ -508,7 +511,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         Vector3 at = V(l["at"]), to = V(l["to"]);
         var sun = new DirectionalLight3D
         {
-            ShadowEnabled = true, LightSpecular = 0, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, ShadowBias = .06f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f,
+            ShadowEnabled = true, LightSpecular = 0, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, ShadowBias = .06f, ShadowNormalBias = 1.2f, ShadowBlur = quality > 1 ? 1.2f : 1.7f,
             DirectionalShadowMode = quality > 1 ? DirectionalLight3D.ShadowMode.Parallel4Splits : DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = quality > 1 ? 130 : 60,
         };
         root.AddChild(sun);
