@@ -429,14 +429,15 @@ public partial class DuelScreen
         return box;
     }
 
-    /// <summary>Pass Until with its points, or what goes on now and how to stop it.</summary>
-    public static Control PassRow(string? active, string stop, Action end, IEnumerable<(string Name, bool Can, Action Go)> points)
+    /// <summary>Pass Until with its points, or what goes on now and how to stop it. `slim`: the points stand under the words, for the narrow side of a phone held sideways.</summary>
+    public static Control PassRow(string? active, string stop, Action end, IEnumerable<(string Name, bool Can, Action Go)> points, bool slim = false)
     {
         var row = Ui.Row(4);
         if (active is not null) return row.With(Ui.Text(active, Look.Gold2, 12, 600, true), Ui.Button(stop, end, size: Step.Small));
-        row.AddChild(Ui.Text("Pass Until", Look.Muted, 11, 500).Do(l => l.Grow()));
+        var words = Ui.Text("Pass Until", Look.Muted, 11, 500);
+        if (!slim) row.AddChild(words.Do(l => l.Grow()));
         row.AddThemeConstantOverride("separation", 5);
-        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); b.Ready += () => b.Tight(); }));
-        return row;
+        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); b.Ready += () => b.Tight(); if (slim) b.Grow(); }));
+        return slim ? Ui.Col(4, words, row) : row;
     }
 }
