@@ -9,7 +9,7 @@ public partial class Seat : Camera3D
     public const float Home = .62f;
     const float Near_ = .65f;
     public float Tilt = Home, Zoom = 1;
-    /// <summary>Shift of the picture in parts of its height.</summary>
+    /// <summary>Shift of the picture to the right and up in parts of the window; up is negative Y as on the screen.</summary>
     public Vector2 Pan;
     /// <summary>0 at the table, 1 looking around the room.</summary>
     public float Room;
@@ -17,8 +17,10 @@ public partial class Seat : Camera3D
     public float Yaw, Gaze = -.13f;
     public bool WholeRoom = true;
     public float FarSight = 120;
-    /// <summary>Panels that cover the picture: left, top, right, bottom, in parts of its width and height. The table fits between them.</summary>
-    public Vector4 Covered;
+    /// <summary>The part of the window the table fits into, clear of the title bar and the panels, in parts of its width and height.</summary>
+    public Rect2 Open = new(0, 0, 1, 1);
+    /// <summary>A phone's table is seen from above and fits this box: half its width, its top and its bottom, in table units. Null anywhere else.</summary>
+    public Vector3? Box;
 
     public static float Angle(float tilt) => tilt * .815f;
     public static float Away(float tilt) => 32 - tilt * 13;
@@ -40,9 +42,17 @@ public partial class Seat : Camera3D
     /// <summary>Puts the camera in place. Call after a change.</summary>
     public void Look(float aspect)
     {
-        float a = Angle(Tilt), d = Away(Tilt), open = 1 - Covered.X - Covered.Z;
-        var (height, offset) = Framing(Tilt, aspect * open, WholeRoom);
-        height /= Zoom;
+        float a = Angle(Tilt), d = Away(Tilt);
+        var (height, offset) = Framing(Tilt, aspect * Open.Size.X / Open.Size.Y, WholeRoom);
+        if (Box is { } box)
+        {
+            // How the box looks from this tilt: its nearest edge is the widest, its far and near edges give the height.
+            float HeightAt(float y) => d * y * MathF.Cos(a) / (d + y * MathF.Sin(a));
+            float top = HeightAt(box.Y), bottom = HeightAt(box.Z), half = box.X * d / (d + box.Z * MathF.Sin(a));
+            height = Math.Max((top - bottom) / 2, half / (aspect * Open.Size.X / Open.Size.Y));
+            offset = -(top + bottom) / 4 / height;
+        }
+        height /= Zoom * Open.Size.Y;
         var k = Smooth(Room);
         var eye = new Vector3(0, -d * MathF.Sin(a), d * MathF.Cos(a)).Lerp(RoomEye, k);
         // Arena axes to Godot's.
@@ -55,7 +65,8 @@ public partial class Seat : Camera3D
         Near = Near_;
         Far = FarSight;
         Size = 2 * Near_ * half;
-        FrustumOffset = new Vector2((Pan.X - (Covered.X - Covered.Z) / 2) * aspect, Pan.Y - offset) * Size * (1 - k);
+        var middle = Open.GetCenter() - new Vector2(.5f, .5f);
+        FrustumOffset = new Vector2(-(Pan.X + middle.X) * aspect, Pan.Y - offset * Open.Size.Y + middle.Y) * Size * (1 - k);
     }
 
     /// <summary>Where a place of the table shows on the screen, in points.</summary>
