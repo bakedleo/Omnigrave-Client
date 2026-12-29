@@ -73,6 +73,9 @@ sealed class DeckBuilding(DeckEditor editor) : IBuilderPart
             _zones[id] = part;
             col.AddChild(part);
         }
+        // What is let go below the last part falls into it.
+        if (col.GetChildCount() > 0) ((Control)col.GetChild(-1)).SizeFlagsVertical = Control.SizeFlags.ExpandFill;
+        col.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
         frame.SetDeck(Ui.Scroll(col));
         editor.Changed += Changed;
         frame.TreeExiting += () => editor.Changed -= Changed;
@@ -122,8 +125,10 @@ sealed class DeckBuilding(DeckEditor editor) : IBuilderPart
         Control? acts = null;
         if (_picked is { } c)
         {
-            var row = Ui.Flow(6, Ui.Button(editor.PartName(c.Home), () => editor.Add(c.Home, c.Id), primary: true, size: Step.Small));
-            if (c.Home != "skill" && Most("side") > 0) row.AddChild(Ui.Button(editor.PartName("side"), () => editor.Add("side", c.Id), size: Step.Small));
+            // Where the card covers the deck, the buttons say how many are in.
+            string In(string part) => editor.PartName(part) + (!_frame!.Aside && editor.Part(part).Count(id => _all.Get(id)?.Name == c.Name) is > 0 and var n ? $" · {n}" : "");
+            var row = Ui.Flow(6, Ui.Button(In(c.Home), () => editor.Add(c.Home, c.Id), primary: true, size: Step.Small));
+            if (c.Home != "skill" && Most("side") > 0) row.AddChild(Ui.Button(In("side"), () => editor.Add("side", c.Id), size: Step.Small));
             if (editor.Deck.Zones.All.Any(id => id != c.Id && _all.Get(id)?.Name == c.Name)) row.AddChild(Ui.Button("Use Artwork", UseArt, size: Step.Small));
             if (_from != "" && editor.Part(_from).Contains(c.Id)) row.AddChild(Ui.Button("Remove", () => editor.Remove(_from, c.Id), size: Step.Small));
             acts = row;
@@ -247,7 +252,6 @@ partial class DeckPicture : Control
     Vector2 _down = new(-1, -1), _at;
     ulong _since;
     bool _carried;
-    float _way;
 
     public DeckPicture() { }
     public DeckPicture(Catalog all, string part, Action<Card> pick, Action<string> remove)
@@ -330,16 +334,6 @@ partial class DeckPicture : Control
     /// <summary>A finger that moves at once scrolls; one that rests takes the card up.</summary>
     public override void _Process(double delta)
     {
-        if (_carried)
-        {
-            // Near the top or the bottom the page comes along.
-            Node? n = this; while (n is not null and not ScrollContainer) n = n.GetParent();
-            if (n is not ScrollContainer page) return;
-            var (y, r) = (_at.Y, page.GetGlobalRect());
-            _way += (y < r.Position.Y + 48 ? -600 : y > r.End.Y - 48 ? 600 : 0) * (float)delta;
-            if (Math.Abs(_way) >= 1) { page.ScrollVertical += (int)_way; _way -= (int)_way; }
-            return;
-        }
         if (_down.X < 0 || _down.DistanceTo(_at) > 8) { SetProcess(false); return; }
         if (Time.GetTicksMsec() - _since < 350) return;
         // From here on the page under it keeps still.
@@ -359,7 +353,7 @@ partial class DeckPicture : Control
     }
     string Carry(out Control shown)
     {
-        _down = new(-1, -1); _carried = true; _way = 0; SetProcess(true);
+        _down = new(-1, -1); _carried = true; SetProcess(false);
         var p = CardUi.Picture(Catalog.Game, _card?.Image ?? "");
         p.Size = Size; p.Position = -Size / 2;
         shown = new Control { MouseFilter = MouseFilterEnum.Ignore }.With(p);
