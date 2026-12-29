@@ -129,7 +129,13 @@ public sealed class FowRules : DuelGame
     }
     public override void Shown(object board, object? before, List<J> news) { if (Duel.Viewed is null && ((FowBoard)board).Of(Me).Rulers.LastOrDefault() is { } ruler) Look(ruler); }
 
-    LogLine? Write(J e) => FowWords.Line(e["kind"].Str, e["payload"], Me, Duel.Watching, Duel.SeatName, D.CardName) is { } l ? new(e["seq"].Long, l.Who + l.Text, e["kind"].Str == "turn") : null;
+    readonly Dictionary<string, string> _names = [];
+    LogLine? Write(J e)
+    {
+        // Later events only know a card by its key; a replay writes them all before the cards are there.
+        if (e["payload"]["card"] is { IsText: false, None: false } c && c["key"].Str != "" && c["name"].Str != "") _names[c["key"].Str] = c["name"].Str;
+        return FowWords.Line(e["kind"].Str, e["payload"], Me, Duel.Watching, Duel.SeatName, k => D.CardName(k) is { Length: > 0 } n ? n : _names.GetValueOrDefault(k, "")) is { } l ? new(e["seq"].Long, l.Who + l.Text, e["kind"].Str == "turn") : null;
+    }
     public override LogLine? Line(J e) => _lines.GetValueOrDefault(e["seq"].Long) ?? Write(e);
 
     // ---- questions ----
@@ -224,7 +230,7 @@ public sealed class FowRules : DuelGame
     {
         if (look is not FowSeen seen) return;
         var side = SideOf(seen);
-        var tall = Math.Clamp(App.It.Size.Y * .33f, 150, 460);
+        var tall = Math.Min(Math.Clamp(App.It.Size.Y * .33f, 150, 460), (RailWide(App.It.Size.X) - 26) / .717f);
         if (side is not null) box.AddChild(new FowFace(D.Cards, FowSeen.Of(D.Cards, side.Id, 0), tall));
         foreach (var c in FowPanels.Card(D, seen, _turned is { } t && t.Id == seen.Id ? t.Side : null, f => { _turned = (seen.Id, f); Duel.Change(); }, DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(c);
     }

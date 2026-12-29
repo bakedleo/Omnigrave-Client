@@ -259,6 +259,7 @@ public partial class DuelScreen
     {
         var shell = App.It.Shell;
         shell.Tools.Clear();
+        if (Kept && (Parts.Contains("test") || int.TryParse(Parts.ElementAtOrDefault(1), out _))) shell.Tools.AddChild(Ui.Button(App.It.Size.X < 1100 ? "" : "Balance Test", () => Route.Go($"/{Game}/balance"), "scales", kind: "Glass").Do(t => t.TooltipText = t.AccessibilityName = "Balance Test"));
         if (Full || Kept && App.Phone) return;
         Button b = null!;
         b = Ui.Button("Arena", () => ArenaMenu(b), kind: "Glass");

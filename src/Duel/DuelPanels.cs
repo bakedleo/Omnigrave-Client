@@ -158,14 +158,17 @@ public partial class DuelScreen
         PaintWindows();
     }
 
-    readonly double[] _floatAt = new double[2];
+    // Numbers still rising by seat: the next one starts below them.
+    readonly (int Count, double Until)[] _rising = new (int, double)[2];
     void Float(int seat, int n)
     {
         if (!Settings.Motion || _plateBoxes[seat == Me ? 0 : 1] is not { } box) return;
+        var row = Seconds < _rising[seat].Until ? (_rising[seat].Count + 1) % 3 : 0;
+        _rising[seat] = (row, Seconds + 1.3 / Settings.Speed);
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14);
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14 + 21 * row);
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
@@ -393,7 +396,8 @@ public partial class DuelScreen
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
-                b.Ready += () => b.Tight(1);
+                // Room for the whole name: a long one takes it from the short ones.
+                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(inside.GetCombinedMinimumSize().X + 6, b.CustomMinimumSize.Y); };
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));

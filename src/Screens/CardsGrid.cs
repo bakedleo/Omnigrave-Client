@@ -18,7 +18,7 @@ public partial class CardGrid : ScrollContainer
 
     /// <summary>Narrowest a card gets in each size.</summary>
     public (float S, float M, float L) Widths = (78, 130, 190);
-    public float Gap = 8;
+    public float Gap = 12;
     string _size = "M";
     bool _names;
     /// <summary>A card was clicked or tapped.</summary>
