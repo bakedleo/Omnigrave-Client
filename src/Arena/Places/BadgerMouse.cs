@@ -14,8 +14,8 @@ sealed class Mouse
     [
         (.95f,
         [
-            new(Act.Hide, Bar + new Vector3(20.4f, 29.6f, 0), 7), new(Act.Run, Bar + new Vector3(20.7f, 27.9f, 0), .7f), new(Act.Look, default, 1.6f), new(Act.Run, Bar + new Vector3(20.9f, 26.38f, 0), .5f),
-            new(Act.Eat, new(23, 26.4f, 0), 6.5f), new(Act.Look, default, 1.4f), new(Act.Eat, new(23, 26.4f, 0), 4), new(Act.Look, default, .7f), new(Act.Run, Bar + new Vector3(20.6f, 28, 0), .45f), new(Act.Run, Bar + new Vector3(20.4f, 29.6f, 0), .4f)
+            new(Act.Hide, Bar + new Vector3(20.4f, 28.9f, -1.3f), 7), new(Act.Run, Bar + new Vector3(20.7f, 27.9f, 0), .7f), new(Act.Look, default, 1.6f), new(Act.Run, Bar + new Vector3(21.45f, 26.36f, 0), .5f),
+            new(Act.Eat, new(23.5f, 26.4f, 0), 6.5f), new(Act.Look, default, 1.4f), new(Act.Eat, new(23.5f, 26.4f, 0), 4), new(Act.Look, default, .7f), new(Act.Run, Bar + new Vector3(20.6f, 28, 0), .45f), new(Act.Run, Bar + new Vector3(20.4f, 28.9f, -1.3f), .5f)
         ]),
         (.44f,
         [
@@ -53,7 +53,7 @@ sealed class Mouse
                     _hide.Visible = s.Act != Act.Hide;
                     if (!_hide.Visible) return;
                     var k = t / s.Takes;
-                    if (s.Act == Act.Run) { var u = k * k * (3 - 2 * k); Draw(from.Lerp(s.To, u), s.To - from, size, (float)time, s.Act, (s.To - from).Length() * u / size, k); }
+                    if (s.Act == Act.Run) { var u = k * k * (3 - 2 * k); Draw(Over(from, s.To, u), s.To - from, size, (float)time, s.Act, (s.To - from).Length() * u / size, k); }
                     else Draw(from, ahead, size, (float)time, s.Act, 0, k);
                     return;
                 }
@@ -61,6 +61,14 @@ sealed class Mouse
                 if (s.Act == Act.Run) { ahead = s.To - from; from = s.To; }
             }
         }
+    }
+
+    // Over an edge, not through it: up first and then onward, or onward first and then down.
+    static Vector3 Over(Vector3 a, Vector3 b, float u)
+    {
+        if (Math.Abs(b.Z - a.Z) < .5f) return a.Lerp(b, u);
+        float soon = Math.Min(1, u * 1.8f), late = Math.Max(0, (u - .45f) / .55f), on = b.Z > a.Z ? late : soon;
+        return new(Mathf.Lerp(a.X, b.X, on), Mathf.Lerp(a.Y, b.Y, on), Mathf.Lerp(a.Z, b.Z, b.Z > a.Z ? soon : late));
     }
 
     const uint Coat = 0x9a7e68, Dark = 0x7a6152, Pale = 0xf1e6da, Pink = 0xe0a096, Black = 0x1d1418;

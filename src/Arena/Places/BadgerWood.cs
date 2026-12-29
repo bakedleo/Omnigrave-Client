@@ -122,23 +122,31 @@ public sealed partial class Badger
         if (_ducks is null) return;
         var c = _ducks;
         c.Begin();
-        for (var i = 0; i < 5; i++)
-        {
-            // A slow round between the bridge and the shallows, the small ones behind their mother.
-            float t = (float)(time % 62.83) * .1f - (i == 0 ? 0 : .11f + .085f * i), k = i == 0 ? 1 : .55f;
-            Vector3 Way(float f) { var y = 104 + 44 * MathF.Sin(f); return new(Bed(y) + 5.5f * MathF.Cos(f) + (i == 0 ? 0 : 1.1f * MathF.Sin(f * 9 + i * 2)), y, Level); }
-            Vector3 p = Way(t) + new Vector3(0, 0, .12f * MathF.Sin((float)time * 2.1f + i)), d = Way(t + .02f) - p;
-            Duck(c, p, MathF.Atan2(d.Y, d.X) + .08f * MathF.Sin((float)time * 3 + i), k * 2.9f, i == 0, (float)time + i * 1.7f);
-        }
-        // A pair below the bridge, side by side.
-        for (var i = 0; i < 2; i++)
-        {
-            float t = (float)time * .083f + i * .05f;
-            Vector3 Way(float f) { var y = -44 + 40 * MathF.Sin(f); return new(Bed(y) + (4.5f + 2.2f * i) * MathF.Cos(f), y, Level); }
-            Vector3 p = Way(t) + new Vector3(0, 0, .12f * MathF.Sin((float)time * 1.9f + i * 2)), d = Way(t + .02f) - p;
-            Duck(c, p, MathF.Atan2(d.Y, d.X), 2.9f, true, (float)time + i * 5.3f, i == 0);
-        }
+        // A slow round between the bridge and the shallows, the small ones in a row behind their mother.
+        for (var i = 0; i < 5; i++) Swim(62, 142, (float)time * 2.7f - (i == 0 ? 0 : 1.9f + 4.8f * i), i == 0 ? 2.9f : 1.6f, i == 0, i * 1.7f);
+        // A pair below the bridge, he after her.
+        for (var i = 0; i < 2; i++) Swim(-82, -2, (float)time * 3 + i * 9.6f, 2.9f, true, i * 5.3f, i == 0);
         c.End();
+
+        void Swim(float from, float to, float s, float k, bool old, float beat, bool drake = false)
+        {
+            float t = (float)time + beat;
+            Vector3 p = Lap(from, to, s) + new Vector3(0, 0, .12f * MathF.Sin(t * 2)), d = Lap(from, to, s + .5f) - Lap(from, to, s - .5f);
+            Duck(c, p, MathF.Atan2(d.Y, d.X) + .06f * MathF.Sin(t * 3), k, old, t, drake);
+        }
+    }
+
+    // A lap down one side of the brook and up the other, clear of the stones by the banks, always at the same speed.
+    static Vector3 Lap(float from, float to, float s)
+    {
+        const float R = 4;
+        float along = to - from - 2 * R, bend = MathF.PI * R, x, y;
+        s = Mathf.PosMod(s, 2 * (along + bend));
+        var back = s >= along + bend; if (back) s -= along + bend;
+        if (s < along) (x, y) = (R, s - along / 2); else (x, y) = (R * MathF.Cos((s - along) / R), along / 2 + R * MathF.Sin((s - along) / R));
+        if (back) (x, y) = (-x, -y);
+        y += (from + to) / 2;
+        return new(Bed(y) + x, y, Level);
     }
 
     static void Duck(Crowd c, Vector3 at, float yaw, float k, bool old, float t, bool drake = false)
