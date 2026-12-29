@@ -150,6 +150,7 @@ static class Devtools
                     while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
                     GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}");
                     break;
+                case "aims": foreach (var t in app.FindChildren("*", "", true, false).OfType<Tables.TableView>()) GD.Print("aims ", t.Aims()); break; // does the pointer mean the place it shows on
                 case "say": GD.Print(line[4..]); break;
                 case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
                     GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
