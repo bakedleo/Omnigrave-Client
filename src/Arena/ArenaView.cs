@@ -383,7 +383,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         return new MultiMeshInstance3D
         {
             Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = one, InstanceCount = n, Buffer = to },
-            CastShadow = p["cast"].Bool && quality > 1 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+            CastShadow = p["cast"].Bool && quality > 1 && (_place?.CrownsCast != false || !m.Has("cutout")) ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         };
     }
 
