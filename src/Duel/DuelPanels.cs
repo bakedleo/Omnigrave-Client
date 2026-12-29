@@ -96,10 +96,9 @@ public partial class DuelScreen
         _order.Resized += () => waits.CustomMinimumSize = new(0, Math.Min(_order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f));
         col.With(Head(_cardHead), Ui.Scroll(Ui.Pad(_card, 12, 10)).Grow(true), _section, Boxed(Side(0, 1, 0, 0), Ui.Col(0, Head(_orderHead), waits)), _foot);
         AddChild(_rail.With(col));
-        if (OS.IsDebugBuild()) _rail.MinimumSizeChanged += () => { if (_rail is { } r && r.GetCombinedMinimumSize().X > wide + 1) foreach (var c in col.GetChildren().OfType<Control>()) GD.Print("rail ", wide, " ", c.GetType().Name, " ", c.GetCombinedMinimumSize()); };
     }
 
-    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 12, 0), row).High(34);
+    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34);
 
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
     void Tall()

@@ -26,6 +26,14 @@ public class TableLayout
     public readonly float Size, Dx, Dy, Lip, Fan, RowRoom, Radius;
     /// <summary>Width over height of a card.</summary>
     public readonly float Aspect;
+    /// <summary>
+    /// How thick one card is, as a part of its height. Trading cards are printed on 12 point stock, 0.305 mm, whatever the game; the layout may say
+    /// otherwise with card.mm = { height, thick }. A game without that gives its card's height in <see cref="Tall"/>.
+    /// </summary>
+    public float Thin => _thick / _tall;
+    public float Tall { init => _tall = _given ? _tall : value; }
+    readonly float _thick = .305f, _tall = 88;
+    readonly bool _given;
     readonly float? _close;
     readonly bool _within;
     public readonly Dictionary<string, Zone> Zones = [];
@@ -43,6 +51,7 @@ public class TableLayout
         var card = skin["card"];
         Aspect = card.None ? .717f : card["width"].F / card["height"].F;
         Radius = card["radius"].FOr(.04f);
+        if (card["mm"] is { None: false } mm) { _given = true; _tall = mm["height"].FOr(_tall); _thick = mm["thick"].FOr(_thick); }
         foreach (var z in skin["zones"])
         {
             var o = touch["zones"][z["id"].Str];
@@ -149,7 +158,13 @@ public class TableLayout
                 var here = pieces.Where(p => p.Side == side && p.Zone == z.Id && !Lies(pieces, p)).ToList();
                 if (here.Count == 0) continue;
                 float s = z.Shared ? 1 : side, h = Size * z.Size, y0 = -z.Row * Dy * s;
-                if (z.Pile) { for (var i = 0; i < here.Count; i++) at[here[i].Key] = new(Middle(z, 0) * Dx * s, y0 + i * Fan * side, .004f + i * .03f, h, here[i].Turned, h, y0); continue; }
+                if (z.Pile) 
+                {
+                    // A second pile here lies on the first.
+                    var high = .004f;
+                    for (var i = 0; i < here.Count; i++) { at[here[i].Key] = new(Middle(z, 0) * Dx * s, y0 + i * Fan * side, high, h, here[i].Turned, h, y0); high += Math.Max(1, here[i].Count) * Thin * h + .004f; }
+                    continue;
+                }
                 foreach (var p in here) Lay(p, Middle(z, Math.Clamp(p.Slot, 0, z.Slots - 1)) * Dx * s, y0, h, Lip, h);
             }
         return at;

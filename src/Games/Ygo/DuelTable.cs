@@ -39,7 +39,7 @@ static class Ground
         // What lies beside the rows moves in with them; a phone's table keeps its width.
         float Near(TableLayout.Zone z) => three && z.X != 0 && z.Slots == 1 && form is "" or "wide" && three && z.X != 0 ? z.X - Math.Sign(z.X) * .75f : z.X;
         var skill = b.Sides.Any(s => s.Skill is not null);
-        var all = new TableLayout(skin, form, z => z.Id == "emz" && !b.ExtraZones ? null : z with { X = Near(z), Slots = three && z.Slots == 5 ? 3 : z.Slots, Marks = z.Marks.Length == 0 || !b.PendulumZones ? [] : three ? [0, 2] : z.Marks });
+        var all = new TableLayout(skin, form, z => z.Id == "emz" && !b.ExtraZones ? null : z with { X = Near(z), Slots = three && z.Slots == 5 ? 3 : z.Slots, Marks = z.Marks.Length == 0 || !b.PendulumZones ? [] : three ? [0, 2] : z.Marks }) { Tall = 86 };
         if (skill)
         {
             var o = skin["touch"][form]["zones"]["skill"];
