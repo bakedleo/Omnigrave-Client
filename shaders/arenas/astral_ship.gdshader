@@ -9,6 +9,7 @@ uniform vec3 planet = vec3(0., 0., -1.);
 uniform vec3 sun_here = vec3(0., 0., 1.);
 uniform float size = 1.;
 uniform float there = 1.;
+uniform float layer = 0.; // which of them is nearer: each has its own depth, so that two that meet never cut into each other
 varying vec3 at;
 varying vec3 on;
 
@@ -17,7 +18,7 @@ void vertex() {
 	at = place + axes * VERTEX * size;
 	vec4 p = PROJECTION_MATRIX * vec4(mat3(VIEW_MATRIX) * to_godot(at), 1.);
 	// Behind everything in the room, before the whole sky, and in order among its own faces.
-	p.z = p.w * 1e-5 * (2. + clamp((length(place) - length(at)) / (size * 24.), -1., 1.));
+	p.z = p.w * 1e-5 * (2. + 2.2 * layer + clamp((length(place) - length(at)) / (size * 24.), -1., 1.));
 	POSITION = there > .002 ? p : vec4(0., 0., -1., 1.);
 }
 

@@ -48,6 +48,8 @@ public sealed record Piece(string Key, string Zone, int Side)
     public IReadOnlyList<string> Links { get; init; } = [];
     /// <summary>Counters and the like, on the card: "3 Counters". Short.</summary>
     public IReadOnlyList<string> Marks { get; init; } = [];
+    /// <summary>The same in a few letters, for a place without room for the whole words.</summary>
+    public IReadOnlyList<string> Brief { get; init; } = [];
     /// <summary>How the attack would end: words over the card, and whether they are good (1), bad (-1) or neither.</summary>
     public string Note { get; init; } = "";
     public int NoteTone { get; init; }

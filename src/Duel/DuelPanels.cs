@@ -296,6 +296,7 @@ public partial class DuelScreen
         }
     }
 
+    const int EndWide = 132, EndGap = 10;
     string _saying = "";
     void PaintQuestion()
     {
@@ -305,7 +306,7 @@ public partial class DuelScreen
         // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
         var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
         var window = Prompt is not null && _undo is null && Rules.Window() is not null;
-        var hide = false;
+        var (hide, beside) = (false, false);
         if (Offline || Restoring || View.None) col.AddChild(Said(View.None && !Offline ? "Setting Up" : "Reconnecting"));
         else if (_undoAsked) col.AddChild(Said("Undo Asked"));
         else if (Prompt is not null && !window) { if (Rules.Quiet) hide = true; else Rules.Question(col); }
@@ -328,9 +329,15 @@ public partial class DuelScreen
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
-        if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
+        if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { 
+            var stop = Ui.Button(Rules.EndName, end, primary: true, size: Step.Large);
+            // Upright it stands beside the question, at the foot.
+            if (_form == "low") col.AddChild(Ui.Row(8, stop.Grow()));
+            else { stop.Wide(EndWide); stop.SizeFlagsVertical = SizeFlags.ShrinkEnd; beside = true; col = Ui.Col(0, Ui.Row(EndGap, col.Grow(), stop)); }
+            hide = false;
+        }
         _question.Visible = !hide || phone;
-        Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
+        Wrap(col, _form == "tall" ? App.It.Size.X - 28 - (beside ? EndWide + EndGap : 0) : _form == "low" ? 184 : QuestionWide - 34);
         slot.AddChild(col);
         if (phone) return;
         _question.CustomMinimumSize = new(QuestionWide, 0);

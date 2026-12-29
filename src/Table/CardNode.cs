@@ -147,14 +147,16 @@ public partial class CardNode : Node3D
     {
         if (on && Piece.Name != "")
         {
-            _name ??= Word(.075f, Look.Far("inter", 700), new("e6e9f0"), .0f);
+            _name ??= Word(.075f, Look.Far("cinzel", 700), new("f0cf86"), .0f);
             _name.Text = Piece.Name;
             // A long word gets smaller letters instead of a break.
-            var (room, most) = (_table.Layout.Aspect * .86f, Piece.Name.Split(' ', '-').Max(w => _name.Font.GetStringSize(w + "-", fontSize: _name.FontSize).X));
+            var (room, most) = (_table.Layout.Aspect * .8f, Piece.Name.Split(' ', '-').Max(w => _name.Font.GetStringSize(w + "-", fontSize: _name.FontSize).X));
             _name.PixelSize = Math.Min(.075f / _name.FontSize * 1.36f, room / most);
             _name.Width = room / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _name.Position = new(0, 0, Thick + .003f);
+            // At the head of the card, as on a printed one.
+            _name.VerticalAlignment = VerticalAlignment.Top;
+            _name.Position = new(0, .41f, Thick + .003f);
             _name.Visible = true;
         }
         else if (_name is not null) _name.Visible = false;
@@ -194,9 +196,9 @@ public partial class CardNode : Node3D
         var p = Piece;
         var cut = p.Engraved || _table.Layout.Zones.GetValueOrDefault(p.Zone)?.Pile == true;
         if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
-        Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this, cut));
+        Say(ref _title, p.Zone == "hand" ? "" : p.Title.Replace(" / ", "/"), () => _table.Words(this, cut));
         Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Felt("red2").Lightened(.15f); return l; });
-        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Far("inter", 700), Colors.White, .3f));
+        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("   ", p.Marks), () => _table.Words(this, false, .14f));
         Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.Felt("gold-hi"), .34f));
         Say(ref _note, p.Note, () => Word(.15f, Look.Far("inter", 700), Colors.White, .34f));
         if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Felt("green").Lightened(.3f) : p.NoteTone < 0 ? Look.Felt("red2").Lightened(.2f) : Colors.White;
@@ -218,18 +220,15 @@ public partial class CardNode : Node3D
         if (Push != default && !Hand) turn = new Quaternion(Vector3.Back, Math.Clamp(-Push.X * .09f, -.35f, .35f)) * turn;
         Transform = new Transform3D(new Basis(turn).Scaled(Vector3.One * Now.Size), at);
         if (Berth is not { } b) { Hide(_title); Hide(_hurt); Upright(_steps, default, .02f); Hide(_note); if (_marks is not null) _marks.Visible = false; return; }
-        var still = !Flying && Push == default;
+        var still = !Flying;
         if (_title is not null && Piece.Title != "")
         {
             _title.Visible = still;
             if (_hurt is not null) _hurt.Visible = still && Piece.Hurt != "";
             if (still)
             {
-                var pile = Piece.Count > 1 || _table.Layout.Zones.GetValueOrDefault(Piece.Zone)?.Pile == true;
-                float tall = _cut ? 0 : .02f, room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
-                // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
-                var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
-                var y = (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+                var tall = _cut ? 0 : .02f;
+                var y = Line(b);
                 float first = Wide(_title), last = _hurt is { Visible: true } ? Wide(_hurt) : 0;
                 // Numbers of cards that lie close together stay apart.
                 var fit = Fit;
@@ -245,7 +244,31 @@ public partial class CardNode : Node3D
         var top = Thick * Now.Size + .02f;
         Upright(_steps, default, top + .03f);
         if (_note is { Visible: true }) Flat(_note, Now.At + Push + new Vector3(0, b.Size * .12f, top + .03f), Within(_note, b));
-        if (_marks is { Visible: true }) Flat(_marks, Now.At + Push + new Vector3(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, top + .02f), Within(_marks, b));
+        if (_marks is not null && Piece.Marks.Count > 0)
+        {
+            _marks.Visible = still;
+            if (still) Flat(_marks, new(b.X, Counted(b), .026f), _markFit);
+        }
+    }
+
+    /// <summary>How far up the table the words beside it stand.</summary>
+    float Line(Berth b)
+    {
+        var pile = Piece.Count > 1 || _table.Layout.Zones.GetValueOrDefault(Piece.Zone)?.Pile == true;
+        var room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
+        // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
+        var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
+        return (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+    }
+    /// <summary>The room its words take: their middle and half their width. No width without words.</summary>
+    public IEnumerable<Vector3> Said
+    {
+        get
+        {
+            if (Berth is not { } b) yield break;
+            if (Piece.Title != "") yield return new(b.X, Line(b), Breadth * Fit / 2);
+            if (Piece.Marks.Count > 0 && _marks is not null) { var y = Counted(b); yield return new(b.X, y, Wide(_marks) * _markFit / 2); }
+        }
     }
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
@@ -261,6 +284,19 @@ public partial class CardNode : Node3D
         var (room, wide) = (Math.Min(b.Near, b.Size * (Piece.Turned ? 1 : _table.Layout.Aspect)) * .92f, l.Text.Split('\n').Max(t => l.Font.GetStringSize(t, fontSize: l.FontSize).X) * l.PixelSize);
         return Math.Clamp(room / Math.Max(wide, .01f), .4f, 1);
     }
+    /// <summary>What lies on it stands on the felt across from its numbers: in words where they fit, else in signs.</summary>
+    float Counted(Berth b)
+    {
+        // The room between it and the next one, of which it takes its half.
+        var room = Math.Min(b.Near * .94f, b.Size * _table.Layout.Aspect * 1.5f);
+        var text = string.Join("   ", Piece.Marks);
+        float Of(string t) => _marks!.Font.GetStringSize(t, fontSize: _marks.FontSize).X * _marks.PixelSize;
+        if (Piece.Brief.Count > 0 && Of(text) * .8f > room) text = string.Join("  ", Piece.Brief);
+        if (_marks!.Text != text) _marks.Text = text;
+        _markFit = Math.Clamp(room / Math.Max(Of(text), .01f), .4f, 1);
+        return b.Y + Piece.Side * ((Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + .11f);
+    }
+    float _markFit = 1;
     static float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
     void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }
 }

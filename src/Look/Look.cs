@@ -54,6 +54,16 @@ public static class Look
     /// <summary>The same letters for the table: with smaller copies of each, so that they stay whole far away and at lower qualities.</summary>
     public static Font Far(string family, int weight) => Font_(family, weight, 0, true);
 
+    /// <summary>The lettering an arena's numbers and names are written in: cut into stone, or by pen, upright or leaning.</summary>
+    public static Font Pen(string arena)
+    {
+        var hand = arena switch { "cinder" or "astral" => "pen-cut", "lanternwick" or "corsair" => "pen-slant", _ => "pen-quill" };
+        if (Fonts.TryGetValue((hand, 0), out var had)) return had;
+        var made = new FontFile { Data = GD.Load<FontFile>($"res://fonts/{hand}.ttf").Data, GenerateMipmaps = true, Hinting = TextServer.Hinting.None };
+        made.Fallbacks = [Far("inter", 700)];
+        return Fonts[(hand, 0)] = made;
+    }
+
     static readonly Dictionary<string, FontFile> FarFiles = [];
     static FontFile File(string file, bool far)
     {

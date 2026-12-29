@@ -83,7 +83,7 @@ public abstract class DuelGame
     /// <summary>Where each card of the own hand may go now.</summary>
     public virtual Dictionary<string, List<Spot>>? Drops() => null;
     /// <summary>How high the questions of this game usually are on a phone held upright.</summary>
-    public virtual float AskRoom => 118;
+    public virtual float AskRoom => 88;
     /// <summary>A hand card was let go on one of them. True: it lies there until the game follows.</summary>
     public virtual bool Drop(string key, Spot on, Vector2 at) => false;
     /// <summary>What the preview shows for a card of the table, or null when it tells nothing (a hidden card).</summary>

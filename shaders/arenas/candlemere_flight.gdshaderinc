@@ -1,11 +1,15 @@
 #ifndef FLIGHT
 #define FLIGHT
-// The way each bird flies, in the place's own measures (arena axes): wide loops round the table and never over it.
-uniform vec4 ring_ = vec4(27., 25., 22., 4.); // half its width and depth, how high, how much it rises and falls
-uniform float speed_ = .16;
+// The way the birds fly, in the place's own measures (arena axes): one closed round through points that are clear of walls, candles, books,
+// the table and everybody's eyes. All go the same way at the same speed, each at its own distance, so that they never meet.
+const int STOPS = 14;
+uniform vec3 stops_[STOPS];
+uniform float round_ = 50.; // seconds for one round; 3600 is a multiple of it, because the clock starts again there
 uniform float wing_ = 1.;
 vec3 flight(float n, float t) {
-	float a = t * speed_ * (.8 + .13 * mod(n, 4.)) * (mod(n, 2.) < .5 ? 1. : -1.) + n * 2.4, r = 1. + .16 * sin(a * 2.3 + n);
-	return vec3(cos(a) * ring_.x * r, sin(a) * ring_.y * r, ring_.z + ring_.w * sin(a * 3.1 + n * 1.7) + 1.3 * mod(n, 3.));
+	float u = fract(t / round_ + n * .2 + .03 * mod(n * n, 3.)) * float(STOPS), f = fract(u);
+	int i = int(u) % STOPS;
+	vec3 a = stops_[(i + STOPS - 1) % STOPS], b = stops_[i], c = stops_[(i + 1) % STOPS], d = stops_[(i + 2) % STOPS];
+	return .5 * (2. * b + f * (c - a + f * (2. * a - 5. * b + 4. * c - d + f * (3. * b - a - 3. * c + d))));
 }
 #endif

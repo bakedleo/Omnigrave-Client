@@ -1,10 +1,9 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
-// Gulls ride the wind about the masts: long wings in two joints that beat, then glide. The nose is at -y. UV2 is how far out on the wing and which side
+// Gulls ride the wind, each on its own round about the place of its instance: long wings in two joints that beat, then glide. The nose is at -y. UV2 is how far out on the wing and which side
 // (0 for the body); INSTANCE_CUSTOM the round, the height, the pace and the phase.
 #include "res://shaders/arenas/corsair_ship.gdshaderinc"
 uniform float big = 1.25;
-uniform vec3 middle = vec3(0., 45., 0.);
 varying vec3 n;
 varying vec3 way;
 varying vec3 tint;
@@ -29,7 +28,7 @@ void vertex() {
 	m = turned(m, lean);
 	p = vec3(p.x * c - p.y * s, p.x * s + p.y * c, p.z);
 	n = vec3(m.x * c - m.y * s, m.x * s + m.y * c, m.z);
-	VERTEX = middle + vec3(cos(a) * r * 1.1, sin(a) * r, INSTANCE_CUSTOM.y + 5. * sin(t * .3 + ph)) + p * big;
+	VERTEX = vec3(cos(a) * r * 1.1, sin(a) * r, INSTANCE_CUSTOM.y + 5. * sin(t * .3 + ph)) + p * big;
 	way = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.)).xyz - VERTEX;
 	tint = COLOR.rgb * COLOR.rgb;
 }

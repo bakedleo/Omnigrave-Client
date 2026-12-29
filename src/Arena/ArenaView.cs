@@ -19,12 +19,39 @@ public partial class ArenaView : Node3D
     Place? _place;
 
     /// <summary>Reads an arena and builds it; await it, then add the node.</summary>
-    public static async Task<ArenaView> Open(string id, bool mini, int quality)
+    public static Task<ArenaView> Open(string id, bool mini, int quality)
+    {
+        var key = $"{id} {mini} {quality}";
+        if (_ahead is { } a && a.Key == key) { _ahead = null; return a.Made; }
+        Forget();
+        return Raise(id, mini, quality);
+    }
+
+    static (string Key, Task<ArenaView> Made)? _ahead;
+    /// <summary>A duel is near: its arena is made now and waits for <see cref="Open"/>.</summary>
+    public static void Prepare(string id, bool mini, int quality)
+    {
+        var key = $"{id} {mini} {quality}";
+        if (_ahead?.Key == key) return;
+        Forget();
+        _ahead = (key, Raise(id, mini, quality));
+    }
+
+    /// <summary>The duel didn't come.</summary>
+    public static async void Forget()
+    {
+        if (_ahead is not { } a) return;
+        _ahead = null;
+        try { (await a.Made).Free(); Spare.Soon(); } catch (Exception e) { GD.PrintErr(e.Message); }
+    }
+
+    static async Task<ArenaView> Raise(string id, bool mini, int quality)
     {
         var data = await ArenaData.Load(id, mini);
         var v = new ArenaView { Data = data, Quality = quality };
         for (var i = 0; i < 4; i++) RenderingServer.GlobalShaderParameterSet("arena_stir_" + i, Vector4.Zero);
         await v.Make();
+        await Backstage.Rehearse(v);
         return v;
     }
 
@@ -58,16 +85,7 @@ public partial class ArenaView : Node3D
         if (q != Quality || !IsInstanceValid(this) || IsQueuedForDeletion()) { built.QueueFree(); return; }
         if (_scenery is not null) _scenery.QueueFree();
         World.AddChild(_scenery = built);
-        var root = App.It?.GetTree().Root;
-        if (root is not null)
-        {
-            root.Msaa3D = q switch { 0 or 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
-            root.Scaling3DScale = q switch { 0 => App.Touch ? .65f : .85f, 1 => App.Touch ? .75f : 1, _ => 1 };
-            root.PositionalShadowAtlasSize = 0;
-        }
-        RenderingServer.DirectionalShadowAtlasSetSize(q switch { 0 => 256, 3 => 4096, _ => 2048 }, true);
-        // Said here because phones would otherwise get hard, jagged edges.
-        RenderingServer.DirectionalSoftShadowFilterSetQuality(q switch { 1 => RenderingServer.ShadowQuality.SoftLow, 2 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh });
+        if (IsInsideTree() && !Unseen) Dress();
         Air.GlowEnabled = q == 3;
         if (q == 3) { Air.GlowIntensity = .5f; Air.GlowStrength = .9f; Air.GlowHdrThreshold = .85f; Air.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight; }
         _place = Place.Of(Data.Id);
@@ -77,13 +95,42 @@ public partial class ArenaView : Node3D
         Spare.Soon();
     }
 
+    /// <summary>What the whole window needs for this quality.</summary>
+    void Dress()
+    {
+        var root = GetTree().Root;
+        Shape(root, Quality);
+        Shadows(Quality);
+    }
+    /// <summary>How a window draws the arena. All that is here goes into the device's drawing programs: another value, and it makes them again.</summary>
+    public static void Shape(Viewport on, int q)
+    {
+        on.Msaa3D = Smooth(q);
+        on.Scaling3DScale = q switch { 0 => App.Touch ? .65f : .85f, 1 => App.Touch ? .75f : 1, _ => 1 };
+        on.PositionalShadowAtlasSize = 0;
+    }
+    static int _shadows = -1;
+    public static void Shadows(int q)
+    {
+        // Saying it again, even the same, costs every drawing program made so far.
+        if (_shadows == q) return;
+        _shadows = q;
+        RenderingServer.DirectionalShadowAtlasSetSize(q switch { 0 => 256, 3 => 4096, _ => 2048 }, true);
+        // Said here because phones would otherwise get hard, jagged edges.
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(q switch { 1 => RenderingServer.ShadowQuality.SoftLow, 2 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh });
+    }
+    static Viewport.Msaa Smooth(int quality) => quality < 2 ? Viewport.Msaa.Msaa2X : Viewport.Msaa.Msaa4X;
+
+    /// <summary>It is only being made ready.</summary>
+    public bool Unseen;
     static int _shown;
     int _building;
-    public override void _EnterTree() => _shown++;
+    public override void _EnterTree() { if (Unseen) return; _shown++; Dress(); }
 
     /// <summary>What an arena leaves behind is given back when it goes.</summary>
     public override void _ExitTree()
     {
+        if (Unseen) return;
         // Whoever still holds this view should not hold its pictures too.
         if (_building == 0) { Data.Images = []; Data.Meshes = []; _place = null; }
         Spare.Soon();

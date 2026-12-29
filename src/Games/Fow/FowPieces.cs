@@ -42,7 +42,7 @@ public static class FowPieces
                 Name = c.Name, Image = image == "" ? "" : DeckArt.CardPath("fow", image, "full"), Small = image == "" ? "" : DeckArt.CardPath("fow", image, "small"),
                 Turned = p.Turned || c.Rested, Host = c.Added, Hint = v.Hint.Contains(c.Key), Ready = v.Live.Contains(c.Key) && !p.Picked, Picked = p.Picked || v.Picked.Contains(c.Key),
                 Attacking = b.Battle?.Attacker == c.Key, Defending = b.Battle is not null && (b.Battle.Blocker ?? b.Battle.Attacked) == c.Key,
-                Steps = chase.TryGetValue(c.Key, out var steps) ? steps : [], Links = steps is null ? [] : [.. steps.SelectMany(n => b.Chase[n - 1].Targets)], Marks = zone is "field" or "stone" or "RULER" or "SUB-RULER" ? [.. c.Marks.Select(FowSeen.Short)] : []
+                Steps = chase.TryGetValue(c.Key, out var steps) ? steps : [], Links = steps is null ? [] : [.. steps.SelectMany(n => b.Chase[n - 1].Targets)], Marks = zone is "field" or "stone" or "RULER" or "SUB-RULER" ? [.. c.Marks.Select(m => $"{m.Count} {m.Name}")] : [], Brief = [.. c.Marks.Select(FowSeen.Short)]
             };
         }
 
@@ -70,7 +70,7 @@ public static class FowPieces
                 var key = s.Seat + "-" + name;
                 var p = Lay(top, s.Seat, name, name switch { "Stone deck" => "Stone Deck", "Life break" => "Life Break", _ => name } + " " + count, key, count);
                 if (open) piles[key] = (s.Seat, name);
-                items.Add(p with { Ready = open || p.Ready || own && name == "Stone deck" && v.CanCall, Engraved = name == "Standby" });
+                items.Add(p with { Ready = p.Ready || own && name == "Stone deck" && v.CanCall, Engraved = name == "Standby" });
             }
             foreach (var c in s.Rulers) items.Add(Lay(c, s.Seat, cards.Get(c.Id)?.SubRuler == true ? "SUB-RULER" : "RULER", cards.Get(c.Id)?.SubRuler == true ? "Sub-Ruler" : "Ruler") with { Engraved = true });
             Pile("Stone deck", s.StoneDeck, null, own && b.StonesLeft is not null);

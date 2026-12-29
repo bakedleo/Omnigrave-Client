@@ -18,6 +18,10 @@ sealed class Street
 
     public readonly List<Walker> All = [];
     public readonly List<Vector3> Things = [];
+    /// <summary>Animals that people step round, while they look after themselves too.</summary>
+    public readonly List<Vector3> Pets = [];
+    /// <summary>What is built of the square itself.</summary>
+    public required Walls Walls;
     public readonly Random Dice = new();
     /// <summary>Seconds since the last step.</summary>
     public float Step;
@@ -63,14 +67,18 @@ sealed class Street
 
     /// <summary>Where people stand: beyond both lanes, but on the long sides, where there is less room, in the outer one.</summary>
     public static float Stand(float s) { s = Wrap(s); return s < W || s >= W + H && s < 2 * W + H ? .62f : 1.05f; }
+    /// <summary>On the long sides there is room to step toward the table, though nobody walks there without need.</summary>
+    const float Spare = .6f;
+    static float Inner(Vector2 p) => Math.Abs(p.Y) > S - Spare - .1f && Math.Abs(p.X) < X - 1.3f ? -Spare : -.06f;
     static float Lateral(Vector2 p) { var s = Near(p); Vector2 a = At(s), o = At(s, 1) - a; return (p - a).Dot(o) / o.LengthSquared(); }
 
     static float Turn(float a, float b, float k) => a + Mathf.AngleDifference(a, b) * Math.Min(1, k);
     static float Facing(Vector2 d) => MathF.Atan2(d.X, -d.Y);
-    static float Wide(Walker p) => Body * p.Look.Size;
+    static float Wide(Walker p) => Body * p.Look.Size * (p.Look.Hat == Hat.Wizard ? 1.25f : 1);
 
     bool Clear(Walker p, Vector2 at)
     {
+        if (Walls.Room(at) < Wide(p) + .01f) return false;
         foreach (var t in Things) if (at.DistanceTo(new(t.X, t.Y)) < t.Z + Body - .03f) return false;
         foreach (var o in All) if (o != p && !o.Gone && (o.At.DistanceTo(at) < .56f || o.Goal is { } g && g.DistanceTo(at) < .56f)) return false;
         return true;
@@ -119,6 +127,7 @@ sealed class Street
             var last = left < .3f;
             if (last && (far < .05f || far < .75f && (close += Step) > 2.2f)) break;
             p.Outside = leaves && last || p.Outside && (Math.Abs(p.At.X) > Edge - .15f || Math.Abs(p.At.Y) > End - .1f);
+            var inner = Inner(p.At);
             float room = Stand(s) > .9f ? .95f : .6f, mine = Lateral(p.At), aim = p.Way > 0 ? .04f : Math.Min(room, .62f), go = pace;
             foreach (var o in All)
             {
@@ -128,7 +137,7 @@ sealed class Street
                 if (gap < -.2f || gap > (meets ? 2 : 1.05f + cart) || Math.Abs(lat - mine) > .56f) continue;
                 // Round them: to the right of those who come, and on the roomier side of the others.
                 float side = meets ? Math.Abs(lat - mine) < .12f ? -p.Way : Math.Sign(mine - lat) : lat > room / 2 ? -1 : 1;
-                bool Fits(float v) => v >= -.06f && v <= room + .1f;
+                bool Fits(float v) => v >= inner && v <= room + .1f;
                 if (Fits(lat + side * .58f)) aim = lat + side * .58f;
                 else if (Fits(lat - side * .58f)) aim = lat - side * .58f;
                 else if (!meets && gap < .75f + cart) go = Math.Min(go, .06f);
@@ -138,14 +147,28 @@ sealed class Street
             if (p.At.DistanceTo(mark) > .4f) { mark = p.At; still = 0; }
             else if ((still += Step) > 3 + shy * 2 && !(last && far < .75f))
             {
-                still = 0; lean = 1.1f; p.Shift = Dice.NextSingle() * room;
+                still = 0; lean = 1.1f; p.Shift = Span(inner, room);
                 if (++shy % 4 == 0 && Math.Abs(left) > 1) p.Way = -p.Way;
             }
             if (lean > 0) { lean -= Step; aim = p.Shift; go = pace * .8f; }
             var back = lean > .3f ? -1 : 1;
+            // Where a tree or a barrel narrows the street, further in.
+            for (var i = 0; i < 4 && aim > .05f && Walls.Room(At(s + p.Way * back * .3f, aim)) < Wide(p) + .03f; i++) aim *= .7f;
             var d = (last && back > 0 ? to : At(s + p.Way * back * Math.Clamp(Math.Abs(left), .12f, .5f), aim)) - p.At;
             var l = d.Length();
-            if (l > 1e-4f) p.At += d / l * Math.Min(l, go * Step);
+            if (l > 1e-4f)
+            {
+                // Never into somebody: only past them.
+                var step = d / l * Math.Min(l, go * Step);
+                foreach (var o in All)
+                {
+                    if (o == p || o.Gone) continue;
+                    void Past(Vector2 at, float r) { var t = at - p.At; var far = t.Length(); if (far < r && far > .001f && step.Dot(t) is > 0 and var k) step -= t * (k / (far * far)); }
+                    Past(o.At, Wide(p) + Wide(o) + .03f);
+                    if (o.Cart is { } c) Past(c, Wide(p) + .47f);
+                }
+                p.At += step;
+            }
             if (l > .06f) p.Yaw = Turn(p.Yaw, Facing(d), Step * 7);
         }
         p.Walks = false; p.Goal = null;
@@ -214,9 +237,12 @@ sealed class Street
     struct Round { public Walker P; public Vector2 At; public float R, Weight; public bool Cart; }
     readonly List<Round> _rounds = [];
 
+    readonly List<Vector3> _stand = [];
+
     void Apart()
     {
-        for (var turn = 0; turn < 6; turn++)
+        _stand.Clear(); _stand.AddRange(Things); _stand.AddRange(Pets);
+        for (var turn = 0; turn < 12; turn++)
         {
             _rounds.Clear();
             foreach (var p in All)
@@ -224,8 +250,8 @@ sealed class Street
                 if (p.Gone) continue;
                 var w = p.Still ? 0 : p.Walks ? 1 : .3f;
                 _rounds.Add(new Round { P = p, At = p.At, R = Wide(p), Weight = w });
-                if (p.Holds is not Thing.None and not Thing.Mug and not Thing.Basket || p.Now.Both > .5f && p.Moving) _rounds.Add(new Round { P = p, At = p.At + .34f * new Vector2(MathF.Sin(p.Yaw), -MathF.Cos(p.Yaw)), R = .19f, Weight = w });
-                if (p.Cart is { } c) _rounds.Add(new Round { P = p, At = c, R = .38f, Weight = .3f, Cart = true });
+                if (p.Holds is not Thing.None and not Thing.Mug || p.Now.Both > .5f && p.Moving) _rounds.Add(new Round { P = p, At = p.At + .34f * new Vector2(MathF.Sin(p.Yaw), -MathF.Cos(p.Yaw)), R = .19f, Weight = w });
+                if (p.Cart is { } c) _rounds.Add(new Round { P = p, At = c, R = .46f, Weight = .3f, Cart = true });
             }
             var any = false;
             void Push(Round o, Vector2 by)
@@ -246,16 +272,26 @@ sealed class Street
                     Push(a, d / l * (e * a.Weight / q)); Push(b, -d / l * (e * b.Weight / q));
                 }
                 if (_rounds[i].P.Still) continue;
-                foreach (var t in Things)
+                foreach (var t in _stand)
                 {
                     var a = _rounds[i]; var d = a.At - new Vector2(t.X, t.Y); var l = Math.Max(.001f, d.Length()); var e = t.Z + a.R - l;
                     if (e > 0) { any = true; Push(a, d / l * e); }
                 }
+                var wall = Walls.Out(_rounds[i].At, _rounds[i].R);
+                if (wall != default) { any = true; Push(_rounds[i], wall); }
                 // Never under the table, nor in a house.
                 var me = _rounds[i];
                 if (!me.P.Outside && Math.Abs(me.At.X) > Edge && Math.Abs(me.At.Y) < End) { any = true; Push(me, new(Math.Sign(me.At.X) * (Edge - .05f - Math.Abs(me.At.X)), 0)); me = _rounds[i]; }
-                float inX = X - .002f - Math.Abs(me.At.X), inY = (me.At.Y > 0 ? N : S) - .002f - Math.Abs(me.At.Y), over = me.R - Body;
-                if (inX > -over && inY > -over) { any = true; Push(me, inX < inY ? new(Math.Sign(me.At.X) * (inX + over), 0) : new(0, Math.Sign(me.At.Y) * (inY + over))); }
+                var deep = (me.At.Y > 0 ? N : S) + 1.05f;
+                if (!me.P.Outside && Math.Abs(me.At.Y) > deep) { any = true; Push(me, new(0, Math.Sign(me.At.Y) * (deep - Math.Abs(me.At.Y)))); me = _rounds[i]; }
+                float inX = X - .002f - Math.Abs(me.At.X), inY = (me.At.Y > 0 ? N : S) - Spare - .002f - Math.Abs(me.At.Y), over = me.R - Body;
+                // Round the table's corners.
+                if (inX < .6f && inY < .6f && inX > -over && inY > -over)
+                {
+                    float c = .6f - inX, e = .6f - inY, far = MathF.Sqrt(c * c + e * e), want = .6f + over;
+                    if (far < want && far > .001f) { any = true; Push(me, new Vector2(Math.Sign(me.At.X) * c, Math.Sign(me.At.Y) * e) * ((want - far) / far)); }
+                }
+                else if (inX > -over && inY > -over) { any = true; Push(me, inX < inY ? new(Math.Sign(me.At.X) * (inX + over), 0) : new(0, Math.Sign(me.At.Y) * (inY + over))); }
             }
             if (!any) break;
         }

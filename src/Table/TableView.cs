@@ -39,6 +39,8 @@ public partial class TableView : Node3D
     Laid _laid = new();
     MultiMeshInstance3D _shades = null!, _frames = null!;
     ShaderMaterial _frameLook = null!;
+    Tracery _tracery = null!;
+    void Trace(bool still) => _tracery.Write([.. _cards.Values.Where(c => c.Berth is not null && c.Piece.Zone != "hand" && c.Piece.Zone != "stone")], _slots, _laid.Names, _names.Where(l => l.Visible).Select(l => new Vector3(l.Position.X, l.Position.Y, l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize * l.Scale.X / 2)), still || Still);
     List<Slot> _slots = [];
     double _t;
 
@@ -67,6 +69,7 @@ public partial class TableView : Node3D
             m.CustomAabb = new(new(-12, -8, -1), new(24, 16, 12));
             AddChild(m);
         }
+        AddChild(_tracery = new(this, Arena));
         Ink();
     }
 
@@ -239,6 +242,7 @@ public partial class TableView : Node3D
         Mats(next);
         Lines(next);
         Frames();
+        Trace(still);
         if (!next.Fresh)
         {
             // What leaves is meant itself, not what lies in its place now.
@@ -335,10 +339,10 @@ public partial class TableView : Node3D
     static void Shove(CardNode c, Vector3 to, float time, Action? then = null, bool _ = false) { c.PushFrom = c.Push; c.PushTo = to; c.PushTime = time; c.PushStart = Now; c.PushThen = then; }
 
     // ---- names, places, pictures on the cloth ----
-    internal Label3D Words(CardNode c, bool pile)
+    internal Label3D Words(CardNode c, bool pile, float tall = .185f)
     {
         // Words beside a single card stay smaller than those of the piles.
-        var l = Ink3D(c.Piece.Engraved ? .115f : pile ? .15f : .2f, pile);
+        var l = Ink3D(c.Piece.Engraved ? .115f : pile ? .135f : tall, pile);
         c.AddChild(l);
         return l;
     }
@@ -348,8 +352,8 @@ public partial class TableView : Node3D
         const int px = 56;
         return new Label3D
         {
-            Font = engraved ? Look.Far("cinzel", 700) : Look.Far("inter", 700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
-            Modulate = engraved ? Arena.Number.A(.92f) : Colors.White, OutlineSize = engraved ? 9 : 16, OutlineModulate = new(0, 0, 0, engraved ? .55f : .85f),
+            Font = Look.Pen(Arena.Data.Id), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
+            Modulate = engraved ? Arena.Number.A(.92f) : Arena.Number.Lightened(.45f), OutlineSize = engraved ? 7 : 12, OutlineModulate = new(0, 0, 0, engraved ? .4f : .7f),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = engraved ? -.2f : .3f,
         };
     }
@@ -357,7 +361,7 @@ public partial class TableView : Node3D
     void Names(Laid next)
     {
         var words = Labels ? next.Names : [];
-        while (_names.Count < words.Count) { var l = Ink3D(.15f, true); l.Modulate = Arena.Number.A(.7f); AddChild(l); _names.Add(l); }
+        while (_names.Count < words.Count) { var l = Ink3D(.132f, true); l.Modulate = Arena.Number.A(.8f); AddChild(l); _names.Add(l); }
         for (var i = 0; i < _names.Count; i++)
         {
             var l = _names[i];
@@ -374,7 +378,7 @@ public partial class TableView : Node3D
         {
             var s = Layout.Slots.FirstOrDefault(s => s.Zone == n.Zone && (s.Row ? s.Side == n.Side : s.Index == n.Index && (s.Side == n.Side || s.Side == 0)));
             if (s is null) return null;
-            if (s.Row) return new(s.X + n.Side * (n.Text.Length * .062f + .14f - s.W / 2), s.Y + n.Side * (s.H / 2 - .17f), .004f);
+            if (s.Row) return new(s.X + n.Side * (n.Text.Length * .068f + .12f - s.W / 2), s.Y + n.Side * (s.H / 2 - .17f), .004f);
             return new(s.X, s.Y + (s.Above ? n.Side : -n.Side) * (s.H / 2 + .16f), .004f);
         }
     }
@@ -422,7 +426,7 @@ public partial class TableView : Node3D
         }
     }
     // The outline of a whole row stands clear of the next one and of the line across the middle.
-    static (float W, float H) Drawn(Slot s) => s.Row ? (s.W - .1f, s.H - .16f) : (s.W, s.H);
+    internal static (float W, float H) Drawn(Slot s) => s.Row ? (s.W - .1f, s.H - .16f) : (s.W, s.H);
     Slot? _aim;
     float State(Slot s)
     {
@@ -469,6 +473,7 @@ public partial class TableView : Node3D
             _stir = 2;
         }
         Draws();
+        if (_tracery.Tick(_cards.Values)) Trace(false);
         Effects.Tick((float)delta);
         if (_stir > 0 || _held is not null) { _stir--; Shades(); }
     }

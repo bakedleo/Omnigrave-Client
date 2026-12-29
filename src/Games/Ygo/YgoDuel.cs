@@ -80,7 +80,7 @@ public sealed class YgoDuel : DuelGame
             if (to.Count > 0) (_plays.TryGetValue(o.Target, out var l) ? l : _plays[o.Target] = []).AddRange(to.Select(s => (o, s)));
         }
     }
-    public override float AskRoom => 108;
+    public override float AskRoom => 88;
     public override Dictionary<string, List<Spot>>? Drops() { Sort(); return _plays.ToDictionary(p => p.Key, p => p.Value.Select(x => x.Spot).Distinct().ToList()); }
 
     public override Laid Lay(object board, object? before, List<J> news)

@@ -71,7 +71,7 @@ static class Ground
                 Name = open ? card?.Name ?? "Token" : "", Image = Art(art), Small = Art(art, "small"),
                 Down = !open, Turned = zone != "hand" && c.Sideways, Title = c.HasStats && open && zone != "hand" ? c.Link > 0 ? $"{c.Atk} / LINK-{c.Link}" : $"{c.Atk} / {c.Def}" : "",
                 Ready = live.Contains(c.Key), Picked = picked(c.Key), Hint = hint.Contains(c.Key), Steps = steps.GetValueOrDefault(c.Key) ?? [],
-                Attacking = b.Attack?.From == c.Key, Defending = b.Attack?.To == c.Key, Marks = [.. c.Counters.Where(n => n > 0).Select(n => n == 1 ? "1 Counter" : $"{n} Counters")], Note = note.Item1 ?? "", NoteTone = note.Item2
+                Attacking = b.Attack?.From == c.Key, Defending = b.Attack?.To == c.Key, Marks = [.. c.Counters.Where(n => n > 0).Select(n => n == 1 ? "1 Counter" : $"{n} Counters")], Brief = [.. c.Counters.Where(n => n > 0).Select(n => $"{n}◉")], Note = note.Item1 ?? "", NoteTone = note.Item2
             };
         }
         foreach (var s in b.Sides)
