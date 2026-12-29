@@ -15,7 +15,7 @@ varying vec3 way;
 float rise(float t) { float a = fract(t / every) * TAU; return high * (cos(a - PI) - .25) - 2.; }
 
 void vertex() {
-	float size = INSTANCE_CUSTOM.w, t = arena_time + INSTANCE_CUSTOM.z, fast = 40.;
+	float size = INSTANCE_CUSTOM.w, t = arena_time + INSTANCE_CUSTOM.z, fast = 85.;
 	own = VERTEX;
 	float d = own.x * size / fast, e = .05, z = rise(t + d), climb = (rise(t + d + e) - z) / (e * fast);
 	vec3 f = normalize(vec3(0., -1., climb)), up = normalize(vec3(0., climb, 1.)), side = vec3(-1., 0., 0.);
