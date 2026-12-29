@@ -20,6 +20,7 @@ public partial class DeckBuilder : Screen
 
     public override void Build()
     {
+        if (Parts.Length > 0 && Games.For(Game).DeckPage(Parts[0], () => { Close(Game); Route.Go($"/{Game}/decks"); }) is { } page) { this.Clear().AddChild(page); return; }
         if (!_built)
         {
             _built = true;
