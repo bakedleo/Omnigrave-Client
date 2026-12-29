@@ -1,5 +1,5 @@
 #!/bin/bash
-# On a Mac: builds build/OmnigraveNext-VERSION-BUILD.ipa without a signature. Sideloadly signs it on the way to the device.
+# On a Mac: builds build/OmnigraveNext-VERSION.BUILD.ipa without a signature. Sideloadly signs it on the way to the device.
 # tools/ipa.sh BUILD
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -22,6 +22,7 @@ rm build/get/*.zip build/get/*.tpz
 godot=$(find build/get/godot -path '*/Contents/MacOS/Godot' | head -1)
 
 sed -i '' "s|application/version=\"1\"|application/version=\"$number\"|" export_presets.cfg
+sed -i '' "s|config/version=\"\(.*\)\"|config/version=\"\1.$number\"|" project.godot
 "$godot" --headless --path . --import
 "$godot" --headless --path . --export-release iOS build/ios/OmnigraveNext.ipa
 test -d build/ios/OmnigraveNext.xcodeproj
@@ -31,5 +32,5 @@ xcodebuild -project build/ios/OmnigraveNext.xcodeproj -scheme OmnigraveNext -con
 app=$(find build/data/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app')
 version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app/Info.plist")
 rm -rf build/Payload && mkdir build/Payload && cp -R "$app" build/Payload/
-(cd build && zip -qry "OmnigraveNext-$version-$number.ipa" Payload)
+(cd build && zip -qry "OmnigraveNext-$version.ipa" Payload)
 ls -l build/*.ipa; find "$app" | head -60; plutil -p "$app/Info.plist"
