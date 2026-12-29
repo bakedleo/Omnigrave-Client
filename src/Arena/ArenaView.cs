@@ -94,12 +94,14 @@ public partial class ArenaView : Node3D
 sealed class ArenaBuilder(ArenaData a, int quality)
 {
     const int Merge = 9000;
+    readonly Place? _place = Place.Of(a.Id);
     readonly List<J> _materials = a.Info["materials"].ToList();
 
     // What goes into one mesh.
     sealed class Lump
     {
         public required J M;
+        public string Own = "";
         public bool Cast, Moves;
         public List<Vector3> At = [], Way = [];
         public List<Vector2> On = [];
@@ -124,6 +126,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         foreach (var p in a.Info["parts"])
         {
             var level = p["level"].Int;
+            if (_place?.Leaves.Contains(p["name"].Str) == true) continue;
             if (level < 0 ? quality > 0 : level > Math.Min(quality, 2)) continue;
             var m = _materials[p["material"].Int];
             switch (p["kind"].Str)
@@ -132,7 +135,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
                     var mesh = quality == 0 && p.Has("low") ? p["low"].Int : p["mesh"].Int;
                     if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
-                    if (p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
+                    if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
                     else root.AddChild(Many(p, m, mesh, n));
                     break;
                 case "sprite" or "points":
@@ -156,11 +159,22 @@ sealed class ArenaBuilder(ArenaData a, int quality)
     }
     MeshInstance3D? _sky;
 
+    /// <summary>Pictures count from the top here, from the bottom in the data; some lie on a thing more than once.</summary>
+    Vector2[]? On(MeshData g, J m)
+    {
+        if (g.On is not { } on) return null;
+        var k = m.Has("map") && a.Info["images"][m["map"].Int]["repeat"] is { IsList: true } r ? new Vector2(r[0].F, r[1].F) : Vector2.One;
+        for (var i = 0; i < on.Length; i++) on[i] = new(on[i].X * k.X, 1 - on[i].Y * k.Y);
+        return on;
+    }
+
     static Vector3 V(J v) => new(v[0].F, v[1].F, v[2].F);
     static Color Root(J c) => new(MathF.Sqrt(c[0].F), MathF.Sqrt(c[1].F), MathF.Sqrt(c[2].F));
     /// <summary>What makes two materials different besides colour, roughness and metal.</summary>
     static string Key(J m) => string.Join('|', "shader map ink emissive cutout double transparent add fog plain key lit shade locks".Split(' ').Select(k => m[k].Raw)) + (m.Has("sway") ? "~" : "");
     static byte B(float v) => (byte)Math.Clamp((int)(v * 255 + .5f), 0, 255);
+
+    string Own(J p) => _place?.Surfaces.GetValueOrDefault(p["name"].Str) ?? "";
 
     static (byte, byte, byte, byte) KindOf(J m) => m["shader"].Str == "cel"
         ? (B(m["gloss"].F), B(m["bias"].F / 2 + .5f), B(m["skin"].Bool ? 1 : 0), B(m["cut"].FOr(99) / 32))
@@ -181,9 +195,10 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         // Far things are kept apart by direction, so that what is out of sight isn't drawn.
         var middle = (many.IsEmpty ? world : world * Placed(many)).Origin;
         var side = moving || new Vector2(middle.X, middle.Y).Length() < 14 ? "" : ((int)MathF.Floor((MathF.Atan2(middle.Y, middle.X) / MathF.Tau + 1) * 6) % 6).ToString();
-        var key = $"{Key(m)}{cast}{moving}{side}";
-        if (!_lumps.TryGetValue(key, out var l)) _lumps[key] = l = new Lump { M = m, Cast = cast, Moves = moving };
-        var at = g.At; var way = g.Way; var on = g.On; var tint = m["vertexColors"].Bool ? g.Tint : null; var index = g.Index;
+        var surface = Own(p);
+        var key = $"{Key(m)}{cast}{moving}{side}{surface}";
+        if (!_lumps.TryGetValue(key, out var l)) _lumps[key] = l = new Lump { M = m, Own = surface, Cast = cast, Moves = moving };
+        var at = g.At; var way = g.Way; var on = On(g, m); var tint = m["vertexColors"].Bool ? g.Tint : null; var index = g.Index;
         var color = Root(m["color"]);
         var (k0, k1, k2, k3) = KindOf(m);
         var rough = m["shader"].Str == "bare" ? m["opacity"].FOr(1) : m["rough"].FOr(1);
@@ -262,7 +277,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         arrays[(int)Godot.Mesh.ArrayType.Normal] = CollectionsMarshal.AsSpan(l.Way);
         arrays[(int)Godot.Mesh.ArrayType.Color] = CollectionsMarshal.AsSpan(l.Tint);
         arrays[(int)Godot.Mesh.ArrayType.Custom0] = CollectionsMarshal.AsSpan(l.Kind);
-        if (l.M.Has("map") || l.M.Has("ink") || l.M["locks"].Num > 0) arrays[(int)Godot.Mesh.ArrayType.TexUV] = CollectionsMarshal.AsSpan(l.On);
+        if (l.Own != "" || l.M.Has("map") || l.M.Has("ink") || l.M["locks"].Num > 0) arrays[(int)Godot.Mesh.ArrayType.TexUV] = CollectionsMarshal.AsSpan(l.On);
         if (l.Moves) arrays[(int)Godot.Mesh.ArrayType.Custom1] = CollectionsMarshal.AsSpan(l.Which);
         arrays[(int)Godot.Mesh.ArrayType.Index] = CollectionsMarshal.AsSpan(l.Index);
         var mesh = new ArrayMesh();
@@ -270,7 +285,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         foreach (var v in l.At) box = box.Expand(v);
         var flags = l.Moves ? Custom : Custom & (0xff << (int)Godot.Mesh.ArrayFormat.FormatCustom0Shift);
         mesh.AddSurfaceFromArrays(Godot.Mesh.PrimitiveType.Triangles, arrays, flags: (Godot.Mesh.ArrayFormat)((long)(uint)flags | (box.GetLongestAxisSize() < 60 ? (long)Godot.Mesh.ArrayFormat.FlagCompressAttributes : 0)));
-        mesh.SurfaceSetMaterial(0, Material(l.M, l.Moves, false));
+        mesh.SurfaceSetMaterial(0, Material(l.M, l.Moves, false, l.Own));
         var node = new MeshInstance3D { Mesh = mesh, CastShadow = l.Cast ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         if (l.Moves) node.CustomAabb = new Aabb(new(-90, -90, -30), new(180, 180, 90));
         return node;
@@ -278,17 +293,17 @@ sealed class ArenaBuilder(ArenaData a, int quality)
 
     MultiMeshInstance3D Many(J p, J m, int mesh, int n)
     {
-        var l = new Lump { M = m };
+        var l = new Lump { M = m, Own = Own(p) };
         var keep = new Dictionary<string, Lump>(_lumps);
         _lumps.Clear();
         // One of them as a mesh of its own, then the places of all.
         var g = a.Meshes[mesh];
-        l.At.AddRange(g.At); l.Way.AddRange(g.Way); l.On.AddRange(g.On ?? new Vector2[g.Count]); l.Index.AddRange(g.Index);
+        l.At.AddRange(g.At); l.Way.AddRange(g.Way); l.On.AddRange(On(g, m) ?? new Vector2[g.Count]); l.Index.AddRange(g.Index);
         var tint = m["vertexColors"].Bool ? g.Tint : null;
         for (var i = 0; i < g.Count; i++) l.Tint.Add(tint?[i] ?? Colors.White);
         if (m["flat"].Bool)
         {
-            var f = new Lump { M = m };
+            var f = new Lump { M = m, Own = l.Own };
             for (var j = 0; j + 2 < l.Index.Count; j += 3)
             {
                 Vector3 x = l.At[l.Index[j]], y = l.At[l.Index[j + 1]], z = l.At[l.Index[j + 2]], normal = (z - x).Cross(y - x).Normalized();
@@ -301,7 +316,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         var shape = Mesh(l);
         var one = (ArrayMesh)shape.Mesh;
         shape.QueueFree();
-        one.SurfaceSetMaterial(0, Material(m, false, true));
+        one.SurfaceSetMaterial(0, Material(m, false, true, l.Own));
         var from = a.Read<float>(p["many"][0].Int, n * 16);
         var to = new float[n * 20];
         var world = World(p["world"].Floats);
@@ -322,9 +337,9 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         };
     }
 
-    ShaderMaterial Material(J m, bool moves, bool many)
+    ShaderMaterial Material(J m, bool moves, bool many, string own)
     {
-        var key = Key(m) + moves + many;
+        var key = Key(m) + moves + many + own;
         if (_made.TryGetValue(key, out var had)) return had;
         var kind = m["shader"].Str;
         List<string> say = [];
@@ -346,7 +361,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             if (clear) say.Add("GLASS=" + m["opacity"].FOr(1).ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
             var shadows = !plain && !clear && quality > 0 && Shadow(a) is not null;
             if (shadows) say.Add("SHADOWS");
-            r.Shader = Shaders.Get("paint", (shadows ? "ambient_light_disabled,fog_disabled," : "unshaded,") + cull + (clear ? ",depth_draw_never" : ""), [.. say]);
+            if (own != "") say.Add("SURFACE");
+            r.Shader = Shaders.Get("paint", (shadows ? "ambient_light_disabled,fog_disabled," : "unshaded,") + cull + (clear ? ",depth_draw_never" : ""), own, [.. say]);
             Light(a, r, plain, quality);
             if (m.Has("emissive")) r.SetShaderParameter("emit", V(m["emissive"]));
             if (m.Has("cutout")) r.SetShaderParameter("cutout", m["cutout"].F);

@@ -13,7 +13,7 @@ uniform vec3 land = vec3(.1);
 uniform float far_land = 0.;
 varying vec3 at;
 
-void vertex() { at = to_arena(VERTEX); }
+void vertex() { at = VERTEX; }
 
 vec2 billow(vec2 p, float seed, float soft) {
 	vec2 best = vec2(0.), c0 = floor(p);

@@ -15,7 +15,7 @@ static class LookTheme
 
     public static Theme Make()
     {
-        var t = new Theme { DefaultFont = Look.Sans(), DefaultFontSize = 13 };
+        var t = new Theme { DefaultFont = Look.Sans(), DefaultFontSize = Look.Px(13) };
         var none = new StyleBoxEmpty();
         var focus = Flat(Colors.Transparent, Look.Gold2);
         focus.DrawCenter = false;
@@ -35,7 +35,7 @@ static class LookTheme
                 t.SetColor($"{kind}_focus_color", name, text); t.SetColor($"{kind}_disabled_color", name, Look.Dim);
             }
             t.SetFont("font", name, Look.Sans(weight));
-            t.SetFontSize("font_size", name, size);
+            t.SetFontSize("font_size", name, Look.Px(size));
             t.SetConstant("h_separation", name, 6);
         }
 
@@ -79,7 +79,7 @@ static class LookTheme
         t.SetTypeVariation("Bare", "PanelContainer"); t.SetStylebox("panel", "Bare", none);
         t.SetTypeVariation("Float", "PanelContainer"); var over_ = Flat(Look.Pn, Look.Edge, 4, 4); over_.ShadowColor = Colors.Black.A(.5f); over_.ShadowSize = 24; over_.ShadowOffset = new(0, 12); t.SetStylebox("panel", "Float", over_);
         t.SetStylebox("panel", "ScrollContainer", none); t.SetStylebox("focus", "ScrollContainer", none);
-        t.SetStylebox("panel", "TooltipPanel", Flat(Look.Pn, Look.Edge, 8, 4)); t.SetColor("font_color", "TooltipLabel", Look.Text); t.SetFontSize("font_size", "TooltipLabel", 12);
+        t.SetStylebox("panel", "TooltipPanel", Flat(Look.Pn, Look.Edge, 8, 4)); t.SetColor("font_color", "TooltipLabel", Look.Text); t.SetFontSize("font_size", "TooltipLabel", Look.Px(12));
 
         foreach (var bar in new[] { "VScrollBar", "HScrollBar" })
         {
@@ -97,7 +97,7 @@ static class LookTheme
         t.SetConstant("h_separation", "GridContainer", 8); t.SetConstant("v_separation", "GridContainer", 8); t.SetConstant("h_separation", "HFlowContainer", 8); t.SetConstant("v_separation", "HFlowContainer", 8);
         t.SetStylebox("separator", "HSeparator", new StyleBoxLine { Color = Look.Line }); t.SetConstant("separation", "HSeparator", 1);
         t.SetStylebox("separator", "VSeparator", new StyleBoxLine { Color = Look.Line, Vertical = true }); t.SetConstant("separation", "VSeparator", 1);
-        t.SetColor("default_color", "RichTextLabel", Look.Text); t.SetFont("normal_font", "RichTextLabel", Look.Sans()); t.SetFont("bold_font", "RichTextLabel", Look.Sans(700)); t.SetFontSize("normal_font_size", "RichTextLabel", 13); t.SetFontSize("bold_font_size", "RichTextLabel", 13); t.SetConstant("line_separation", "RichTextLabel", 3);
+        t.SetColor("default_color", "RichTextLabel", Look.Text); t.SetFont("normal_font", "RichTextLabel", Look.Sans()); t.SetFont("bold_font", "RichTextLabel", Look.Sans(700)); t.SetFontSize("normal_font_size", "RichTextLabel", Look.Px(13)); t.SetFontSize("bold_font_size", "RichTextLabel", Look.Px(13)); t.SetConstant("line_separation", "RichTextLabel", 3);
         return t;
     }
 
