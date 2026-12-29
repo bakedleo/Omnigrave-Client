@@ -6,7 +6,7 @@ namespace Omnigrave.Screens;
 public partial class DeckBuilder : Screen
 {
     /// <summary>An open deck with the game's part: it outlives the screen, so that the player finds it as they left it.</summary>
-    sealed class Desk(DeckEditor editor, IBuilderPart part) { public DeckEditor Editor => editor; public IBuilderPart Part => part; public double Place; public bool Ready; }
+    sealed class Desk(DeckEditor editor, IBuilderPart part) { public DeckEditor Editor => editor; public IBuilderPart Part => part; public double Place; public bool Ready; public string Of = ""; }
     static readonly Dictionary<string, Desk> Desks = [];
     Desk? _desk;
     bool _built;
@@ -24,9 +24,12 @@ public partial class DeckBuilder : Screen
         if (!_built)
         {
             _built = true;
+            Live.Updated += News;
+            TreeExiting += () => Live.Updated -= News;
             var id = Parts.Length > 0 && Parts[0] != "new" ? Parts[0] : "";
             if (Desks.TryGetValue(Game, out var had) && id != "" && had.Editor.Deck.Id == id && had.Ready && (had.Editor.Waits || had.Editor.Knows(DeckBook.Get(id)["rev"].Long))) _desk = had;
             else { Desks.Remove(Game); Load(id); return; }
+            if (_desk.Of != CardLoad.Of(Game)) { Renew(); return; }
         }
         if (_desk is { Ready: true }) Show(_desk); else Say("Loading Cards");
     }
@@ -42,15 +45,26 @@ public partial class DeckBuilder : Screen
             // Still on its way to the server from the last time: go on with that one.
             var editor = Drafts.Of(id) ?? new DeckEditor(Game);
             if (Games.For(Game).Builder(editor) is not { } part) { Say("No Deck Builder"); return; }
+            var of = CardLoad.Of(Game);
             await part.Load();
             if (!IsInstanceValid(this)) return;
             editor.Face = part.Face; editor.Opening = part.Open;
             if (id != "" && editor.Deck.Id != id && !editor.Open(id)) { App.Say("This deck is gone", true); Route.Go($"/{Game}/decks"); return; }
             part.Opened();
-            _desk = Desks[Game] = new(editor, part) { Ready = true };
+            _desk = Desks[Game] = new(editor, part) { Ready = true, Of = of };
             Show(_desk);
         }
         catch (ApiError e) { if (IsInstanceValid(this)) Say(e.Message, () => Load(id)); }
+    }
+
+    /// <summary>New cards or pictures came while the deck was open: it stays as it is, with its changes.</summary>
+    void News(string game, bool data, bool art) { if (game == Game && _desk is not null) Renew(); }
+    async void Renew()
+    {
+        var (desk, of) = (_desk!, CardLoad.Of(Game));
+        try { await desk.Part.Load(); desk.Of = of; }
+        catch (ApiError e) { if (IsInstanceValid(this) && GetChildCount() == 0) Say(e.Message, Renew); return; }
+        if (IsInstanceValid(this) && IsInsideTree() && _desk == desk) Show(desk);
     }
 
     void Show(Desk desk)
@@ -69,6 +83,9 @@ public partial class DeckBuilder : Screen
 /// <summary>What a card screen shows while its data is on the way, or when it could not be had.</summary>
 static class CardLoad
 {
+    /// <summary>Which data of the game is the newest.</summary>
+    public static string Of(string game) => $"{Session.Game(game)["version"].Str} {Session.Game(game)["dataVersion"].Str}";
+
     public static Control Panel(string title, string text, Action? again) => Ui.Pad(Ui.Panel(title, new CenterContainer().With(Ui.Col(12, Ui.Muted(text, 14), again is null ? null : Ui.Button("Try Again", again).Do(b => b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter)))),
         App.Upright ? 0 : 16, 6, App.Upright ? 0 : 16, App.Upright ? 0 : 16).Fill();
 }
