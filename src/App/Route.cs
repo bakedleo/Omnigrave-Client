@@ -42,6 +42,7 @@ public static class Route
         ["*/duel"] = () => new Duel.DuelScreen(),
         ["*/replay"] = () => new Screens.ReplayView(),
         ["/arena"] = () => new Screens.ArenaTry(),
+        ["/effects"] = () => new Tables.EffectsTry(),
     };
 
     public static string Path { get; private set; } = "";
