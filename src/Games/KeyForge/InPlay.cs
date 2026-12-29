@@ -6,11 +6,11 @@ namespace Omnigrave.Games.KeyForge;
 /// <summary>Cards as they are in a duel: the previewed one, the sorts of a pile, and æmber on its way.</summary>
 static class InPlay
 {
-    /// <summary>Shows a card with what it is right now. `other`: the card that a token creature or a prophecy has on its other side.</summary>
-    public static void Show(CardPane pane, TableCard now, Catalog cards, bool other = false)
+    /// <summary>What a card is right now, below its picture. `other`: the card that a token creature or a prophecy has on its other side.</summary>
+    public static List<Control> About(TableCard now, Catalog cards, bool other, float size)
     {
         var known = cards.Find(other ? now.Back : now.Id);
-        if (known is null) return;
+        if (known is null) return [];
         var state = other ? null : now;
         var type = state is { Type.Length: > 0 } ? state.Type : known.Type;
         var houses = state is { Houses.Count: > 0 } ? state.Houses : known.Houses;
@@ -29,8 +29,8 @@ static class InPlay
             foreach (var (name, n) in state.Collected) col.Add(Ui.Text($"{Names.Capital(name)} · {n}", null, 13, 700));
         }
         if (known.Traits.Count > 0) col.Add(Ui.Lines(string.Join(" · ", known.Traits), Look.Muted, 12));
-        if (known.Text != "") col.Add(Symbols.Text(known.Text));
-        pane.Show(known.Image == "" ? null : known.Image, [.. col]);
+        if (known.Text != "") col.Add(Symbols.Text(known.Text, size));
+        return col;
     }
 
     /// <summary>A pile's orders beside its own: what a card is sorted by, and the heading it stands under (empty: none).</summary>
@@ -73,7 +73,7 @@ partial class AemberFlight : Control
             var lift = Math.Min(120, from.DistanceTo(to) * .22f);
             for (var n = 0; n < Math.Min(6, Math.Abs(g.Amount)); n++)
             {
-                var gem = new Stone { Texture = Symbols.Get("aember", 26), Size = new(26, 26), PivotOffset = new(13, 13), MouseFilter = MouseFilterEnum.Ignore, Modulate = Colors.Transparent, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
+                var gem = new Stone { Texture = Symbols.Get("aember", 26), Size = new(26, 26), PivotOffset = new(13, 13), MouseFilter = MouseFilterEnum.Ignore, TopLevel = true, Modulate = Colors.Transparent, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize };
                 AddChild(gem);
                 void At(float t)
                 {

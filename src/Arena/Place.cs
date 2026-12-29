@@ -33,6 +33,7 @@ public abstract class Place
         Known["candlemere"] = () => new Candlemere();
         Known["pearlwater"] = () => new Pearlwater();
         Known["corsair"] = () => new Corsair();
+        Known["badger"] = () => new Badger();
     }
     public static Place? Of(string id) => Known.TryGetValue(id, out var make) ? make() : null;
 }

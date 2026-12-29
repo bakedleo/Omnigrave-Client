@@ -13,6 +13,8 @@ sealed class Beat
     public List<Gem> Gems = [];
     public List<string> Hint = [];
     public int Ms;
+    /// <summary>The board as the server sent it: turn and phase are those of its view.</summary>
+    public bool Last;
 }
 
 /// <summary>
@@ -91,7 +93,7 @@ sealed class Playback
             if (way != "move" || travel is not null || e.Kind == "position" || e.Data["from"].Str == "play" && e.Data["to"].Str == "play") count++;
             beat.Ms = Time(way, count, beat.Ms);
         }
-        beats.Add(new() { Board = _later, Events = waiting });
+        beats.Add(new() { Board = _later, Events = waiting, Last = true });
         return beats;
     }
 
@@ -215,7 +217,7 @@ sealed class Playback
         if (Board.IsPile(zone)) return $"{seat}-{zone}";
         var s = _b.Sides[seat];
         if (zone != "hand" || _open && key is not null && s.Hand.Any(c => c.Key == key)) return key;
-        return seat == _me && _open ? null : s.HandCount > 0 ? $"back-{seat}-{s.HandCount - 1}" : null;
+        return seat == _me && _open ? null : s.HandCount > s.Hand.Count ? $"back-{seat}-{s.HandCount - s.Hand.Count - 1}" : null;
     }
     /// <summary>The two halves of a gigantic creature are one card on the table, under the key of the lower one.</summary>
     string? Whole(string? key) => key is null ? null : _b.Sides.SelectMany(s => s.Creatures.Concat(s.Artifacts)).FirstOrDefault(c => c.Under.Any(u => u.Key == key && c.Half(u)))?.Key ?? key;

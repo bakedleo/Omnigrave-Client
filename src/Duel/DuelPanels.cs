@@ -37,7 +37,7 @@ public partial class DuelScreen
     bool _logOpen, _viewOpen;
     Action? _turned;
 
-    static float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
+    float RailWide(float w) => Rules?.RailWide(w) ?? Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
 
     static StyleBox Side(int l, int t, int r, int b, Color? fill = null) { var s = new StyleBoxFlat { BgColor = fill ?? Look.Pn, BorderColor = Look.Line, BorderWidthLeft = l, BorderWidthTop = t, BorderWidthRight = r, BorderWidthBottom = b }; return s; }
     static PanelContainer Boxed(StyleBox s, Control? inside = null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", s); return inside is null ? p : p.With(inside); }
@@ -190,10 +190,12 @@ public partial class DuelScreen
         if (_plates[i] is not { } col) return;
         var seat = i == 0 ? Me : 1 - Me;
         var phone = _form is "tall" or "low";
-        col.Clear();
         var turn = TurnSeat == seat;
+        var own = Rules.OwnPlate(seat, phone, Away(seat));
+        if (own is null || own.GetParent() != col) { if (own?.GetParent() is { } was) was.RemoveChild(own); col.Clear(); if (own is not null) col.AddChild(own); }
         if (_plateBoxes[i]!.GetThemeStylebox("panel") is CutBox cut) { cut.Lit = turn; _plateBoxes[i]!.QueueRedraw(); }
         else _plateBoxes[i]!.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Look.Pn, BorderColor = turn ? Look.Gold2 : Look.Line, BorderWidthLeft = turn ? 4 : 0, BorderWidthTop = turn ? 0 : i == 0 ? 1 : 0, BorderWidthBottom = !turn && i == 1 ? 1 : 0 });
+        if (own is not null) return;
         var name = Ui.Title(SeatName(seat).ToUpperInvariant(), phone ? 13 : 12, turn ? Look.Gold2 : Look.Gold);
         name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
@@ -276,6 +278,7 @@ public partial class DuelScreen
             say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = ""; };
             col.AddChild(say);
         }
+        else if (Rules.Busy) hide = true;
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
@@ -373,7 +376,7 @@ public partial class DuelScreen
         if (steps.Count > 0)
         {
             var row = Ui.Row(0);
-            if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{View["turn"].Int}", Look.Text, 11, 700), 8, 0, 6, 0));
+            if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{Rules.Turn}", Look.Text, 11, 700), 8, 0, 6, 0));
             foreach (var p in steps)
             {
                 var ink = p.On ? Look.Gold2 : p.Go is not null ? Look.Text : Look.Dim;

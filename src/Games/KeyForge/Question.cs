@@ -70,7 +70,8 @@ partial class Question : VBoxContainer
 partial class NamePicker : VBoxContainer
 {
     public NamePicker() { }
-    public NamePicker(Prompt p, Action<Option> choose, Action<string> look, Catalog cards)
+    /// <param name="typed">What was typed before the window was drawn again; `keep` hears each change.</param>
+    public NamePicker(Prompt p, Action<Option> choose, Action<string> look, Catalog cards, string typed, Action<string> keep)
     {
         AddThemeConstantOverride("separation", 8);
         CustomMinimumSize = new(Math.Min(360, App.It.Size.X - 48), 0);
@@ -90,11 +91,12 @@ partial class NamePicker : VBoxContainer
             }
             rows.ScrollVertical = 0;
         }
-        var search = Ui.Search("Card Name", Fill);
+        var search = Ui.Search("Card Name", t => { keep(t); Fill(t); });
+        search.Text = typed;
         search.TextSubmitted += _ => { if (found.Count > 0 && search.Text.Trim() != "") choose(found[0]); };
         this.With(search, rows);
         foreach (var o in p.Buttons.Where(o => o.Kind != "name")) AddChild(Ui.Button(Prompt.Label(o), () => choose(o)).Do(b => b.SizeFlagsHorizontal = SizeFlags.ShrinkEnd));
-        Fill("");
-        if (!App.Touch) search.TreeEntered += () => Callable.From(search.GrabFocus).CallDeferred();
+        Fill(typed);
+        if (!App.Touch) search.TreeEntered += () => Callable.From(() => { if (IsInstanceValid(search)) { search.GrabFocus(); search.CaretColumn = search.Text.Length; } }).CallDeferred();
     }
 }
