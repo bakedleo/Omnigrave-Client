@@ -8,7 +8,7 @@ namespace Omnigrave.Games.Fow;
 /// field as large as they fit, stones lie in one row by name, every pile has its own place. A piece's zone is "field", "stone",
 /// "payment", "hand", the name of a pile, or "left" and "right" for what has no place of its own.
 /// </summary>
-public sealed class FowMat : TableLayout
+public sealed partial class FowMat : TableLayout
 {
     sealed record Spot(float X, float Y, float Size, bool Rare, bool Turns);
     sealed record Rest(float X, float Y, float Step, float Size, float Room);
@@ -18,16 +18,14 @@ public sealed class FowMat : TableLayout
     readonly List<Slot> _boxes = [];
     /// <summary>A cost is being paid: the stones lie in piles to press.</summary>
     public bool Paying;
-    /// <summary>Where the player put cards of the own side, 0 to 1 across the field, and cards taken off the one they lie on.</summary>
-    public readonly Dictionary<string, Vector2> Saved = [];
-    public readonly HashSet<string> Split = [];
 
     public FowMat(J skin, string form = "") : base(skin, form, _ => null)
     {
         J mat = skin["mat"], own = skin["touch"][form]["mat"];
         J V(string part) => own.Has(part) ? own[part] : mat[part];
         var field = V("field");
-        (_top, _bottom, _high, _half) = (field["top"].F, field["bottom"].F, field["size"].F, field["half"].FOr(4.85f));
+        _wide = (4.8f, mat["field"]["top"].F, mat["field"]["bottom"].F);
+        (_top, _bottom, _high, _half) = (field["top"].F, field["bottom"].F, field["size"].F, form == "" ? 4.8f : field["half"].FOr(4.85f));
         var stones = V("stones");
         (_stoneY, _stone, _stoneWide) = (stones["y"].F, stones["size"].F, stones["wide"].F);
         (_payY, _pay) = (V("payment").F, V("paySize").FOr(.86f));
@@ -35,13 +33,15 @@ public sealed class FowMat : TableLayout
         {
             // On a wide table a pile that is empty most of the time shows no outline.
             foreach (var (name, p) in from["piles"].Pairs) _piles[name] = new(p["x"].F, p["y"].F, p["size"].F, form == "" ? name is "Removed" or "Runes" or "Life break" : p["rare"].Bool, p["turns"].Bool);
-            foreach (var (name, r) in from["rest"].Pairs) _rest[name] = new(r["x"].F, r["y"].F, r["step"].F, r["size"].F, r["room"].F);
+            foreach (var (name, r) in from["rest"].Pairs) _rest[name] = new(r["x"].F + (form == "" && name == "left" ? Aside : 0), r["y"].F, r["step"].F, r["size"].F, r["room"].F);
         }
         // The table asks here which zones are piles.
         foreach (var (name, p) in _piles) Zones[name] = new(name, "pile", false, p.X, p.Y, 1, 1, p.Size, 0, false, 1, true, false, []);
         foreach (var (name, b) in own["boxes"].Pairs)
             foreach (var s in Both) _boxes.Add(new(name, -1, s, b["x"].F * s, b["y"].F * s, b["w"].F, b["h"].F, Row: true));
     }
+    /// <summary>The sub-ruler and what stands by lie this much nearer to the middle than on the mat: a rested ruler would cover the first letter of the name.</summary>
+    const float Aside = .15f;
     static readonly int[] Both = [1, -1];
 
     /// <summary>The zone of a piece on this table: its own place, or the side where the rest lies.</summary>
@@ -56,7 +56,7 @@ public sealed class FowMat : TableLayout
         {
             var mine = pieces.Where(p => p.Side == side && p.Zone != "hand").ToList();
             void Put(Piece p, float x, float y, float size, float z = .002f, bool turned = false, bool under = false) => at[p.Key] = new(x * side, y * side, z, size, turned || p.Turned, 0, y * side, under);
-            foreach (var b in Field([.. mine.Where(p => p.Zone == "field")], side == 1))
+            foreach (var b in Field([.. mine.Where(p => p.Zone == "field")], side))
             {
                 var turned = b.Card.Turned;
                 for (var j = 0; j < b.Under.Count; j++)
@@ -136,7 +136,7 @@ public sealed class FowMat : TableLayout
     }
 
     // ---- the field ----
-    sealed class Box
+    new sealed class Box
     {
         public required Piece Card;
         public required List<Piece> Under;
@@ -153,20 +153,22 @@ public sealed class FowMat : TableLayout
     }
 
     /// <summary>The cards in play, in one row up to six, then in more, as large as they fit. A card the player moved lies where it was put, or at the nearest free place.</summary>
-    List<Box> Field(List<Piece> field, bool own)
+    List<Box> Field(List<Piece> field, int side)
     {
+        var (saved, split) = side > 0 ? (Saved, Split) : (_theirs, _theirSplit);
+        _on[side > 0 ? 0 : 1] = field;
         Dictionary<string, Piece> byKey = [];
         foreach (var p in field) byKey.TryAdd(p.Key, p);
         Dictionary<string, List<Piece>> under = [];
         foreach (var p in field)
         {
-            var root = own && Split.Contains(p.Key) ? p.Key : Root(byKey, p);
+            var root = split.Contains(p.Key) ? p.Key : Root(byKey, p);
             if (!under.TryGetValue(root, out var l)) under[root] = l = [];
             if (root != p.Key) l.Add(p);
         }
         var roots = field.Where(p => under.ContainsKey(p.Key)).ToList();
         var n = roots.Count;
-        if (n == 0) return [];
+        if (n == 0) return _boxesOf[side > 0 ? 0 : 1] = [];
         int rows = n <= 6 ? 1 : Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(n / 5f)), 2, 5), cols = (n + rows - 1) / rows;
         float dx = 2 * _half / cols, dy = (_top - _bottom) / rows, step = roots.Any(c => c.Turned && under[c.Key].Count > 0) ? dx : Math.Min(dx, 2.45f);
         var boxes = roots.Select((card, i) =>
@@ -194,8 +196,8 @@ public sealed class FowMat : TableLayout
                 boxes[i].HomeX = boxes[i].X = (i % cols - (count - 1) / 2f) * step + (row % 2 == 1 ? 1 : -1) * ((cols - count) % 2 != 0 ? -1 : 1) * shift;
             }
         }
-        bool Put(Box b) => own && Saved.ContainsKey(b.Card.Key);
-        foreach (var b in boxes.Where(Put)) (b.X, b.Y) = (Saved[b.Card.Key].X * 2 * _half - _half, Mathf.Lerp(_bottom, _top, Saved[b.Card.Key].Y));
+        bool Put(Box b) => saved.ContainsKey(b.Card.Key);
+        foreach (var b in boxes.Where(Put)) { var p = Lies(saved[b.Card.Key]); (b.X, b.Y) = (p.X, p.Y); }
         List<Box> taken = [];
         foreach (var b in boxes.OrderByDescending(Put))
         {
@@ -204,7 +206,7 @@ public sealed class FowMat : TableLayout
             (b.X, b.Y) = (p.X, p.Y);
             taken.Add(b);
         }
-        return boxes;
+        return _boxesOf[side > 0 ? 0 : 1] = boxes;
     }
 
     /// <summary>The nearest place without a card. It lies at the wish, at an edge of another card, or where two edges cross.</summary>
@@ -226,7 +228,4 @@ public sealed class FowMat : TableLayout
             }
         return at;
     }
-
-    /// <summary>A point of the table as a place to save, in the viewer's own field.</summary>
-    public Vector2 Point(float x, float y) => new(Math.Clamp((x + _half) / (2 * _half), 0, 1), Math.Clamp((y - _bottom) / (_top - _bottom), 0, 1));
 }

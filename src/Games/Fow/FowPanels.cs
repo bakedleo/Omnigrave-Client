@@ -8,7 +8,10 @@ public static class FowPanels
     static Button Small(string text, Action press, bool primary = false) => Wrap(Ui.Button(text, press, primary: primary, size: Step.Small));
     static Button Wrap(Button b)
     {
+        // Outside the tree it knows its look only when told.
+        b.Theme = Look.Sheet;
         b.CustomMinimumSize = new(Math.Min(130, b.GetCombinedMinimumSize().X), b.CustomMinimumSize.Y);
+        b.Theme = null;
         b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         return b.Grow();
     }
@@ -53,7 +56,7 @@ public static class FowPanels
             {
                 var (o, c) = (moves[i].Option, moves[i].Card!);
                 var host = b.Field.Find(h => h.Key == c.Added);
-                all.Add(Ui.Item(Ui.Col(0, Ui.Text($"{i + 1}. {c.Name}", null, 13, 600, true), Ui.Text((c.Controller == d.Me ? "Yours" : "Opponent's") + (host is null ? "" : " · on " + host.Name), Look.Muted, 11, 500, true)), () => d.Choose(o)));
+                all.Add(Ui.Item(Ui.Col(0, Ui.Text($"{i + 1}. {c.Name}", null, 13, 600, true), Ui.Text((c.Controller == d.Me ? "Yours" : "Opponent's") + (host is null ? "" : " · on " + host.Name), Look.Muted, 11, 500, true)).Do(x => x.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter), () => d.Choose(o)).Do(x => x.ThemeTypeVariation = ""));
             }
         }
         if (!d.Asked) return all;
@@ -89,7 +92,7 @@ public static class FowPanels
         var short_ = d.Board is { Battle: not null, Chase.Count: 0 } ? null : d.Shortcut;
         var stops = d.Stops;
         if (short_ is null && stops.Count == 0) return null;
-        var row = Ui.Row(6);
+        var row = Ui.Flow(6).Grow();
         if (short_ is not null) row.AddChild(Small(short_, d.Advance, true));
         if (stops.Count > 0)
         {
@@ -185,14 +188,11 @@ public static class FowPanels
         if (faces.Count > 1 && faces.Contains(live)) all.Add(Ui.Choice(faces.Select((f, i) => (f, i == 0 ? "Front" : faces.Count > 2 ? "J-Ruler " + i : "J-Ruler")), data, turn, true));
         if (data == live && card.Marks.ToList() is { Count: > 0 } marks) all.Add(Ui.Col(2, [Ui.Caps("Counters", Look.Gold), .. marks.Select(m => (Node)Ui.Row(5, Ui.Text(m.Name, null, 12, 500, true).Grow(), Ui.Text("× " + m.Count, Look.Gold2, 12, 700)))]));
         all.Add(Ui.Lines(data.Name, null, 15, 700));
-        all.Add(Ui.Lines(data.Race == "" ? data.Type : $"{data.Type} · {data.Race}", Look.Muted, 12));
+        all.Add(new FowTypeLine(data));
         var facts = Ui.Flow(10);
-        foreach (var (id, _) in FowFilters.Attributes) if (data.Attribute.Contains(id)) facts.AddChild(FowSymbols.Icon(id));
         void Fact(string name, string value) => facts.AddChild(Ui.Row(5, Ui.Caps(name), Ui.Text(value, null, 13, 700)));
-        if (data.Will != "" || data.Cost is not null) facts.AddChild(Ui.Row(5, Ui.Caps("Cost"), FowParts.Cost(data)));
-        if (data.Divinity is not null) Fact("Divinity", data.Divinity);
         if (data.Def is not null) { Fact("ATK", data == live && card.Key != "" ? card.Atk.ToString() : data.Atk ?? "0"); Fact("DEF", data == live && card.Key != "" ? (card.Def - card.Damage).ToString() : data.Def); }
-        all.Add(facts);
+        if (facts.GetChildCount() > 0) all.Add(facts); else facts.Free();
         if (data.Text != "") all.Add(FowSymbols.Text(data.Text, size));
         return all;
     }
@@ -241,5 +241,38 @@ public partial class FowOrderRow : MarginContainer
         Vector2[] d = [c + new Vector2(0, -12), c + new Vector2(12, 0), c + new Vector2(0, 12), c + new Vector2(-12, 0)];
         if (_next) DrawColoredPolygon(d, Look.Gold); else DrawPolyline([.. d, d[0]], Look.Edge, 1, true);
         DrawString(Look.Sans(800), c + new Vector2(-12, 4), _n.ToString(), HorizontalAlignment.Center, 24, 10, _next ? Look.OnGold : Look.Gold);
+    }
+}
+
+/// <summary>A card's type with its attribute, cost and divinity: these stand at the right of the last line of words, or below when they don't fit there.</summary>
+public partial class FowTypeLine : Container
+{
+    readonly Label _type = null!;
+    readonly HBoxContainer _facts = null!;
+    public FowTypeLine() { }
+    public FowTypeLine(FowCard c)
+    {
+        _type = Ui.Lines(c.Race == "" ? c.Type : $"{c.Type} · {c.Race}", Look.Muted, 12);
+        _facts = Ui.Row(5);
+        foreach (var (id, _) in FowFilters.Attributes) if (c.Attribute.Contains(id)) _facts.AddChild(FowSymbols.Icon(id));
+        if (c.Will != "" || c.Cost is not null) { _facts.AddChild(Ui.Caps("Cost")); _facts.AddChild(FowParts.Cost(c)); }
+        if (c.Divinity is not null) { _facts.AddChild(Ui.Caps("Divinity")); _facts.AddChild(Ui.Text(c.Divinity, null, 13, 700)); }
+        this.With(_type, _facts);
+    }
+    public override Vector2 _GetMinimumSize() => new(0, CustomMinimumSize.Y);
+    public override void _Notification(int what)
+    {
+        if (what != NotificationSortChildren || _type is null) return;
+        var facts = _facts.GetCombinedMinimumSize();
+        var wide = _type.GetThemeFont("font").GetStringSize(_type.Text, fontSize: _type.GetThemeFontSize("font_size")).X;
+        // Words that need two lines leave the room beside the facts free.
+        var beside = facts.X == 0 || Size.X - facts.X - 10 >= Math.Min(wide + 2, 96);
+        _type.Size = new(beside && facts.X > 0 ? Size.X - facts.X - 10 : Size.X, 0);
+        var words = Math.Max(_type.GetLineCount(), 1) * (_type.GetLineHeight() + _type.GetThemeConstant("line_spacing"));
+        _type.Position = new(0, beside ? Math.Max(0, (facts.Y - words) / 2) : 0);
+        _facts.Size = facts;
+        _facts.Position = beside ? new(Size.X - facts.X, Math.Max(0, (words - facts.Y) / 2)) : new(0, words + 4);
+        var high = beside ? Math.Max(words, facts.Y) : words + 4 + facts.Y;
+        if (Math.Abs(CustomMinimumSize.Y - high) > .5f) CustomMinimumSize = new(0, high);
     }
 }

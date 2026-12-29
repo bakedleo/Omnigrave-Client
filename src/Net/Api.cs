@@ -17,7 +17,12 @@ public static class Api
 {
     /// <summary>The live server. For development OMNIGRAVE_SERVER names another one.</summary>
     public static readonly string Server = (OS.GetEnvironment("OMNIGRAVE_SERVER") is { Length: > 0 } other ? other : "https://omnigrave.com").TrimEnd('/');
-    static readonly System.Net.Http.HttpClient Http = new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), UseCookies = false }) { Timeout = TimeSpan.FromSeconds(60) };
+    static System.Net.Http.HttpClient Http = Client();
+    static System.Net.Http.HttpClient Client() => new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), UseCookies = false }) { Timeout = TimeSpan.FromSeconds(60) };
+    static CancellationTokenSource _awake = new();
+    static DateTime _back;
+    /// <summary>After a sleep: kept connections are dead and what was asked over them gets no answer any more. Asks that change nothing are sent again.</summary>
+    public static void Fresh() { _back = DateTime.UtcNow; Http = Client(); var old = _awake; _awake = new(); old.Cancel(); }
     public static string? Token { get; private set; }
 
     /// <summary>GET /api/v1 + path. Throws <see cref="ApiError"/>.</summary>
@@ -42,7 +47,12 @@ public static class Api
         if (body is not null) ask.Content = body as HttpContent ?? new StringContent(J.Text(body), Encoding.UTF8, "application/json");
         HttpResponseMessage answer;
         byte[] bytes;
-        try { answer = await Http.SendAsync(ask, stop); bytes = await answer.Content.ReadAsByteArrayAsync(stop); }
+        var awake = _awake.Token;
+        using var both = CancellationTokenSource.CreateLinkedTokenSource(stop, awake);
+        try { answer = await Http.SendAsync(ask, both.Token); bytes = await answer.Content.ReadAsByteArrayAsync(both.Token); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && awake.IsCancellationRequested && !stop.IsCancellationRequested && (method == "GET" || path.EndsWith("/auth/sign-in"))) { return await Raw(method, path, body, stop); }
+        // A phone that wakes up needs a moment to find its network.
+        catch (HttpRequestException) when (DateTime.UtcNow - _back < TimeSpan.FromSeconds(12) && (method == "GET" || path.EndsWith("/auth/sign-in"))) { await Task.Delay(400, stop); return await Raw(method, path, body, stop); }
         catch (HttpRequestException e) { Noted(method, path, $"{e.Message} {e.InnerException?.Message}"); throw new ApiError("offline", "The server can't be reached", 0); }
         catch (TaskCanceledException) when (!stop.IsCancellationRequested) { Noted(method, path, "no answer in time"); throw new ApiError("offline", "The server did not answer", 0); }
         using (answer)

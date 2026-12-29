@@ -93,7 +93,7 @@ public partial class ArenaView : Node3D
     /// <summary>The menus need no 3D picture. Godot keeps its layers, 60 MB on a phone, until the size of the screen is nothing, so it is that for a moment.</summary>
     static void Flat()
     {
-        if (_shown > 0 || App.It?.GetTree()?.Root is not { } root) return;
+        if (_shown > 0 || !GodotObject.IsInstanceValid(App.It) || App.It?.GetTree()?.Root is not { } root) return;
         // In points of the screen; the texture of the window tells the size the menus count in.
         var size = root.Size;
         RenderingServer.ViewportSetSize(root.GetViewportRid(), 0, 0);

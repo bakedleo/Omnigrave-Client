@@ -114,7 +114,7 @@ public partial class DeckPreview : PanelContainer
         {
             var c = _cards.GetValueOrDefault(id);
             CardArt? art = null;
-            var name = Ui.Lines(c["name"].Or(id), null, 13);
+            var name = Ui.Lines(c["name"].Or(id), id == _focus ? Look.Gold2 : null, 13);
             if (!PageParts.Narrow && c["image"].Str is { Length: > 0 } image)
             {
                 art = new CardArt("") { CustomMinimumSize = new(32, 32 / _ratio), SizeFlagsVertical = SizeFlags.ShrinkCenter };
@@ -125,7 +125,7 @@ public partial class DeckPreview : PanelContainer
             var b = Ui.Item(row, null, height: art is null ? 40 : 32 / _ratio + 10);
             Tall(b, row);
             b.ToggleMode = true; b.ButtonGroup = group; b.ButtonPressed = id == _focus;
-            b.Toggled += on => { if (!on || _focus == id) return; _focus = id; _face = 0; Callable.From(About).CallDeferred(); };
+            b.Toggled += on => { name.AddThemeColorOverride("font_color", on ? Look.Gold2 : Look.Text); if (!on || _focus == id) return; _focus = id; _face = 0; Callable.From(About).CallDeferred(); };
             _list.AddChild(b);
             _list.AddChild(Ui.Line());
         }

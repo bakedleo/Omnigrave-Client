@@ -100,6 +100,7 @@ public partial class DuelScreen : Screen
     bool _ready;
     /// <summary>A duel that is over and only looked at: nothing goes to the server.</summary>
     private protected virtual bool Kept => false;
+    public bool Live => !Kept;
     private protected virtual Task Opened() => Task.CompletedTask;
     /// <summary>How much sooner than the table needs the next board may come.</summary>
     private protected virtual float Hurry => 1;
@@ -400,7 +401,9 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
+        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
     }
+    bool _seen;
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)
@@ -432,12 +435,24 @@ public partial class DuelScreen : Screen
         if (_marks && !_dirty && Rules is not null) Put(false);
         _marks = false;
         if (!_dirty) return;
+        // While a button is held down nothing is painted anew, or the press would be lost with it.
+        if (Input.IsMouseButtonPressed(MouseButton.Left) && GetViewport().GuiGetHoveredControl() is BaseButton { ToggleMode: false, ButtonPressed: true } held && IsAncestorOf(held)) return;
         _dirty = false;
         if (Rules is null) return;
         Rules.Changed();
         if (!_marked) Put(false);
         _marked = false;
         Paint();
+    }
+
+    Vector2 _rightAt = new(-99, -99);
+    // The right button turns the camera; a click with it takes a payment back, wherever the pointer is.
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Right } b) return;
+        if (b.Pressed) { _rightAt = b.GlobalPosition; return; }
+        if ((b.GlobalPosition - _rightAt).Length() < 5 && !Omnigrave.App.Covered && Rules is not null && !Kept && _undo is null && Rules.TakeBack()) Change();
+        _rightAt = new(-99, -99);
     }
 
     public override void _UnhandledKeyInput(InputEvent e)

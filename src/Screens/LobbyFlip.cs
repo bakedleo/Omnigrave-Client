@@ -48,7 +48,7 @@ public partial class CoinFlip : ColorRect
         _pick.Modulate = Colors.Transparent;
         _pick.Visible = _asks;
         var body = Ui.Pad(Ui.Col(12, Ui.Row(12, _names[0].Grow(), _coin, _names[1].Grow()).High(150), _said, _pick), 20, 8, 20, 18);
-        AddChild(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(Ui.Panel("Coin Flip", body).Wide(Math.Min(400, App.It.Size.X - 16)).Middle()));
+        AddChild(App.Within(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Panel("Coin Flip", body).Wide(Math.Min(400, App.Clear.Size.X - 16)).Middle())));
         if (_flip["done"].Bool || !Settings.Motion || Settings.Calm) _time = Air;
         Turn();
     }

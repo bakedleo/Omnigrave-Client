@@ -83,9 +83,13 @@ public partial class FriendsList : PanelContainer
         var words = Ui.Col(2, Ui.Text(name, null, 13, 700, true), under).Grow().Middle();
         Control line;
         var on = FriendsLine.Open is { } with && FriendsLine.Same(with, name);
-        if (open is null) line = Ui.Pad(Ui.Row(10, face, words), 16, 0).Grow();
-        else { line = Ui.Item(Ui.Pad(Ui.Row(10, face, words), 4, 0), open, on, 54); line.TooltipText = "View Profile and Decks"; }
-        _list.AddChild(Ui.Row(6, line).With(actions).With(new Control { CustomMinimumSize = new(10, 0) }).High(54).Finger());
+        var inside = Ui.Row(10, face, words);
+        if (open is null) line = Ui.Pad(inside, 16, 0).High(54);
+        else { line = Ui.Item(Ui.Pad(inside, 4, 0), open, on, 54); line.TooltipText = "View Profile and Decks"; }
+        // The buttons stand in the row itself, so that the mark of the chosen friend goes over its full width.
+        if (on && actions.LastOrDefault() is { } talk) { talk.AddThemeStyleboxOverride("normal", LookTheme.Flat(Look.Wash, Look.Gold, 7)); talk.AddThemeColorOverride("icon_normal_color", Look.Gold2); }
+        if (actions.Any(a => a is not null)) inside.AddChild(Ui.Row(6, actions).Finger());
+        _list.AddChild(line);
         _list.AddChild(Ui.Line());
     }
 
@@ -108,7 +112,7 @@ public partial class FriendsList : PanelContainer
         var bar = new PanelContainer { CustomMinimumSize = new(0, 46) };
         bar.AddThemeStyleboxOverride("panel", LookTheme.Pad(new RuleBox(), 16));
         _chat = new PanelContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = .85f, ThemeTypeVariation = "Bare", CustomMinimumSize = new(0, 200) };
-        _chat.AddChild(Ui.Col(0, Ui.Line(), bar.With(Ui.Row(6, Ui.Text("Chat · " + name, null, 14, 700, true), Ui.Button("Block", () => Block(name), size: Step.Small),
+        _chat.AddChild(Ui.Col(0, Ui.Line(), bar.With(Ui.Row(6, Ui.Title("Chat · " + name, 17).Do(l => { l.ClipText = true; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; l.Grow(); }), Ui.Button("Block", () => Block(name), size: Step.Small),
             Ui.Button("Remove", () => App.Ask($"Remove {name}?", "Remove", () => Act("remove", name)), size: Step.Small), Ui.IconButton("x", "Close Chat", () => { FriendsLine.Open = null; Fresh(); }, Step.Small))),
             _roll, Ui.Line(), Ui.Pad(Ui.Row(8, _text, Ui.IconButton("arrow", "Send", Send)), 12, 8)));
         _all.AddChild(_chat);

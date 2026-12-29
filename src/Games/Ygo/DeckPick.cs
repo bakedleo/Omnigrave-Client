@@ -71,7 +71,7 @@ static class DeckPick
             finally { if (GodotObject.IsInstanceValid(go)) Count(); }
         });
         Count();
-        var high = Math.Min(decks.Count * (App.Touch ? 44 : 36) + 4, App.It.Size.Y - 220);
+        var high = Math.Min(decks.Count * (App.Touch ? 44 : 36) + 4, App.Clear.Size.Y - 220);
         close = App.Dialog($"Import Decks", Ui.Pad(Ui.Col(12, Ui.Row(Ui.Muted(decks.Count == 1 ? "1 Deck" : $"{decks.Count} Decks"), Ui.Space(), flip), Ui.Scroll(list).High(high), Ui.Row(Ui.Space(), go)), 16, 12, 16, 16), 560);
     }
 }

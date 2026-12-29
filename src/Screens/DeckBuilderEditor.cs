@@ -70,6 +70,9 @@ public sealed class DeckEditor
         return true;
     }
 
+    /// <summary>What is wrong with a new deck, too: it shows from the start.</summary>
+    public void Ask() => _ = Rules(_run);
+
     void Start() { _back.Clear(); _ahead.Clear(); _now = Now(); _field = ""; _dirty = false; Status = Kept.Saved; }
     State Now() => new(Deck.Name, Deck.Format, new(Deck.Zones));
 

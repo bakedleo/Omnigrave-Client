@@ -32,6 +32,10 @@ public static class Play
 
     public static void Stop() { _stop?.Cancel(); _stop = null; _line?.Abort(); }
 
+    static volatile TaskCompletionSource _nudge = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>After a sleep the line only seems to be open: it is given up, and the next one opens at once.</summary>
+    public static void Wake() { if (_stop is null) return; _line?.Abort(); _nudge.TrySetResult(); }
+
     static async Task Keep(CancellationToken stop)
     {
         var wait = 500;
@@ -42,7 +46,14 @@ public static class Play
                 using var line = new ClientWebSocket();
                 line.Options.SetRequestHeader("Authorization", "Bearer " + Api.Token);
                 line.Options.KeepAliveInterval = TimeSpan.FromSeconds(15);
-                await line.ConnectAsync(new(Api.Server.Replace("http", "ws") + "/api/v1/play"), stop);
+                line.Options.KeepAliveTimeout = TimeSpan.FromSeconds(10);
+                using (var late = CancellationTokenSource.CreateLinkedTokenSource(stop))
+                {
+                    late.CancelAfter(10_000);
+                    var opens = line.ConnectAsync(new(Api.Server.Replace("http", "ws") + "/api/v1/play"), late.Token);
+                    if (await Task.WhenAny(opens, _nudge.Task) != opens) late.Cancel();
+                    await opens;
+                }
                 _line = line;
                 await Write("hello", "", new Body { ["client"] = "OmnigraveNext " + App.Version });
                 wait = 500;
@@ -61,8 +72,8 @@ public static class Play
             catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or System.Text.Json.JsonException) { }
             _line = null;
             In.Enqueue(null);
-            try { await Task.Delay(wait, stop); } catch (OperationCanceledException) { }
-            wait = Math.Min(wait * 2, 4_000);
+            if (_nudge.Task.IsCompleted) wait = 500; else await Task.WhenAny(Task.Delay(wait, stop), _nudge.Task);
+            if (_nudge.Task.IsCompleted) { _nudge = new(TaskCreationOptions.RunContinuationsAsynchronously); wait = 500; } else wait = Math.Min(wait * 2, 4_000);
         }
     }
 
@@ -79,6 +90,8 @@ public static class Play
     /// <summary>Sends a message and waits for its answer. Throws <see cref="ApiError"/> when the server says no.</summary>
     public static async Task<J> Ask(string type, Body? body = null)
     {
+        // After a break the line is back in a moment: what was asked meanwhile waits for it.
+        for (var i = 0; i < 60 && !Open && _stop is not null; i++) await Task.Delay(100);
         var id = (++_next).ToString();
         var got = new TaskCompletionSource<J>();
         Waiting[id] = got;

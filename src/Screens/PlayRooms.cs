@@ -22,7 +22,7 @@ public partial class PlayRooms : Screen
     public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Load; FriendsInbox.Changed -= Fill; FriendsLine.Changed -= Fill; }
     public override void _Ready() => Resized += () => { if (Mathf.Abs(Size.X - _wide) > 2) { _wide = Size.X; _shown = ""; if (_lobbies is not null) Fill(); } if (Now_ != _shape && !_building) { _building = true; Callable.From(() => { _building = false; this.Clear(); Build(); }).CallDeferred(); } };
 
-    Shape Now_ => Size.X < 600 ? Shape.Tall : Size.X < 860 ? Shape.Narrow : Shape.Wide;
+    Shape Now_ => Size.X < 600 ? Shape.Tall : Size.X < 800 ? Shape.Narrow : Shape.Wide;
 
     public override void Build()
     {
@@ -35,7 +35,9 @@ public partial class PlayRooms : Screen
         (_liveCount, _inviteCount) = (Ui.Text("", null, 14, 700), Ui.Text("", null, 14, 700));
         var formats = Ui.Select([("", "Any Format"), .. Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str))], _only, f => { _only = f; _shown = ""; Fill(); }).Do(o => { o.SizeFlagsHorizontal = SizeFlags.Fill; o.CustomMinimumSize = new(_shape == Shape.Tall ? 116 : 150, App.Touch ? 40 : 32); o.SizeFlagsVertical = SizeFlags.ShrinkCenter; });
         var which = Ui.Choice([(false, "All"), (true, "Open")], _open, o => { _open = o; _shown = ""; Fill(); });
-        var phone = _shape != Shape.Wide || App.It.Size.Y < 500;
+        var phone = _shape != Shape.Wide;
+        // A phone held sideways: the panels beside each other, and the page scrolls.
+        var low = !phone && App.It.Size.Y < 500;
         var lobbies = Ui.Panel("Lobbies", phone ? _lobbies : Ui.Scroll(_lobbies), _shape == Shape.Wide ? Ui.IconButton("grid", "Reset Layout", Reset) : null, which, formats);
         var live = Ui.Panel("Live Duels", phone ? _live : Ui.Scroll(_live), _liveCount);
         var invites = Ui.Panel("Invites", phone ? _invites : Ui.Scroll(_invites), _inviteCount);
@@ -46,7 +48,7 @@ public partial class PlayRooms : Screen
             // The page scrolls, and each list is as long as it needs. An invitation comes first.
             foreach (var p in new[] { lobbies, live, invites }) p.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             _first = invites;
-            AddChild(Ui.Scroll(Ui.Pad(Ui.Col(16, App.It.Size.Y < 500 ? null : Ui.Title("Play", 34), create, lobbies, live, invites), edge, 4, edge, edge)).Fill());
+            AddChild(Ui.Scroll(Ui.Pad(Ui.Col(16, Ui.Title("Play", 34), create, lobbies, live, invites), edge, 4, edge, edge)).Fill());
         }
         else
         {
@@ -55,7 +57,9 @@ public partial class PlayRooms : Screen
             _row = Split(false, lobbies, _side, "row", .6f);
             foreach (var p in new Control[] { lobbies, _side }) p.CustomMinimumSize = new(340, 0);
             foreach (var p in new Control[] { live, invites }) p.CustomMinimumSize = new(0, 130);
-            AddChild(Ui.Pad(Ui.Col(16, Ui.Title("Play", 34), create, _row), edge, 4, edge, edge).Fill());
+            var page = Ui.Pad(Ui.Col(16, Ui.Title("Play", 34), create, _row), edge, 4, edge, edge);
+            if (low) _row.CustomMinimumSize = new(0, 320);
+            AddChild((low ? Ui.Scroll(page) : (Control)page).Fill());
         }
         Fill();
         Load();
@@ -63,7 +67,7 @@ public partial class PlayRooms : Screen
 
     Control? _first;
     /// <summary>The place after the panel that opens a lobby.</summary>
-    int AfterCreate => App.It.Size.Y < 500 ? 1 : 2;
+    const int AfterCreate = 2;
 
     /// <summary>Two panels with a line between them to drag. What the player chose is kept as a part of the whole.</summary>
     SplitContainer Split(bool down, Control a, Control b, string name, float part)
