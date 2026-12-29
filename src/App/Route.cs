@@ -38,6 +38,7 @@ public static class Route
         ["*/lobby"] = () => new Screens.Lobby(),
         ["*/decks"] = () => new Screens.Decks(),
         ["*/deck"] = () => new Screens.DeckBuilder(),
+        ["*/balance"] = () => new Screens.Balance(),
         ["*/cards"] = () => new Screens.Cards(),
         ["*/duel"] = () => new Duel.DuelScreen(),
         ["*/replay"] = () => new Duel.DuelScreen.Replay(),
@@ -48,10 +49,13 @@ public static class Route
     public static string Path { get; private set; } = "";
     public static Screen? Now { get; private set; }
     public static string Start = "/";
+    /// <summary>Where the player is about to go, for a screen that asks first.</summary>
+    public static string Wanted { get; private set; } = "";
     static readonly List<string> Back_ = [];
 
     public static void Go(string path)
     {
+        Wanted = path;
         if (Now is not null && !Now.Leave()) return;
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
         string game = "", line = "/" + (parts.Length > 0 ? parts[0] : "");

@@ -316,7 +316,7 @@ public partial class DuelScreen
             col.AddChild(grid);
         }
         if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
-        else col.AddChild(Ui.Button("Lobby", () => Route.Go($"/{Game}/lobby/{Room}"), primary: true));
+        else col.AddChild(Ui.Button("Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true));
     }
 
     static string EndWords(string reason) => reason switch
@@ -388,6 +388,7 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
+                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide(App.It.Size.X) - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };

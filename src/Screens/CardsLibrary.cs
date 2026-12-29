@@ -21,7 +21,7 @@ public abstract partial class CardFrame : MarginContainer
 
     protected readonly Control CardPanel = null!, ListPanel = null!;
     protected readonly VBoxContainer List = Ui.Col(0);
-    protected readonly Label Count =  Ui.Text("", Look.Muted, 13, 600);
+    protected readonly Label Count =  Ui.Text("", null, 13, 700);
     protected readonly HBoxContainer Tools = Ui.Row(6);
     readonly MarginContainer _filters = Ui.Pad(new Control(), 12, 10, 12, 10);
     readonly Label _title = Ui.Title("Card");
@@ -35,12 +35,14 @@ public abstract partial class CardFrame : MarginContainer
         var w = App.It.Size.X;
         Aside = !App.Phone && w >= (App.Touch ? 1100 : 720);
         this.Fill();
-        var (x, y) = App.Phone ? (App.Upright ? 0 : 8, 6) : (16, 6);
-        AddThemeConstantOverride("margin_left", x); AddThemeConstantOverride("margin_right", x); AddThemeConstantOverride("margin_top", y); AddThemeConstantOverride("margin_bottom", App.Upright ? 0 : App.Phone ? 8 : 16);
+        // An upright tablet gives the panels the whole width.
+        var whole = App.Touch && !App.Phone && !Aside;
+        var (x, y, below) = App.Upright ? (0, 6, 0) : App.Phone ? (8, 6, 8) : whole ? (0, 0, 0) : App.Touch ? (16, 6, 16) : (32, 12, 32);
+        AddThemeConstantOverride("margin_left", x); AddThemeConstantOverride("margin_right", x); AddThemeConstantOverride("margin_top", y); AddThemeConstantOverride("margin_bottom", below);
         Grid = new CardGrid(game);
         Pane = new CardPane(game);
         _filters.SizeFlagsVertical = SizeFlags.Fill;
-        List.With(_filters, Ui.Pad(Grid, 10, 0, 4, 0));
+        List.With(_filters, Ui.Pad(Grid, 10, 0, 2, 0));
         Tools.Alignment = BoxContainer.AlignmentMode.End;
         ListPanel = bare ? Ui.Panel(null, List) : CardUi.Panel("Cards", List, [Count], Tools);
         CardPanel = Ui.Panel("Card", Ui.Pad(Pane.Grow(true), 14, 12, 14, 14), Pane.ZoomButton, Aside ? null : Ui.IconButton("x", "Close", CloseCard, Step.Small, "Ghost"));

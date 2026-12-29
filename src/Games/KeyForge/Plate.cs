@@ -87,7 +87,7 @@ partial class Plate : BoxContainer
         foreach (var (color, done, cost) in s.Plate)
         {
             var size = flat ? 16 : many ? 17 : 20;
-            var key = Symbols.Icon("key", size, false, done ? Inks.GetValueOrDefault(color, Look.Text) : Look.Line2);
+            var key = Symbols.Icon("key", size, false, done ? Ink(color) : cost is null ? Look.Line2 : Ink(color).Lerp(Look.Line2, .45f));
             key.MouseFilter = MouseFilterEnum.Pass;
             key.TooltipText = $"{Names.Capital(color)} Key{(cost is not null && !done ? $" · {cost}" : "")}";
             key.CustomMinimumSize = new(flat ? 16 : many ? 22 : 26, 26);
@@ -120,18 +120,25 @@ partial class Plate : BoxContainer
         _more.Visible = _more.GetChildCount() > 0;
     }
 
+    Label? _rise;
+    int _risen;
     /// <summary>A gain or a loss beside the count.</summary>
     void Rise(int by)
     {
+        // Gains right after each other add up in one number.
+        if (_rise is not null && IsInstanceValid(_rise) && !_rise.IsQueuedForDeletion()) { if (_risen > 0 == by > 0) by += _risen; _rise.QueueFree(); }
+        _risen = by;
         var l = Ui.Text(by > 0 ? "+" + by : by.ToString(), by > 0 ? Look.Green : Look.Red2, 14, 800);
-        l.TopLevel = true; l.MouseFilter = MouseFilterEnum.Ignore;
-        Pool.AddChild(l);
-        var at = Pool.GlobalPosition + new Vector2(26, -13);
-        l.GlobalPosition = at + new Vector2(0, 6);
+        _rise = l;
+        l.MouseFilter = MouseFilterEnum.Ignore;
+        // It hangs on the count and moves along when the panel does. Small plates have room before it, large ones over the cost.
+        _pool.AddChild(l);
+        var at = _flat ? new Vector2(-52, 5) : new Vector2(_pool.Size.X + 4, -5);
+        l.Position = at + new Vector2(0, 6);
         var t = l.CreateTween();
-        t.TweenProperty(l, "global_position", at, .18);
+        t.TweenProperty(l, "position", at, .18);
         t.TweenInterval(.7);
-        t.TweenProperty(l, "global_position", at - new Vector2(0, 14), .37);
+        t.TweenProperty(l, "position", at - new Vector2(0, _flat ? 5 : 14), .37);
         t.Parallel().TweenProperty(l, "modulate:a", 0, .37);
         t.TweenCallback(Callable.From(l.QueueFree));
     }

@@ -126,20 +126,40 @@ sealed class KeyForgeDuel : DuelGame
     };
 
     int SideOf(J seat) => seat.Int == Me ? 1 : -1;
+    // Told before the card leaves: what is destroyed goes differently from what is only put away.
+    readonly HashSet<string> _destroyed = [];
     IEnumerable<Fx> Seen(Board old)
     {
+        // A card shines in the light of its house.
+        Color? Ink(TableCard? c) => Names.Ink(c?.Houses.FirstOrDefault() ?? _cards.Find(c?.Id)?.Houses.FirstOrDefault() ?? "");
+        TableCard? In(string key) => B.InPlay(key) ?? old.InPlay(key) ?? _byKey.GetValueOrDefault(key);
+        int Whose(string key) => old.InPlay(key) is { Owner: int o } ? o == Me ? 1 : -1 : 0;
+        // Where a pile shows on the table, for what flies there.
+        string? Pile(J p) => p["to"].Str is "discard" or "purged" or "archives" or "deck" ? $"{p["seat"].Int}-{p["to"].Str}" : null;
+        foreach (var e in S.Events) if (e.Kind == "destroyed") _destroyed.Add(e.Data["key"].Str);
         foreach (var e in S.Events)
         {
             var p = e.Data;
-            string key = p["key"].Str, from = p["fromKey"].Str;
+            string key = p["key"].Str, from = p["fromKey"].Str, to = p["to"].Str;
+            var left = p["from"].Str == "play";
             switch (e.Kind)
             {
-                case "move" when p["reason"].Str is "destroy" or "sacrifice" && p["from"].Str == "play": yield return new("destroy", from, null, SideOf(p["seat"])); break;
-                case "move" when p["to"].Str == "purged": yield return new("banish", from, null, SideOf(p["seat"])); break;
-                case "move" when p["to"].Str == "play" && p["from"].Str != "play" && p["card"]["type"].Str.Contains("Creature"): yield return new("summon", key.Length > 0 ? key : p["card"]["key"].Str, null, SideOf(p["seat"]), How: "normal"); break;
+                case "move" when to == "purged": yield return new("banish", from, Pile(p), SideOf(p["seat"]), Tint: Ink(old.InPlay(from))); break;
+                case "move" when left && _destroyed.Remove(from): yield return new("destroy", from, Pile(p), SideOf(p["seat"]), Tint: Ink(old.InPlay(from))); break;
+                case "move" when left && to == "hand": yield return new("return", from, Pile(p), SideOf(p["seat"])); break;
+                case "move" when left && to is "discard" or "archives" or "deck": yield return new("send", from, Pile(p), SideOf(p["seat"])); break;
+                case "move" when to == "play" && !left && p["card"].IsObject:
+                    var came = key.Length > 0 ? key : p["card"]["key"].Str;
+                    yield return new(p["card"]["type"].Str.Contains("Creature") ? "summon" : "play", came, null, SideOf(p["seat"]), How: "normal", Tint: Ink(In(came)));
+                    break;
                 case "move" when p["reason"].Str == "draw": yield return new("draw", null, null, SideOf(p["seat"]), 1); break;
-                case "action" or "trigger" or "flip" or "prophecy": yield return new("activate", key, null, old.InPlay(key) is { Owner: int o } ? o == Me ? 1 : -1 : 0); break;
-                case "fight": yield return new("attack", p["from"].Str, p["to"].Str, 0); break;
+                case "action" or "trigger" or "flip" or "prophecy": yield return new("activate", key, null, Whose(key), Tint: Ink(In(key))); break;
+                case "reap": yield return new("gain", key, null, Whose(key), Tint: Look.Gold2); break;
+                case "fight": yield return new("attack", p["from"].Str, p["to"].Str, Whose(p["from"].Str), Tint: Ink(In(p["from"].Str))); break;
+                case "stun" or "enrage": yield return new("stun", key, null, Whose(key)); break;
+                case "ward": yield return new("ward", key, null, Whose(key)); break;
+                case "heal": yield return new("boost", key, null, Whose(key), Kin: "life"); break;
+                case "counter" when p["counter"].Str == "power": yield return new(p["amount"].Int < 0 ? "weaken" : "boost", key, null, Whose(key)); break;
                 case "turn": yield return new("turn", null, null, SideOf(p["seat"]), p["turn"].Int); break;
                 case "forge": yield return new("forge", null, null, SideOf(p["seat"]), Tint: KeyForge.Plate.Ink(key.ToLowerInvariant())); break;
             }
@@ -215,10 +235,12 @@ sealed class KeyForgeDuel : DuelGame
         Sort();
         if (_ask is not { } p || Prompt is not { } asked) return null;
         var title = B.Title == "" ? p.Naming ? "Name a Card" : "Choose" : B.Title;
-        if (p.Naming) return Duel.Choose(title, About, [], [], false, new NamePicker(p, Choose, id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id)), _cards, _typed, t => _typed = t));
+        // The card that asks is often in the title already.
+        var about = title.StartsWith(About, StringComparison.OrdinalIgnoreCase) ? "" : About;
+        if (p.Naming) return Duel.Choose(title, about, [], [], false, new NamePicker(p, Choose, id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id)), _cards, _typed, t => _typed = t));
         var order = p.Kind == "order";
         if (_live.Count == 0 || !order && (p.Menu || _live.All(OnTheTable))) return null;
-        return Duel.Choose(title, About, [.. p.Options.Where(o => o.OnCard).Select(o =>
+        return Duel.Choose(title, about, [.. p.Options.Where(o => o.OnCard).Select(o =>
         {
             var c = _byKey.GetValueOrDefault(o.Target);
             var name = c is null ? o.Label : _cards.NameOf(c) is { Length: > 0 } n ? n : o.Label;
@@ -267,7 +289,6 @@ sealed class KeyForgeDuel : DuelGame
     // ---- plates and phases ----
     public override string Score => Duel.Board is null ? "" : $"{B.Sides[Me].Keys.Count}-{B.Sides[1 - Me].Keys.Count} Keys";
     readonly Dictionary<int, Plate> _plates = [];
-    object? _landed;
     public override Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs)
     {
         if (Duel.Board is null) return null;
@@ -321,7 +342,7 @@ sealed class KeyForgeDuel : DuelGame
         if (Now(look) is not { } c) return;
         if (PreviewImage(look) is { Length: > 0 } image)
         {
-            var tall = Math.Clamp(App.It.Size.Y * .34f, 150, 520);
+            var tall = Math.Min(Math.Clamp(App.It.Size.Y * .34f, 150, 520), (RailWide(App.It.Size.X) - 32) * 1.4f);
             box.AddChild(new CardArt(image) { CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
         }
         foreach (var part in InPlay.About(c, _cards, Turned(look), DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(part);
