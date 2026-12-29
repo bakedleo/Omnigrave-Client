@@ -7,14 +7,24 @@ partial class Question : VBoxContainer
 {
     public Question() { }
     /// <param name="about">The name of the card that asks.</param>
-    /// <param name="low">A phone held sideways: its column is narrow.</param>
-    public Question(Board b, Prompt p, IReadOnlyList<int> picks, string about, bool low, Action<Option> choose, Action send)
+    /// <param name="form">"low", a phone held sideways, has a narrow column; "tall" has room for a short answer beside the words.</param>
+    public Question(Board b, Prompt p, IReadOnlyList<int> picks, string about, string form, Action<Option> choose, Action send)
     {
+        var low = form == "low";
         AddThemeConstantOverride("separation", 8);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var title = p.Title(b);
         var said = Ui.Title(title, 15, Look.Gold);
         said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        if (form == "tall" && !p.Many && !p.Big && p.Buttons.ToList() is { Count: 1 or 2 } few && few.All(o => Prompt.Label(o).Length < 16)
+            && said.GetThemeFont("font").GetStringSize(said.Text, fontSize: said.GetThemeFontSize("font_size")).X < App.Clear.Size.X - 36 - few.Count * ((App.Clear.Size.X < 600 ? 104 : 168) + 8))
+        {
+            said.AutowrapMode = TextServer.AutowrapMode.Off;
+            var row = Ui.Row(8, Ui.Col(2, said, about != "" && !title.Contains(about) ? Ui.Text(about, Look.Muted, 12, 500, true) : null).Do(c => { c.Alignment = AlignmentMode.Center; c.Grow(); }));
+            foreach (var o in few) row.AddChild(Small(o, picks.Contains(o.Id), choose).Do(x => { x.AutowrapMode = TextServer.AutowrapMode.Off; x.SizeFlagsHorizontal = SizeFlags.Fill; x.CustomMinimumSize = new(App.Clear.Size.X < 600 ? 104 : 168, 44); }));
+            AddChild(row);
+            return;
+        }
         AddChild(p.Many ? Ui.Row(8, said.Grow(), Ui.Text($"{picks.Count} / {p.Max}", null, 14, 700)) : said);
         if (about != "" && !title.Contains(about)) AddChild(Ui.Text(about, Look.Muted, 12, 500, true));
 
@@ -40,7 +50,7 @@ partial class Question : VBoxContainer
         b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         b.CustomMinimumSize = new(40, 34);
         // A wrapping button doesn't say how high it has to be.
-        b.Resized += () => b.CustomMinimumSize = new(40, Math.Max(34, b.GetThemeFont("font").GetMultilineStringSize(b.Text, HorizontalAlignment.Center, Math.Max(20, b.Size.X - 22), b.GetThemeFontSize("font_size")).Y + 14));
+        b.Resized += () => { if (b.AutowrapMode != TextServer.AutowrapMode.Off) b.CustomMinimumSize = new(40, Math.Max(34, b.GetThemeFont("font").GetMultilineStringSize(b.Text, HorizontalAlignment.Center, Math.Max(20, b.Size.X - 22), b.GetThemeFontSize("font_size")).Y + 14)); };
         // Raising the tide costs three chains.
         if (o.Kind == "tide") { b.Icon = Symbols.Get("tide", 16); b.AddChild(Ui.Row(3, Symbols.Icon("chain", 14, true), Ui.Text("3", Look.Muted, 13, 700)).Do(r => { r.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight); r.GrowHorizontal = GrowDirection.Begin; r.OffsetRight = -9; Ui.Quiet(r); })); }
         return b;
