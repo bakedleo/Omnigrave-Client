@@ -49,7 +49,7 @@ public partial class CardNode : Node3D
     public CardNode(TableView table)
     {
         _table = table;
-        _look = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/card.gdshader") };
+        _look = new ShaderMaterial { Shader = Shaders.File("table/card") };
         Sheet = new MeshInstance3D { Mesh = table.Sheet, MaterialOverride = _look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = 1 };
         _glow = new MeshInstance3D { Mesh = table.GlowSheet, MaterialOverride = table.GlowLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, SortingOffset = .1f };
         AddChild(Sheet);
