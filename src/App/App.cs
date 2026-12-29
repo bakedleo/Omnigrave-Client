@@ -137,7 +137,7 @@ public partial class App : Control
         var scrim = new ColorRect { Color = new(.02f, .027f, .04f, .72f), MouseFilter = MouseFilterEnum.Stop }.Fill();
         var gone = false;
         void Close() { if (gone) return; gone = true; scrim.QueueFree(); closed?.Invoke(); }
-        scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
+        scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); };
         var panel = Ui.Panel(title, body, title is null ? null : Ui.IconButton("x", "Close", Close, Step.Small, "Ghost"));
         panel.CustomMinimumSize = new(Math.Min(width, It.Size.X - 16), 0);
         panel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -161,7 +161,7 @@ public partial class App : Control
         var catcher = new Control { MouseFilter = MouseFilterEnum.Stop }.Fill();
         var box = new PanelContainer { ThemeTypeVariation = "Float", CustomMinimumSize = new(width, 0) }.With(list);
         catcher.AddChild(box);
-        catcher.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) catcher.QueueFree(); };
+        catcher.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) catcher.QueueFree(); };
         catcher.SetMeta("close", Callable.From(catcher.QueueFree));
         It._over.AddChild(catcher);
         var r = from.GetGlobalRect();

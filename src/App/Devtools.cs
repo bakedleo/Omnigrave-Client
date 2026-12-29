@@ -142,6 +142,14 @@ static class Devtools
                     break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
                 case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
+                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); break; // set quality 0
+                case "fps": // fps SECONDS: draws and tells the speed and the memory
+                    await Draw(1);
+                    Engine.MaxFps = 0;
+                    ulong began = Time.GetTicksUsec(), last = began, slowest = 0; var drawn = 0;
+                    while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
+                    GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}");
+                    break;
                 case "say": GD.Print(line[4..]); break;
                 case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
                     GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();

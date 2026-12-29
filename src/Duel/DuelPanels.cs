@@ -347,7 +347,7 @@ public partial class DuelScreen
         var high = Math.Min(App.It.Size.Y - 90, 820);
         var art = new CardArt(image) { CustomMinimumSize = new(Math.Min(high * .72f, App.It.Size.X - 40), high) };
         Action close = () => { };
-        close = App.Dialog(null, art.Do(a => { a.MouseFilter = MouseFilterEnum.Stop; a.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) close(); }; }), art.CustomMinimumSize.X);
+        close = App.Dialog(null, art.Do(a => { a.MouseFilter = MouseFilterEnum.Stop; a.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) close(); }; }), art.CustomMinimumSize.X);
     }
 
     void PaintRail()
