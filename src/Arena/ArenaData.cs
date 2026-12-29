@@ -10,7 +10,9 @@ public sealed class ArenaData
     public string Id = "";
     public bool Mini;
     public J Info;
+    /// <summary>The unpacked shapes; empty once the arena stands (<see cref="LetGo"/>).</summary>
     public byte[] Bin = [];
+    string _dir = "";
     public MeshData[] Meshes = [];
     public ImageTexture?[] Images = [];
 
@@ -28,21 +30,40 @@ public sealed class ArenaData
     {
         mini &= HasMini(id);
         var dir = $"res://data/arenas/{id}/{(mini ? "mini/" : "")}";
-        var a = new ArenaData { Id = id, Mini = mini, Info = J.File(dir + "arena.json") };
-        using (var z = new GZipStream(new MemoryStream(FileAccess.GetFileAsBytes(dir + "scene.bin.gz")), CompressionMode.Decompress))
-        using (var to = new MemoryStream()) { z.CopyTo(to); a.Bin = to.ToArray(); }
+        var a = new ArenaData { Id = id, Mini = mini, Info = J.File(dir + "arena.json"), _dir = dir };
+        a.Fill();
         var images = a.Info["images"].ToList();
         a.Images = new ImageTexture?[images.Count];
-        Parallel.For(0, images.Count, i =>
+        // Not all at once: each holds its whole picture until it is pressed.
+        Parallel.For(0, images.Count, new ParallelOptions { MaxDegreeOfParallelism = 2 }, i =>
         {
-            var m = new Image();
+            using var m = new Image();
             if (m.LoadWebpFromBuffer(FileAccess.GetFileAsBytes(dir + images[i]["file"].Str)) != Error.Ok) return;
             m.GenerateMipmaps();
-            a.Images[i] = ImageTexture.CreateFromImage(m);
+            a.Images[i] = Pressed.Texture(m);
         });
         a.Meshes = a.Info["meshes"].Select(m => new MeshData(a, m)).ToArray();
         return a;
     });
+
+    /// <summary>Reads the shapes, if they were let go. Off the main thread.</summary>
+    public void Fill()
+    {
+        if (Bin.Length > 0) return;
+        var packed = FileAccess.GetFileAsBytes(_dir + "scene.bin.gz");
+        // The last four bytes tell how much it is unpacked, so it is unpacked into its place.
+        var to = new byte[BitConverter.ToInt32(packed, packed.Length - 4)];
+        using var z = new GZipStream(new MemoryStream(packed), CompressionMode.Decompress);
+        z.ReadExactly(to);
+        Bin = to;
+    }
+
+    /// <summary>The scenery is built and has its own copy: a dozen megabytes nobody needs until the quality changes.</summary>
+    public void LetGo()
+    {
+        Bin = [];
+        foreach (var m in Meshes) m.LetGo();
+    }
 
     public ReadOnlySpan<T> Read<T>(int at, int n) where T : struct => MemoryMarshal.Cast<byte, T>(Bin.AsSpan(at))[..n];
 }
@@ -55,6 +76,8 @@ public sealed class MeshData
     public readonly int Count, Indices;
     Vector3[]? _at, _way;
     public MeshData(ArenaData a, J m) { _a = a; _m = m; Count = m["vertices"].Int; Indices = m["index"][1].Int; }
+
+    public void LetGo() => _at = _way = null;
 
     public Vector3[] At
     {
