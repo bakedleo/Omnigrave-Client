@@ -139,6 +139,9 @@ public partial class TableView
         if (over && spots is { Count: > 0 })
         {
             aim = PlaceAt(p, spots);
+            // A flow row has no open places while a card is dragged: the end or gap nearest to it.
+            if (aim is null && _slots.Find(s => s.Row && spots.Any(o => o.Zone == s.Zone && o.Side == s.Side && o.On is null) && s.Holds(Eye.OnTable(p))) is { } row)
+                aim = Layout.Gaps(_laid.Pieces, spots).Where(g => g.Zone == row.Zone && g.Side == row.Side).OrderBy(g => Math.Abs(g.X - Eye.OnTable(p).X)).FirstOrDefault();
             if (aim is null && spots.Any(s => s.Zone == "table") && Layout.OwnSide is { } own && own.Holds(Eye.OnTable(p))) aim = own;
         }
         if (over) { var on = Eye.OnTable(p); Sound.Drag(on.X, on.Y); } else Sound.Release();

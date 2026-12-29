@@ -167,19 +167,19 @@ sealed class Board
 /// <summary>Something that happened. Its data stays as the engine sent it.</summary>
 readonly record struct Event(long Seq, string Kind, J Data)
 {
+    /// <summary>As it came from the server.</summary>
+    public J Raw { get; init; }
+    public static Event Read(J e) { var kind = e["kind"].Str; return new(e["seq"].Long, kind.EndsWith("_seen") ? kind[..^5] : kind, e["payload"]) { Raw = e }; }
+
     /// <summary>The events for this seat: what only it may know takes the place of what everybody was told just before.</summary>
-    public static List<Event> Own(J events)
+    public static List<Event> Own(IEnumerable<J> events)
     {
         var all = new List<Event>();
         foreach (var e in events)
         {
-            var kind = e["kind"].Str;
-            if (kind.EndsWith("_seen"))
-            {
-                kind = kind[..^5];
-                if (all.Count > 0 && all[^1].Kind == kind) all.RemoveAt(all.Count - 1);
-            }
-            all.Add(new(e["seq"].Long, kind, e["payload"]));
+            var one = Read(e);
+            if (e["kind"].Str.EndsWith("_seen") && all.Count > 0 && all[^1].Kind == one.Kind) all.RemoveAt(all.Count - 1);
+            all.Add(one);
         }
         return all;
     }
