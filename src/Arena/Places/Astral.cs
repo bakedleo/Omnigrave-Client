@@ -14,6 +14,7 @@ public sealed partial class Astral : Place
         {
             Dictionary<string, string> r = new() { ["deck"] = "arenas/astral_deck" };
             foreach (var shape in "box pad rod ring ball bead mast line barrel".Split(' ')) foreach (var m in "plate vinyl metal bare".Split(' ')) r[$"{shape}-{m}"] = "arenas/astral_enamel";
+            (r["fish-body"], r["fish-fin"], r["dino-body"], r["dino-head"], r["dino-chin"]) = ("arenas/astral_fish", "arenas/astral_fin", "arenas/astral_dino", "arenas/astral_dino_head", "arenas/astral_dino_head");
             return r;
         }
     }
