@@ -1,0 +1,230 @@
+using Godot;
+using Omnigrave.Tables;
+
+namespace Omnigrave.Games.Fow;
+
+/// <summary>
+/// The free table of Force of Will, from `mat` in the game's skin.json and what a small screen changes of it: cards in play fill the
+/// field as large as they fit, stones lie in one row by name, every pile has its own place. A piece's zone is "field", "stone",
+/// "payment", "hand", the name of a pile, or "left" and "right" for what has no place of its own.
+/// </summary>
+public sealed class FowMat : TableLayout
+{
+    sealed record Spot(float X, float Y, float Size, bool Rare, bool Turns);
+    sealed record Rest(float X, float Y, float Step, float Size, float Room);
+    readonly float _top, _bottom, _high, _half, _stoneY, _stone, _stoneWide, _payY, _pay;
+    readonly Dictionary<string, Spot> _piles = [];
+    readonly Dictionary<string, Rest> _rest = [];
+    readonly List<Slot> _boxes = [];
+    /// <summary>A cost is being paid: the stones lie in piles to press.</summary>
+    public bool Paying;
+    /// <summary>Where the player put cards of the own side, 0 to 1 across the field, and cards taken off the one they lie on.</summary>
+    public readonly Dictionary<string, Vector2> Saved = [];
+    public readonly HashSet<string> Split = [];
+
+    public FowMat(J skin, string form = "") : base(skin, form, _ => null)
+    {
+        J mat = skin["mat"], own = skin["touch"][form]["mat"];
+        J V(string part) => own.Has(part) ? own[part] : mat[part];
+        var field = V("field");
+        (_top, _bottom, _high, _half) = (field["top"].F, field["bottom"].F, field["size"].F, field["half"].FOr(4.85f));
+        var stones = V("stones");
+        (_stoneY, _stone, _stoneWide) = (stones["y"].F, stones["size"].F, stones["wide"].F);
+        (_payY, _pay) = (V("payment").F, V("paySize").FOr(.86f));
+        foreach (var from in new[] { mat, own })
+        {
+            // On a wide table a pile that is empty most of the time shows no outline.
+            foreach (var (name, p) in from["piles"].Pairs) _piles[name] = new(p["x"].F, p["y"].F, p["size"].F, form == "" ? name is "Removed" or "Runes" or "Life break" : p["rare"].Bool, p["turns"].Bool);
+            foreach (var (name, r) in from["rest"].Pairs) _rest[name] = new(r["x"].F, r["y"].F, r["step"].F, r["size"].F, r["room"].F);
+        }
+        foreach (var (name, b) in own["boxes"].Pairs)
+            foreach (var s in Both) _boxes.Add(new(name, -1, s, b["x"].F * s, b["y"].F * s, b["w"].F, b["h"].F, Row: true));
+    }
+    static readonly int[] Both = [1, -1];
+
+    /// <summary>The zone of a piece on this table: its own place, or the side where the rest lies.</summary>
+    string At(string zone) => zone is "field" or "stone" or "payment" or "hand" || _piles.ContainsKey(zone) ? zone : zone is "right" or "Deck" or "Grave" or "Removed" or "Runes" ? "right" : "left";
+
+    protected override IEnumerable<Slot> Outlines() => _boxes.Concat(Both.SelectMany(s => _piles.Where(p => !p.Value.Rare).Select(p => new Slot(p.Key, 0, s, p.Value.X * s, p.Value.Y * s, p.Value.Turns ? p.Value.Size : p.Value.Size * Aspect, p.Value.Size, Pile: true))));
+
+    public override Dictionary<string, Berth> Place(IReadOnlyList<Piece> pieces, IReadOnlyList<Tables.Spot> open)
+    {
+        Dictionary<string, Berth> at = [];
+        foreach (var side in Both)
+        {
+            var mine = pieces.Where(p => p.Side == side && p.Zone != "hand").ToList();
+            void Put(Piece p, float x, float y, float size, float z = .002f, bool turned = false, bool under = false) => at[p.Key] = new(x * side, y * side, z, size, turned || p.Turned, 0, y * side, under);
+            foreach (var b in Field([.. mine.Where(p => p.Zone == "field")], side == 1))
+            {
+                var turned = b.Card.Turned;
+                for (var j = 0; j < b.Under.Count; j++)
+                {
+                    var off = (b.Under.Count - j) * b.Lip;
+                    Put(b.Under[j], b.X + (turned ? off : 0), b.Y + (turned ? 0 : off), b.Size, .002f + j * .012f, turned, true);
+                }
+                Put(b.Card, b.X, b.Y, b.Size, .002f + b.Under.Count * .012f);
+            }
+            var groups = mine.Where(p => p.Zone == "stone").GroupBy(p => p.Name).Select(g => g.ToList()).ToList();
+            if (side == 1 && Paying) Pay(groups, mine.Find(p => p.Zone == "payment"), Put); else Stones(groups, Put);
+            foreach (var rail in new[] { "left", "right" })
+            {
+                var rest = new List<Piece>();
+                foreach (var p in mine.Where(p => p.Zone is not ("field" or "stone" or "payment")))
+                {
+                    var zone = At(p.Zone);
+                    if (_piles.TryGetValue(zone, out var spot)) { if (rail == "left") Put(p, spot.X, spot.Y, spot.Size); }
+                    else if (zone == rail && !(p.Title == "Spell" && Stage(p))) rest.Add(p);
+                }
+                // A spell shows large in the first free lane of the field, and at the side when there is none.
+                bool Stage(Piece p)
+                {
+                    foreach (var x in new[] { 0, -1.75f, 1.75f, -3.5f, 3.5f })
+                    {
+                        if (at.Values.Any(o => Math.Abs(x * side - o.X) <= 1.03f + o.Size / 2 && Math.Abs(-1.46f * side - o.Y) <= 1.14f + o.Size / 2)) continue;
+                        Put(p, x, -1.46f, 1.94f);
+                        return true;
+                    }
+                    return false;
+                }
+                if (!_rest.TryGetValue(rail, out var r)) continue;
+                for (var i = 0; i < rest.Count; i++)
+                    if (r.Room > 0) Put(rest[i], r.X + (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2) * Math.Min(r.Size * .5f, r.Room / 2 / Math.Max(1, rest.Count / 2)), r.Y, r.Size, .002f + i * .01f);
+                    else Put(rest[i], r.X, r.Y + i * r.Step, r.Size);
+            }
+        }
+        return at;
+    }
+
+    delegate void Lay(Piece p, float x, float y, float size, float z = .002f, bool turned = false, bool under = false);
+
+    /// <summary>One row, by name, the rested ones beside the upright ones of their name. It closes up when it would grow too wide.</summary>
+    void Stones(List<List<Piece>> groups, Lay put)
+    {
+        var line = groups.SelectMany((g, i) => g.OrderBy(c => c.Turned).Select(c => (Card: c, Group: i))).ToList();
+        if (line.Count == 0) return;
+        List<float> at = [0];
+        for (var i = 1; i < line.Count; i++)
+        {
+            var (a, b) = (line[i - 1], line[i]);
+            // A turned card is as wide as it is tall, so the step into the turned ones is longer.
+            at.Add(at[^1] + _stone * (a.Group != b.Group ? a.Card.Turned || b.Card.Turned ? 1.2f : .95f : a.Card.Turned != b.Card.Turned ? .94f : .52f));
+        }
+        var k = Math.Min(1, (_stoneWide - _stone) / Math.Max(at[^1], 1e-6f));
+        for (var i = 0; i < line.Count; i++) put(line[i].Card, (at[i] - at[^1] / 2) * k, _stoneY, _stone, .001f + i * .008f);
+    }
+
+    /// <summary>The card that is paid for, then the stones in piles by name with the used ones beside them.</summary>
+    void Pay(List<List<Piece>> groups, Piece? staged, Lay put)
+    {
+        const float Step = .28f, Base = 2.25f;
+        float stage = staged is null ? 0 : 1.65f, total = groups.Sum(g => Base + (g.Count - 1) * Step) + stage, scale = Math.Min(1, Math.Min(9.35f, _stoneWide + .9f) / Math.Max(total, .1f)), start = stage;
+        if (staged is not null) put(staged, (stage / 2 - total / 2) * scale, _payY, _pay * scale);
+        foreach (var g in groups)
+        {
+            float span = Base + (g.Count - 1) * Step, middle = (start + span / 2 - total / 2) * scale;
+            List<Piece> up = [.. g.Where(c => !c.Turned)], spent = [.. g.Where(c => c.Turned)];
+            var n = 0;
+            foreach (var row in new[] { up, spent })
+            {
+                var off = up.Count == 0 || spent.Count == 0 ? 0 : row == up ? -.53f - (spent.Count - 1) * Step / 2 : .4f + (up.Count - 1) * Step / 2;
+                for (var i = 0; i < row.Count; i++) put(row[i], middle + (off + (i - (row.Count - 1) / 2f) * Step) * scale, _payY, _pay * scale, .001f + n++ * .008f);
+            }
+            start += span;
+        }
+    }
+
+    // ---- the field ----
+    sealed class Box
+    {
+        public required Piece Card;
+        public required List<Piece> Under;
+        public float Size, Lip, W, Up, Down, HomeX, HomeY, X, Y;
+        public bool Clash(float x, float y, Box o) => Math.Abs(x - o.X) < W + o.W - 1e-4f && y - Down < o.Y + o.Up - 1e-4f && y + Up > o.Y - o.Down + 1e-4f;
+    }
+
+    static string Root(Dictionary<string, Piece> all, Piece p)
+    {
+        HashSet<string> seen = [];
+        var c = p;
+        while (c.Host is { } h && all.TryGetValue(h, out var on)) { if (!seen.Add(c.Key)) return p.Key; c = on; }
+        return c.Key;
+    }
+
+    /// <summary>The cards in play, in one row up to six, then in more, as large as they fit. A card the player moved lies where it was put, or at the nearest free place.</summary>
+    List<Box> Field(List<Piece> field, bool own)
+    {
+        Dictionary<string, Piece> byKey = [];
+        foreach (var p in field) byKey.TryAdd(p.Key, p);
+        Dictionary<string, List<Piece>> under = [];
+        foreach (var p in field)
+        {
+            var root = own && Split.Contains(p.Key) ? p.Key : Root(byKey, p);
+            if (!under.TryGetValue(root, out var l)) under[root] = l = [];
+            if (root != p.Key) l.Add(p);
+        }
+        var roots = field.Where(p => under.ContainsKey(p.Key)).ToList();
+        var n = roots.Count;
+        if (n == 0) return [];
+        int rows = n <= 6 ? 1 : Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(n / 5f)), 2, 5), cols = (n + rows - 1) / rows;
+        float dx = 2 * _half / cols, dy = (_top - _bottom) / rows, step = roots.Any(c => c.Turned && under[c.Key].Count > 0) ? dx : Math.Min(dx, 2.45f);
+        var boxes = roots.Select((card, i) =>
+        {
+            var kids = under[card.Key];
+            float lip = Math.Min(.23f, .48f / Math.Max(1, kids.Count)), extra = lip * kids.Count, width = card.Turned ? 1 + 2 * extra : .717f, height = card.Turned ? .717f : 1 + extra;
+            var size = Math.Min(card.Turned ? 1.76f : _high, Math.Min((dx - .19f) / width, (dy - .42f) / Math.Max(1, height)));
+            float half = size * (card.Turned ? .717f : 1) / 2, words = Math.Min(size < 1.65f ? 1.07f : 1.29f, dx - .19f);
+            int row = i / cols, count = Math.Min(cols, n - row * cols);
+            var b = new Box { Card = card, Under = kids, Size = size, Lip = lip * size, W = Math.Max(width * size, words) / 2 + .09f, Down = half + .31f, Up = half + .05f + (card.Turned ? 0 : extra * size) };
+            b.HomeX = b.X = (i % cols - (count - 1) / 2f) * step;
+            b.HomeY = b.Y = _top - (row + .5f) * dy + (b.Down - b.Up) / 2;
+            return b;
+        }).ToList();
+        // Rows stand half a step apart, so that a card's numbers lie in the open between the cards of the next row.
+        if (rows > 1 && cols > 1)
+        {
+            float wide = 2 * boxes.Max(b => b.W), room = 2 * _half - wide;
+            step = Math.Min(step, Math.Max(wide, room / (cols - .5f)));
+            // A last row that is an odd number short stands between the places of a full one by itself.
+            var shift = rows == 2 && (rows * cols - n) % 2 == 1 ? 0 : Math.Clamp((room - (cols - 1) * step) / 2, 0, step / 4);
+            for (var i = 0; i < n; i++)
+            {
+                int row = i / cols, count = Math.Min(cols, n - row * cols);
+                boxes[i].HomeX = boxes[i].X = (i % cols - (count - 1) / 2f) * step + (row % 2 == 1 ? 1 : -1) * ((cols - count) % 2 != 0 ? -1 : 1) * shift;
+            }
+        }
+        bool Put(Box b) => own && Saved.ContainsKey(b.Card.Key);
+        foreach (var b in boxes.Where(Put)) (b.X, b.Y) = (Saved[b.Card.Key].X * 2 * _half - _half, Mathf.Lerp(_bottom, _top, Saved[b.Card.Key].Y));
+        List<Box> taken = [];
+        foreach (var b in boxes.OrderByDescending(Put))
+        {
+            // The first grid is sure to hold every card.
+            if (Free(b, taken) is not { } p) { foreach (var o in boxes) (o.X, o.Y) = (o.HomeX, o.HomeY); break; }
+            (b.X, b.Y) = (p.X, p.Y);
+            taken.Add(b);
+        }
+        return boxes;
+    }
+
+    /// <summary>The nearest place without a card. It lies at the wish, at an edge of another card, or where two edges cross.</summary>
+    Vector2? Free(Box b, List<Box> taken)
+    {
+        float lo = b.W - _half, hi = _half - b.W, min = _bottom + b.Down, max = _top - b.Up;
+        float x = Math.Max(lo, Math.Min(hi, b.X)), y = Math.Max(min, Math.Min(max, b.Y));
+        if (!taken.Any(o => b.Clash(x, y, o))) return new(x, y);
+        List<float> xs = [x], ys = [y];
+        foreach (var o in taken) { xs.Add(o.X - o.W - b.W); xs.Add(o.X + o.W + b.W); ys.Add(o.Y - o.Down - b.Up); ys.Add(o.Y + o.Up + b.Down); }
+        var best = float.MaxValue;
+        Vector2? at = null;
+        foreach (var u in xs)
+            foreach (var v in ys)
+            {
+                var d = (u - x) * (u - x) + (v - y) * (v - y);
+                if (d >= best || u < lo - 1e-4f || u > hi + 1e-4f || v < min - 1e-4f || v > max + 1e-4f || taken.Any(o => b.Clash(u, v, o))) continue;
+                (best, at) = (d, new(u, v));
+            }
+        return at;
+    }
+
+    /// <summary>A point of the table as a place to save, in the viewer's own field.</summary>
+    public Vector2 Point(float x, float y) => new(Math.Clamp((x + _half) / (2 * _half), 0, 1), Math.Clamp((y - _bottom) / (_top - _bottom), 0, 1));
+}

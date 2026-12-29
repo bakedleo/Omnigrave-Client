@@ -1,3 +1,5 @@
+using Omnigrave.Tables;
+
 namespace Omnigrave.Games.Fow;
 
 /// <summary>What the events between two boards say about where cards go: from one place to another, out of a deck or a hand, and which attacks land.</summary>
@@ -60,10 +62,10 @@ public static class FowMoves
     /// The ways of all cards between two tables. Told moves come first; what is left over goes by count, and only where there is one
     /// answer: a deck that gave cards to a hand, a field that went to a grave. A hidden card is never told apart by its name or picture.
     /// </summary>
-    public static List<Way> Plan(List<FowPiece> before, List<FowPiece> after, FowBoard was, FowBoard now, List<Move> told)
+    public static List<Way> Plan(List<Piece> before, List<Piece> after, FowBoard was, FowBoard now, List<Move> told)
     {
         List<Way> ways = [], hands = [];
-        Dictionary<string, FowPiece> old = [], next = [];
+        Dictionary<string, Piece> old = [], next = [];
         foreach (var p in before) old.TryAdd(p.Key, p);
         foreach (var p in after) next.TryAdd(p.Key, p);
         void Add(string from, string to)
