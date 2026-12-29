@@ -5,9 +5,14 @@ namespace Omnigrave.Screens;
 /// <summary>Decks as text: a list to copy or save, or one to paste, or files to open. For the builder and for a game's import over the list of decks.</summary>
 public static class DeckText
 {
+    static readonly SystemFont Even = new() { FontNames = ["Consolas", "Menlo", "DejaVu Sans Mono", "Courier New", "monospace"] };
+    /// <summary>A code on one line gets five lines, a list sixteen.</summary>
+    static void Fit(TextEdit t, bool list) => t.CustomMinimumSize = new(0, Math.Min(list ? 320 : 112, App.It.Size.Y - 260));
     static TextEdit Box(string text, bool fixed_, string placeholder = "")
     {
-        var t = new TextEdit { Text = text, Editable = !fixed_, PlaceholderText = placeholder, WrapMode = TextEdit.LineWrappingMode.Boundary, CustomMinimumSize = new(0, Math.Min(320, App.It.Size.Y - 260)), SelectingEnabled = true };
+        var t = new TextEdit { Text = text, Editable = !fixed_, PlaceholderText = placeholder, WrapMode = TextEdit.LineWrappingMode.Boundary, SelectingEnabled = true };
+        Fit(t, !fixed_ || text.Contains('\n'));
+        t.AddThemeFontOverride("font", Even);
         t.AddThemeFontSizeOverride("font_size", 13);
         t.AddThemeColorOverride("font_readonly_color", Look.Text);
         return t;
@@ -47,7 +52,7 @@ public static class DeckText
         var box = Box(at.Text, true);
         var kept = forms.Find(f => f.Ending != "");
         var save = kept is null || !CardFiles.Can ? null : Ui.Button("Save " + kept.Ending);
-        void Pick(DeckForm f) { at = f; box.Text = f.Text; if (f.Ending != "") kept = f; if (save is not null) save.Text = "Save " + kept!.Ending; }
+        void Pick(DeckForm f) { at = f; box.Text = f.Text; Fit(box, f.Text.Contains('\n')); if (f.Ending != "") kept = f; if (save is not null) save.Text = "Save " + kept!.Ending; }
         if (save is not null) save.Pressed += () => CardFiles.Save(name, kept!.Ending, System.Text.Encoding.UTF8.GetBytes(kept.Text));
         close = App.Dialog("Export Deck", Ui.Pad(Ui.Col(12, forms.Count > 1 ? Ui.Choice(forms.Select(f => (f, f.Name)), at, Pick).Do(c => c.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin) : null, box,
             Ui.Row(Ui.Space(), save, Ui.Button("Copy", () => { DisplayServer.ClipboardSet(at.Text); App.Say("Copied"); close(); }, primary: true))), 16, 12, 16, 16), 540);

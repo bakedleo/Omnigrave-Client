@@ -121,7 +121,7 @@ public partial class DeckFrame : CardFrame
     {
         _undo.Disabled = !Editor.CanUndo;
         _redo.Disabled = !Editor.CanRedo;
-        _saved.Text = Editor.Status switch { DeckEditor.Kept.Saved => Editor.Deck.Id == "" ? "" : "Saved", DeckEditor.Kept.Saving => "Saving", DeckEditor.Kept.Unsaved => "Unsaved", _ => "Not Saved" };
+        _saved.Text = Editor.Status switch { DeckEditor.Kept.Saved => "Saved", DeckEditor.Kept.Saving => "Saving", DeckEditor.Kept.Unsaved => "Unsaved", _ => "Not Saved" };
         _saved.AddThemeColorOverride("font_color", Editor.Status == DeckEditor.Kept.Failed ? Look.Red2 : Look.Muted);
         _saved.TooltipText = Editor.Failure;
         var c = Editor.Check;
