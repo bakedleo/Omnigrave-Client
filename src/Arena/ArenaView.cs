@@ -86,6 +86,15 @@ public partial class ArenaView : Node3D
 
     static Color Lin(J c) => new Color(c[0].F, c[1].F, c[2].F).LinearToSrgb();
 
+    /// <summary>Something touched the table there, `power` 0 to 1: a card that landed, a strike. Arenas answer in shaders with stirred() of shaders/stirs.</summary>
+    public void Stir(float x, float y, float power = 1)
+    {
+        if (Settings.Calm) return;
+        RenderingServer.GlobalShaderParameterSet("arena_stir_" + _stir, new Vector4(x, y, (float)Time, power));
+        _stir = (_stir + 1) % 4;
+    }
+    int _stir;
+
     /// <summary>Gives a material the arena's lamps. `plain`: the cards' own light, the same in every arena.</summary>
     public void Light(ShaderMaterial m, bool plain) => ArenaBuilder.Light(Data, m, plain, Quality);
 }
@@ -175,7 +184,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
     static string Key(J m) => string.Join('|', "shader map ink emissive cutout double transparent add fog plain key lit shade locks".Split(' ').Select(k => m[k].Raw)) + (m.Has("sway") ? "~" : "");
     static byte B(float v) => (byte)Math.Clamp((int)(v * 255 + .5f), 0, 255);
 
-    string Own(J p) => _place?.Surfaces.GetValueOrDefault(p["name"].Str) ?? "";
+    string Own(J p) => _place?.Surfaces.GetValueOrDefault(p["name"].Str == "" && _materials[p["material"].Int]["shader"].Str == "cloth" ? "cloth" : p["name"].Str) ?? "";
 
     static (byte, byte, byte, byte) KindOf(J m) => m["shader"].Str == "cel"
         ? (B(m["gloss"].F), B(m["bias"].F / 2 + .5f), B(m["skin"].Bool ? 1 : 0), B(m["cut"].FOr(99) / 32))
@@ -522,8 +531,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         r.SetShaderParameter("sun_light", Three(sun, l => C(l)));
         var lamp = plain ? lamps.Take(7).ToList() : lamps.Take(8).ToList();
         r.SetShaderParameter("lamps", lamp.Count);
-        var at = new Vector3[8]; var light = new Vector3[8]; var reach = new Vector2[8];
-        for (var i = 0; i < lamp.Count; i++) { at[i] = V(lamp[i]["at"]); light[i] = C(lamp[i]); reach[i] = new(lamp[i]["range"].FOr(1e4f), lamp[i]["decay"].FOr(2)); }
+        var at = new Vector3[8]; var light = new Vector3[8]; var reach = new Vector3[8];
+        for (var i = 0; i < lamp.Count; i++) { at[i] = V(lamp[i]["at"]); light[i] = C(lamp[i]); reach[i] = new(lamp[i]["range"].FOr(1e4f), lamp[i]["decay"].FOr(2), plain ? 0 : lamp[i]["flicker"].F); }
         r.SetShaderParameter("lamp_at", at); r.SetShaderParameter("lamp_light", light); r.SetShaderParameter("lamp_reach", reach);
         static Vector3[] Three(List<J> l, Func<J, Vector3> f) { var v = new Vector3[3]; for (var i = 0; i < Math.Min(3, l.Count); i++) v[i] = f(l[i]); return v; }
     }
