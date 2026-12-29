@@ -154,7 +154,7 @@ public partial class Shell : Control
 
     static Button GameButton(J game, float w)
     {
-        var b = Ui.Button(game.None ? "Games" : w < 1060 && !App.Upright ? "" : game["name"].Str, kind: "Glass");
+        var b = Ui.Button(game.None ? "Games" : w < 740 && !App.Upright ? "" : game["name"].Str, kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;
         if (!game.None) Badge(b, game["id"].Str);
         b.Pressed += () =>

@@ -28,7 +28,7 @@ public partial class DuelScreen
         var r = Area();
         void Put()
         {
-            var most = r.Size * new Vector2(phone ? 1 : .92f, phone ? .7f : .82f);
+            var most = r.Size * new Vector2(phone ? 1 : .92f, _form == "tall" ? .7f : _form == "low" ? .86f : .82f);
             var want = p.GetCombinedMinimumSize();
             var size = new Vector2(phone ? r.Size.X : Math.Min(Math.Max(Math.Max(width, want.X), 340), most.X), Math.Min(want.Y, most.Y));
             p.Size = size;
@@ -55,7 +55,7 @@ public partial class DuelScreen
         var scroll = Ui.Scroll(pad);
         pad.MinimumSizeChanged += Fit;
         scroll.Ready += Fit;
-        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (_form == "low" ? .62f : phone ? .5f : .82f) - (_form == "low" ? 60 : 100))); }
+        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (_form == "tall" ? .5f : .82f) - 100)); }
         return scroll;
     }
 

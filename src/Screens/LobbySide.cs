@@ -285,7 +285,7 @@ public partial class SideBoard : Control
             var head = new PanelContainer();
             var line = Ui.Row(10, Ui.Text(words, null, 14, 700, Plan && phone).Do(l => { if (Plan && phone) l.Grow(); }), more != "" ? Ui.Text(more, Look.Gold, 14, 700) : null, Plan && phone ? null : Ui.Space(), waits != "" ? Ui.Muted(waits) : null);
             if (phone) { foreach (var b in new Control[] { back, leave, go }) b.Grow(); head.AddChild(Ui.Pad(Ui.Col(8, line, Extra?.Invoke(), turn, Ui.Row(6, back, leave, go)), 12, 8)); }
-            else { if (turn is not null) line.AddChild(turn.Wide(220)); line.With(back, leave, go); head.AddChild(Ui.Pad(line, 12, 8)); }
+            else { if (Extra?.Invoke() is { } away) line.AddChild(away); if (turn is not null) line.AddChild(turn.Wide(220)); line.With(back, leave, go); head.AddChild(Ui.Pad(line, 12, 8)); }
             _bar.AddChild(head);
             return;
         }
