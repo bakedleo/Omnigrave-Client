@@ -192,7 +192,7 @@ public partial class DuelScreen
         var col = Ui.Col(6, Row("Text Size", Ui.Choice([("S", "S"), ("M", "M"), ("L", "L")], PreviewText, t => { PreviewText = t; Change(); })), Ui.Line());
         foreach (var c in Rules.ViewRows()) col.AddChild(c);
         col.With(Row("Zone Labels", Ui.Switch(Settings.ZoneLabels, v => Set(() => Settings.ZoneLabels = v))), Row("Motion", Ui.Switch(Settings.Motion, v => Set(() => Settings.Motion = v))), Row("Confirm Phase Change", Ui.Switch(Settings.ConfirmPhase, v => Set(() => Settings.ConfirmPhase = v))));
-        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Icon("eye", 15), Ui.Title("View", 13), Ui.Space(), Ui.IconButton("x", "Close", () => { _viewOpen = false; Change(); }, Step.Small, "Ghost"))), Ui.Pad(col, 14, 10)));
+        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Icon("eye", 15), Ui.Title("View", 13), Ui.Space(), Ui.Button("Reset", () => Set(() => { PreviewText = "M"; Settings.ZoneLabels = Settings.Motion = true; Settings.ConfirmPhase = false; Rules.ViewReset(); }), size: Step.Small, kind: "Ghost"), Ui.IconButton("x", "Close", () => { _viewOpen = false; Change(); }, Step.Small, "Ghost"))), Ui.Pad(col, 14, 10)));
         p.Ready += () => { p.Size = new(320, 0); var r = new Rect2(Vector2.Zero, _windows.Size); p.Position = _form is "tall" or "low" ? new(r.End.X - 324, 46) : new(r.End.X - 328, Math.Max(4, r.End.Y - p.GetCombinedMinimumSize().Y - 190)); };
         return p;
     }

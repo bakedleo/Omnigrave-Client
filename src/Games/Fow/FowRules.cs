@@ -246,6 +246,7 @@ public sealed class FowRules : DuelGame
         if (D?.Board is null) return;
         foreach (var row in FowPanels.Order(D, (keys, card, _) => { if (!keys.SequenceEqual(_hint)) { _hint = keys; Duel.Mark(); } if (card is not null) Duel.Show(card, card.Name); })) box.AddChild(row);
     }
+    public override void ViewReset() { Flag("manualWill", Duel.Change, false); Flag("autoPass", D.Wait, true); }
     public override IEnumerable<Control> ViewRows() => [
         Ui.Pair("Auto-Pass", Ui.Switch(Flag("autoPass", true), v => Flag("autoPass", D.Wait, v))),
         Ui.Pair("Float Will by Hand", Ui.Switch(Flag("manualWill", false), v => Flag("manualWill", Duel.Change, v)))];
