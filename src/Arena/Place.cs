@@ -11,6 +11,7 @@ public abstract class Place
     /// <summary>
     /// Parts of the data, by name, whose colour comes from a shader: ["deck"] = "arenas/corsair_deck" for shaders/arenas/corsair_deck.gdshaderinc with
     /// void surface(vec3 at, vec3 n, vec2 uv, inout vec3 base, inout vec3 glow, inout float rough). It is lit and shaded like everything painted.
+    /// The ground the cards lie on is ["cloth"]; `sight` is where the eye is, from there. With #define BENDS the file also gives vec2 bend(vec2 p), a shift of the picture.
     /// </summary>
     public virtual Dictionary<string, string> Surfaces => [];
     /// <summary>Parts of the data, by name, that this class draws in its own way instead.</summary>
