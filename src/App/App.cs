@@ -152,7 +152,7 @@ public partial class App : Control
     public static void Ask(string title, string yes, Action then)
     {
         Action close = () => { };
-        close = Dialog(title, Ui.Pad(Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true)), 16, 16), 340);
+        close = Dialog(title, Ui.Pad(Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true)), 16, 16), Math.Max(340, title.Length * 13));
     }
 
     /// <summary>A menu that hangs from a button.</summary>
