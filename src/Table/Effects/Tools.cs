@@ -23,6 +23,23 @@ public partial class Effects
         _sparks = new(Root, "spark", square, _made switch { 0 => 150, 1 => 520, 2 => 1100, _ => 2000 }, 6);
     }
 
+    /// <summary>Draws one of everything out of sight, so that the first real one doesn't wait for its shader.</summary>
+    void Warm()
+    {
+        Wake();
+        foreach (var p in Pools) p.Show(_now + .2f);
+        if (_made == 0) return;
+        var card = Table.Sheet;
+        foreach (var (shader, mesh) in new[] { ("veil", (Mesh)card), ("ghost", card), ("shards", Broken(Table.Layout.Aspect)), ("lens", new QuadMesh()) })
+        {
+            var look = new ShaderMaterial { Shader = Shaders.File("table/effects/" + shader) };
+            look.SetShaderParameter("life", 1000f);
+            var node = new MeshInstance3D { Mesh = mesh, MaterialOverride = look, Scale = Vector3.One * .01f, Position = new(0, 0, -.3f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+            Root.AddChild(node);
+            _things.Add(new(node, look, _now + .2f, node.QueueFree));
+        }
+    }
+
     static ArrayMesh Strip(int n)
     {
         var (v, uv, ix) = (new Vector3[(n + 1) * 2], new Vector2[(n + 1) * 2], new List<int>());
@@ -104,6 +121,7 @@ public partial class Effects
     /// <summary>A sign that lies on the cloth, `w` by `h` from edge to edge.</summary>
     void Lay(Sign kind, Vector3 at, float w, float h, Color tint, float life, float own = -1, float after = 0, float turn = 0, float over = -1)
     {
+        if (_made == 0 && kind is (Sign.Dusk or Sign.Rays)) return; // Low keeps to what is small.
         _layer = (_layer + 1) % 6;
         float c = MathF.Cos(turn), s = MathF.Sin(turn);
         (over < 0 ? _signs! : _over!).Add(new Vector3(c, s, 0) * w, new Vector3(-s, c, 0) * h, Vector3.Back, new(at.X, at.Y, over < 0 ? .0046f + _layer * .0006f : over), tint, _now + after, life, (int)kind, own < 0 ? Chance.NextSingle() : own);
@@ -116,7 +134,7 @@ public partial class Effects
     {
         if (_made == 0) return;
         if (Upright > .1f) Stand(Sign.Beam, new(at.X, at.Y, .03f), w, h, tint.A(tint.A * Upright), life, after);
-        if (Upright < .9f) Lay(Sign.Rays, at, w * 3.2f, tint.A(tint.A * (1 - Upright)), life, -1, after, .05f);
+        if (Upright < .9f) Lay(Sign.Rays, at, w * 3.2f, tint.A(tint.A * (1 - Upright)), life, -1, after);
     }
     /// <summary>A veil of light on a ring. `kind`: 0 light, 1 flames, 2 wind.</summary>
     void Curtain(Vector3 at, float radius, float high, Color tint, float life, int kind, float after = 0)

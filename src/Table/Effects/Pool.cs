@@ -48,6 +48,8 @@ sealed class Pool
         _until = Math.Max(_until, birth + life);
     }
 
+    public void Show(float until) => _until = Math.Max(_until, until);
+
     public bool Tick(float now)
     {
         var lives = now < _until;

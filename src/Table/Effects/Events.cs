@@ -121,7 +121,7 @@ public partial class Effects
         var wait = lands - _now;
         Lay(Sign.Dusk, p.At, 22, 22, new(0, 0, 0, _made == 0 ? .35f : .55f), wait + 1.1f);
         Lay(Sign.Circle, p.At, 6.2f, k.Main, wait + 1.3f, k.Points);
-        Lay(Sign.Circle, p.At, 3.1f, k.Second.A(.8f), wait + 1.1f, Math.Max(3, k.Points - 2));
+        if (_made > 0) Lay(Sign.Circle, p.At, 3.1f, k.Second.A(.8f), wait + 1.1f, Math.Max(3, k.Points - 2));
         Inward(p, k, 44, 3.2f, wait);
         Omnigrave.Sound.Play("summon", p.At.X, 1, 1, Math.Max(0, wait - .3f) / Settings.Speed);
         if (k.Sound != "") Omnigrave.Sound.Play(k.Sound, p.At.X, .6f, 1, wait / Settings.Speed);
@@ -146,7 +146,8 @@ public partial class Effects
         var k = Kin.Of(fx);
         var p = Lies(card);
         _greeted[card] = Lands(card) + .2f;
-        Rise(Sign.Awaken, High(p.At, 1.1f), k.Main, 2.4f, 1.4f);
+        // Over the card, not on it.
+        Rise(Sign.Awaken, p.At + new Vector3(0, 1.15f, 1.1f), k.Main, 1.9f, 1.2f);
         Great(k, card, p, Math.Max(Lands(card), _now + .45f));
     }
 
@@ -475,7 +476,7 @@ public partial class Effects
         }
         else
         {
-            Lens(2, new(.10f, .09f, .20f), .9f, 2.8f);
+            Lens(2, new(.10f, .09f, .20f), 1.3f, 3.2f);
             for (int i = 0, all = Count(46); i < all; i++) Spark(i % 3 == 0 ? Bit.Smoke : Bit.Glow, new(Any(-Wide, Wide), Any(-4.4f, 4.4f), Any(.5f, 2.2f)), new(Any(-.2f, .2f), Any(-.2f, .2f), Any(-.4f, .1f)), i % 3 == 0 ? new(.18f, .17f, .26f, .4f) : new(.55f, .45f, .75f, .7f), i % 3 == 0 ? Any(.9f, 1.6f) : Any(.08f, .18f), Any(1.4f, 2.6f), -.25f, .6f, i % 3 == 0 ? 0 : 1, 0, Any(0, .6f));
         }
     }

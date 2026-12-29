@@ -106,7 +106,7 @@ public partial class Effects(TableView table)
 
     public void Tick(float delta)
     {
-        if (_began < 0) return;
+        if (_began < 0) { if (On && _sparks is null) Warm(); return; }
         _now = At(TableView.Now);
         for (var i = 0; i < _later.Count; i++)
         {

@@ -68,7 +68,7 @@ void fragment() {
 	if (kind < .5) { // a wave that runs outward
 		float R = .06 + .9 * quick(u), w = mix(.13, .018, quick(u * 1.4)), n = .7 + .3 * mist(vec2(atan(p.y, p.x) * 5., own * 9. + t * 3.));
 		a = exp(-pow((r - R) / w, 2.)) * n + .13 * smoothstep(R - .4, R, r) * step(r, R) * (1. - u);
-		a *= pow(1. - u, 1.4); hot = exp(-pow((r - R) / (w * .4), 2.)) * (1. - u);
+		a *= pow(1. - u, 1.4); hot = .6 * exp(-pow((r - R) / (w * .4), 2.)) * (1. - u);
 	}
 	else if (kind < 1.5) { // a circle of signs
 		float lead, seen = quick(u * 2.6), go = smoothstep(.72, 1., u), s = mix(.82, 1., quick(u * 3.)) + go * .12;
@@ -166,8 +166,9 @@ void fragment() {
 		float d = 9., shine = 0.;
 		if (kind < 40.5) { // forge: a key
 			q = turned((1. - come) * .6) * q; q.y -= .1;
-			vec2 m = vec2(abs(q.x), q.y);
-			d = abs(length(m - vec2(.17, .5)) - .19) - .075;
+			vec2 b = q - vec2(0., .5), m = vec2(abs(b.x), b.y);
+			d = abs(length(b) - .24) - .065;
+			d = min(d, min(length(m - vec2(.34, 0.)), length(m - vec2(0., .34))) - .085); d = max(d, .07 - length(b) + .10);
 			d = min(d, max(box(q - vec2(0., -.28), vec2(.075, .62), .03), -.0));
 			d = min(d, box(q - vec2(.2, -.5), vec2(.17, .06), .02)); d = min(d, box(q - vec2(.16, -.76), vec2(.13, .06), .02));
 		}
@@ -182,7 +183,7 @@ void fragment() {
 		else { // finish: one stroke of a blade
 			q = turned(-.72) * q; q.y += .22 * q.x * q.x - .05;
 			float th = .2 * (1. - q.x * q.x * 1.1), head = quick(u * 5.) * 2.4 - 1.2;
-			d = max(abs(q.y) - max(0., th), q.x - head) * .8; shine = smoothstep(th * .5, 0., abs(q.y));
+			d = max(max(abs(q.y) - th, q.x - head), abs(q.x) - .95) * .8; shine = smoothstep(th * .5, 0., abs(q.y));
 		}
 		float f = fwidth(d), body = smoothstep(f, -f, d), rim = smoothstep(.04 + f, .04 - f, d) - body;
 		float glint = smoothstep(.12, .0, abs(q.x * .8 + q.y * .5 - mix(-1.4, 1.8, clamp(u * 2.4 - .35, 0., 1.))));
