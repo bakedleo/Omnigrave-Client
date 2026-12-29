@@ -55,7 +55,7 @@ public partial class Shell : Control
     {
         var (l, t, r, b) = App.Safe;
         _safe.AddThemeConstantOverride("margin_left", (int)l); _safe.AddThemeConstantOverride("margin_top", (int)t);
-        _safe.AddThemeConstantOverride("margin_right", (int)r); _safe.AddThemeConstantOverride("margin_bottom", (int)(App.Upright ? b : b / 2));
+        _safe.AddThemeConstantOverride("margin_right", (int)r); _safe.AddThemeConstantOverride("margin_bottom", (int)(App.Phone && !App.Upright ? Math.Min(b, 14) : b));
         if (_head.GetChildCount() > 0) Refresh();
     }
 
@@ -116,6 +116,8 @@ public partial class Shell : Control
     static string _last = "";
     // Says nothing about the line in the first moments, while it is still being opened.
     static bool _fresh => Time.GetTicksMsec() < 8000;
+    /// <summary>How high the bar of tabs at a phone's foot stands.</summary>
+    public float Low => IsInstanceValid(_foot) && _foot.Visible ? _foot.Size.Y : 0;
 
     void Foot(Screen? s, J game, bool known)
     {
@@ -125,13 +127,15 @@ public partial class Shell : Control
         var of = _last == "" && Session.Games.Any() ? Session.Games.First()["id"].Str : _last;
         _foot.Visible = known && of != "" && App.Upright && s is { Full: false } and not Duel.DuelScreen;
         if (!_foot.Visible) return;
-        _foot.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn.A(.94f)));
+        // Its color goes on under the home bar.
+        _foot.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn.A(.94f)).Do(b => b.ExpandMarginBottom = App.Safe.B));
         var row = Ui.Row(0);
         foreach (var (id, name, icon) in Tabs)
         {
             var here = On(s!, id);
             var on = here && !Screens.Friends.Shown;
-            var b = new Button { ThemeTypeVariation = "Item", ToggleMode = on, ButtonPressed = on, CustomMinimumSize = new(0, 54) }.Grow();
+            var b = new Button { ThemeTypeVariation = "Item", CustomMinimumSize = new(0, 54) }.Grow();
+            if (on) b.Draw += () => Brush.Fold(b.GetCanvasItem(), new(0, 0, b.Size.X, 2));
             var inside = Ui.Col(3, Ui.Icon(icon, 20, on ? Look.Gold2 : Look.Muted), Ui.Text(name, on ? Look.Gold2 : Look.Muted, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
             inside.Alignment = BoxContainer.AlignmentMode.Center;
             Ui.Quiet(inside);

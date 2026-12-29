@@ -41,6 +41,7 @@ public static class Rooms
                 Welcome = body;
                 // A room that is shown is joined again after a break. The duel does that for its own.
                 if (Route.Now is Lobby { Parts: [var shown, ..] } && Known.ContainsKey(shown)) _ = Again(shown);
+                else if (Sitting is { None: false } own) _ = Again(own["roomId"].Str);
                 Stale?.Invoke();
                 break;
             case "room.state": Put(body); break;
@@ -55,8 +56,39 @@ public static class Rooms
     static async Task Again(string id)
     {
         try { Put(await Play.Ask("room.join", new Body { ["roomId"] = id, ["watch"] = Watching.Contains(id), ["password"] = Passwords.GetValueOrDefault(id) })); }
+        catch (ApiError e) when (e.Code != "offline" && Get(id) is { None: false } had && Alone(had)) { await Anew(id, had); }
         catch (ApiError e) when (e.Code != "offline") { Drop(id); App.Say(e.Message, true); Stale?.Invoke(); }
         catch (ApiError) { }
+    }
+
+    /// <summary>Nobody but this player, and perhaps a bot, waits in this lobby.</summary>
+    static bool Alone(J room) => room["phase"].Str == "waiting" && room["hostId"].Str == Me && Seated(room) && room["seats"].All(s => s["name"].Str == "" || s["bot"].Bool || s["playerId"].Str == Me) && room["spectators"].Count == 0;
+
+    /// <summary>The server closes a lobby when the only player's line breaks, as when a phone shows another app for a while: the same one is opened again.</summary>
+    static async Task Anew(string id, J had)
+    {
+        var password = Passwords.GetValueOrDefault(id, "");
+        var shown = Route.Now is Lobby { Parts: [var at, ..] } && at == id;
+        try
+        {
+            var bot = had["seats"].FirstOrDefault(s => s["bot"].Bool)["name"].Str;
+            var made = await Play.Ask("room.create", new Body
+            {
+                ["keepLobby"] = true, ["gameId"] = had["gameId"].Str, ["formatId"] = had["formatId"].Str, ["open"] = had["open"].Bool, ["botId"] = bot == "" ? null : Bots(had["gameId"].Str).FirstOrDefault(b => b.Name == bot).Id,
+                ["password"] = password == "" ? null : password, ["name"] = had["name"].Str is { Length: > 0 } name ? name : null, ["watchers"] = had["watchers"].Or("anyone")
+            });
+            var now = made["roomId"].Str;
+            var rules = new Body { ["roomId"] = now, ["formatId"] = had["formatId"].Str, ["games"] = Games(had) };
+            if (!had["turnTime"].None) rules["turnTime"] = had["turnTime"].Int;
+            if (!had["delay"].None) rules["delay"] = had["delay"].Int;
+            try { made = await Play.Ask("room.configure", rules); } catch (ApiError) { }
+            Drop(id);
+            Made(made["roomId"].Str == now ? made : Get(now) is { None: false } known ? known : made, password);
+            if (shown && Route.Now is Lobby { Parts: [var still, ..] } && still == id) Route.Go($"/{had["gameId"].Str}/lobby/{now}");
+            foreach (var n in had["invited"]) try { await Invite(now, n.Str); } catch (ApiError) { }
+        }
+        catch (ApiError e) { Drop(id); if (e.Code != "offline") App.Say(e.Message, true); }
+        Stale?.Invoke();
     }
 
     static void Put(J room)

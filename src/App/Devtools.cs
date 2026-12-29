@@ -13,6 +13,24 @@ static class Devtools
     /// <summary>The same on the machine that pictures are made on: it has no graphics card, but they should show what a player sees.</summary>
     public static bool Pictures => On && OS.GetName() == "Linux";
 
+    static CanvasLayer? _keys;
+    /// <summary>A grey keyboard, and with --safe the notch and the home bar, over everything.</summary>
+    static void Keys(float high)
+    {
+        App.KeyboardTry = high;
+        _keys?.QueueFree();
+        App.It.AddChild(_keys = new() { Layer = 120 });
+        var on = new Control { MouseFilter = Control.MouseFilterEnum.Ignore, Size = App.It.Size };
+        _keys.AddChild(on);
+        on.Draw += () =>
+        {
+            var (l, t, _, b) = App.Safe;
+            if (high > 0) on.DrawRect(new(0, on.Size.Y - high, on.Size.X, high), new(.45f, .47f, .5f, .92f));
+            if (l > 0) on.DrawRect(new(12, on.Size.Y / 2 - 62, 36, 124), Colors.Black); else if (t > 30) on.DrawRect(new(on.Size.X / 2 - 62, 12, 124, 36), Colors.Black);
+            if (b > 0) on.DrawRect(new(on.Size.X / 2 - 70, on.Size.Y - 13, 140, 5), Colors.Red);
+        };
+    }
+
     public static async void Start(App app)
     {
         var args = OS.GetCmdlineUserArgs();
@@ -71,12 +89,14 @@ static class Devtools
                     await Wait(.3);
                     break;
                 case "drag": // drag X Y X2 Y2 [seconds held first]
+                case "turn": // the same with the right button
                     Vector2 a = new Vector2(N(1), N(2)) * App.Scale, z = new Vector2(N(3), N(4)) * App.Scale;
-                    void Mouse(Vector2 at, bool down) { Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = down, ButtonMask = down ? MouseButtonMask.Left : 0 }); }
+                    var right = w[0] == "turn";
+                    void Mouse(Vector2 at, bool down) { Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = right ? MouseButton.Right : MouseButton.Left, Pressed = down, ButtonMask = !down ? 0 : right ? MouseButtonMask.Right : MouseButtonMask.Left }); }
                     Input.WarpMouse(a);
                     Mouse(a, true);
                     await Wait(w.Length > 5 ? N(5) : .05);
-                    for (var i = 1; i <= 12; i++) { var p = a.Lerp(z, i / 12f); Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = (z - a) / 12, ButtonMask = MouseButtonMask.Left }); await Wait(.03); }
+                    for (var i = 1; i <= 12; i++) { var p = a.Lerp(z, i / 12f); Input.ParseInputEvent(new InputEventMouseMotion { Position = p, GlobalPosition = p, Relative = (z - a) / 12, ButtonMask = right ? MouseButtonMask.Right : MouseButtonMask.Left }); await Wait(.03); }
                     Mouse(z, false);
                     await Wait(.2);
                     break;
@@ -175,13 +195,53 @@ static class Devtools
                     for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
                     break;
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
+                case "keyboard": Keys(N(1)); await Wait(.6); break; // keyboard POINTS: as if one came up; 0 takes it away
+                case "fields": // fields POINTS NAME: writes in every text field that shows, one after another, with a keyboard this high, and tells which it covers
+                    var all = app.FindChildren("*", "", true, false).OfType<Control>().Where(c => c is LineEdit { Editable: true } or TextEdit { Editable: true } && c.IsVisibleInTree()).ToList();
+                    Keys(N(1));
+                    foreach (var c in all)
+                    {
+                        if (!GodotObject.IsInstanceValid(c) || !c.IsVisibleInTree()) continue;
+                        c.GrabFocus();
+                        await Wait(.7);
+                        if (!GodotObject.IsInstanceValid(c)) { GD.Print("fields ", line[7..], ": a field went away when it was used"); continue; }
+                        var spot = c.GetGlobalRect();
+                        var shows = spot.Position.Y >= App.Safe.T - 1 && Math.Min(spot.End.Y, spot.Position.Y + 40) <= app.Size.Y - N(1) + 1;
+                        var kind = c is LineEdit le ? le.VirtualKeyboardType.ToString() : ((TextEdit)c).VirtualKeyboardEnabled ? "Multiline" : "none";
+                        GD.Print($"fields {(w.Length > 2 ? w[2] : "")} {(c is LineEdit p ? p.PlaceholderText : "area")}: {spot.Position.Y:0} to {spot.End.Y:0} of {app.Size.Y - N(1):0}, up {App.Lift:0}, {kind}{(c.HasFocus() ? "" : ", NOT IN USE")}{(shows ? "" : ", COVERED")}");
+                    }
+                    break;
+                case "clear": // clear NAME: what can be read or tapped but lies under the notch, the island, the home bar or outside the window
+                    var room = App.Clear.Grow(1);
+                    if (App.Phone && !App.Upright) room.Size += new Vector2(0, 8);
+                    var under = 0;
+                    foreach (var c in app.FindChildren("*", "", true, false).OfType<Control>())
+                    {
+                        if (!c.IsVisibleInTree() || !(c is BaseButton or LineEdit or TextEdit || c is Label { Text.Length: > 0 })) continue;
+                        var part = c.GetGlobalRect();
+                        for (var p = c.GetParent(); p is not null; p = p.GetParent()) if (p is Control { ClipContents: true } or ScrollContainer) part = part.Intersection(((Control)p).GetGlobalRect());
+                        if (part.Area < 4 || room.Encloses(part) || c.GetPath().ToString().Contains("Keys")) continue;
+                        if (under++ < 12) GD.Print($"clear {w[1]}: {c.GetClass()} \"{(c is Label l ? l.Text : c is Button t ? t.Text : "").Replace('\n', ' ')}{(c.TooltipText)}\" {part.Position.X:0},{part.Position.Y:0} to {part.End.X:0},{part.End.Y:0} in {c.GetParent()?.GetParent()?.GetType().Name}");
+                    }
+                    GD.Print($"clear {w[1]}: {under} under an edge");
+                    break;
+                case "away": // away SECONDS: as if another app was in front so long
+                    var framesBefore = Engine.GetFramesDrawn();
+                    app.GetTree().Root.PropagateNotification((int)Node.NotificationApplicationPaused);
+                    await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout);
+                    var (frames, was) = (Engine.GetFramesDrawn() - framesBefore, Time.GetTicksMsec());
+                    app.GetTree().Root.PropagateNotification((int)Node.NotificationApplicationResumed);
+                    await Wait(.05);
+                    while (!Play.Open && Time.GetTicksMsec() - was < 10_000) await Wait(.02);
+                    GD.Print($"away {w[1]}: {frames} pictures drawn meanwhile, {(Play.Open ? "connected" : "NOT connected")} after {Time.GetTicksMsec() - was} ms");
+                    break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
                 case "stat": // memory: of the app, of the engine, of .NET (taken from the system / in use), of textures and of all else for drawing
                     if (DisplayServer.GetName() != "headless") { var flat = app.GetViewport().Disable3D; await Draw(1); app.GetViewport().Disable3D = flat; await Draw(1); }
                     static long Mb(double b) => (long)(b / (1 << 20));
                     static double Of(RenderingServer.RenderingInfo k) => RenderingServer.GetRenderingInfo(k);
-                    var all = Device.Memory(); var net = GC.GetGCMemoryInfo().TotalCommittedBytes;
-                    GD.Print($"stat {string.Join(' ', w.Skip(1))}: {Mb(all)} MB, engine {Mb(OS.GetStaticMemoryUsage())}, .NET {Mb(net)} / {Mb(GC.GetTotalMemory(true))}, textures {Mb(Of(RenderingServer.RenderingInfo.TextureMemUsed))}, buffers {Mb(Of(RenderingServer.RenderingInfo.BufferMemUsed))}, held {Mb(Of(RenderingServer.RenderingInfo.VideoMemUsed))}, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+                    var whole = Device.Memory(); var net = GC.GetGCMemoryInfo().TotalCommittedBytes;
+                    GD.Print($"stat {string.Join(' ', w.Skip(1))}: {Mb(whole)} MB, engine {Mb(OS.GetStaticMemoryUsage())}, .NET {Mb(net)} / {Mb(GC.GetTotalMemory(true))}, textures {Mb(Of(RenderingServer.RenderingInfo.TextureMemUsed))}, buffers {Mb(Of(RenderingServer.RenderingInfo.BufferMemUsed))}, held {Mb(Of(RenderingServer.RenderingInfo.VideoMemUsed))}, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
                     break;
                 case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); break; // set quality 0
                 case "fps": // fps SECONDS: draws and tells the speed and the memory
