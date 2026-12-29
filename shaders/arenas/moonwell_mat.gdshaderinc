@@ -91,7 +91,10 @@ void surface(vec3 at, vec3 n, vec2 uv, inout vec3 base, inout vec3 glow, inout f
 	float under = 1. - smoothstep(.055, .15, dot(base, vec3(.3, .6, .1)));
 	// Light that the moving surface gathers on the ground.
 	vec2 drift = vec2(t * .31, t * .22);
-	float a = abs(g_noise(w * 1.5 + drift) - g_noise(w * 1.8 - drift * .9 + 7.)), b = abs(g_noise(w * 3.1 - drift * 1.4 + 3.) - g_noise(w * 2.7 + drift + 11.));
+	float a = abs(g_noise(w * 1.5 + drift) - g_noise(w * 1.8 - drift * .9 + 7.)), b = 1.;
+#ifndef LOW
+	b = abs(g_noise(w * 3.1 - drift * 1.4 + 3.) - g_noise(w * 2.7 + drift + 11.));
+#endif
 	a = 1. - min(1., a * 2.9);
 	b = 1. - min(1., b * 3.2);
 	vec3 net = vec3(.022, .15, .15) * a * a * a + vec3(.03, .16, .17) * b * b * b * b * .8;
@@ -103,7 +106,9 @@ void surface(vec3 at, vec3 n, vec2 uv, inout vec3 base, inout vec3 glow, inout f
 	float ease = .8 * sin(t * .23 + id * 2.1), out_ = .13 * sin(t * .31 + id * 1.7), slope = .13 * .31 * cos(t * .31 + id * 1.7) / .42;
 	vec2 d = vec2(x - ease, l.y - out_ - slope * (x - ease)) * vec2(1., -1.) / (.98 + .16 * fract(id * .61));
 	vec2 e = d + vec2(.03, .13);
+#ifndef LOW
 	if (abs(e.x) < 1. && abs(e.y) < .5) base *= 1. - .5 * koi(e, id, t).a * under * free;
+#endif
 	base += net * free * (.4 + .6 * under);
 	if (abs(d.x) < 1. && abs(d.y) < .5) {
 		vec4 k = koi(d, id, t);

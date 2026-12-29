@@ -23,6 +23,7 @@ public partial class ArenaView : Node3D
     {
         var data = await ArenaData.Load(id, mini);
         var v = new ArenaView { Data = data, Quality = quality };
+        for (var i = 0; i < 4; i++) RenderingServer.GlobalShaderParameterSet("arena_stir_" + i, Vector4.Zero);
         await v.Make();
         return v;
     }
@@ -145,6 +146,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
                     var mesh = quality == 0 && p.Has("low") ? p["low"].Int : p["mesh"].Int;
                     if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
+                    // Medium: woods and boulders away from the table are made of the lighter shapes too.
+                    if (quality == 1 && p["low"].Int > 0 && p["zone"].Str != "near" && n * a.Meshes[mesh].Indices > 12000) mesh = p["low"].Int;
                     if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
                     else root.AddChild(Many(p, m, mesh, n));
                     break;
@@ -374,6 +377,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             var shadows = !plain && !clear && quality > 0 && Shadow(a) is not null;
             if (shadows) say.Add("SHADOWS");
             if (own != "") say.Add("SURFACE");
+            if (own != "" && quality == 0) say.Add("LOW");
             r.Shader = Shaders.Get("paint", (shadows ? "ambient_light_disabled,fog_disabled," : "unshaded,") + cull + (clear ? ",depth_draw_never" : ""), own, [.. say]);
             Light(a, r, plain, quality);
             if (m.Has("emissive")) r.SetShaderParameter("emit", V(m["emissive"]));

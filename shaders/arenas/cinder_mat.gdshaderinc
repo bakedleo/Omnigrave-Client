@@ -40,7 +40,11 @@ void surface(vec3 at, vec3 n, vec2 uv, inout vec3 base, inout vec3 glow, inout f
 	if (free <= 0.) return;
 	// Down in the crack: the same seams, seen further along the eye's way, hotter the deeper they are.
 	vec2 slide = -sight.xy / max(.35 * length(sight), sight.z);
+#ifdef LOW
+	float low = top.x, deep = top.x;
+#else
 	float low = plates(p + slide * .03).x, deep = plates(p + slide * .06).x;
+#endif
 	float wide = .012 + .115 * heat, run = g_noise(p * 3.1 + vec2(t * .5, -t * .37)), breath = .82 + .18 * sin(t * 1.3 + p.x * .9 + p.y * 1.7);
 	float hot = smoothstep(wide * 1.25, wide * .5, low), core = smoothstep(wide * .8, wide * .1, deep) * smoothstep(.3, .62, run);
 	vec3 fire = vec3(.95, .085, .006) * hot + vec3(1.25, .56, .11) * core * hot;
