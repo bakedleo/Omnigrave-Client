@@ -121,7 +121,7 @@ public partial class LobbyDecks : Control
         Container all;
         if (_shape == Shape.Beside)
         {
-            var library = Ui.Panel("Decks", Ui.Col(0, Ui.Pad(search, 10, 10), _list, Ui.Pad(manage.Do(b => b.SizeFlagsHorizontal = SizeFlags.ExpandFill), 10, 10)), _count);
+            var library = Ui.Panel("Decks", Ui.Col(0, Ui.Pad(search, 10, 10), _list, App.It.Size.Y < 500 ? null : Ui.Pad(manage.Do(b => b.SizeFlagsHorizontal = SizeFlags.ExpandFill), 10, 10)), _count);
             library.SizeFlagsHorizontal = SizeFlags.Fill;
             all = Ui.Row(10, library.Wide(Mathf.Clamp(App.It.Size.X * .22f, 200, 320)), _browse.Grow(true));
         }

@@ -101,6 +101,7 @@ public partial class Lobby : Screen
         try { await work(); } catch (ApiError e) { _error = e.Message; }
         _busy = false;
         if (!IsInstanceValid(this) || !_built) return;
+        _decks?.Set(_room["formatId"].Str, Seat["ready"].Bool);
         Foot();
         if (_error != "") Look_();
     }
