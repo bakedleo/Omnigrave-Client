@@ -29,6 +29,8 @@ public partial class CardNode : Node3D
     public float Time, Arc;
     /// <summary>The highest thing on its way.</summary>
     public float Over_;
+    /// <summary>How far its shadow has gone: 1 while the card is only dust.</summary>
+    internal float Faint;
     public bool Flying => Start >= 0;
     // A push of an attack, on top of the pose.
     public Vector3 Push, PushFrom, PushTo;

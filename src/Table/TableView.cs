@@ -547,7 +547,7 @@ public partial class TableView : Node3D
         {
             var c = all[i];
             var at = c.Now.At + c.Push;
-            float high = Math.Max(0, at.Z), blur = .10f + high * .35f + c.Thick * .4f, strong = Math.Clamp(.62f - high * .16f, 0, 1);
+            float high = Math.Max(0, at.Z), blur = .10f + high * .35f + c.Thick * .4f, strong = Math.Clamp(.62f - high * .16f, 0, 1) * (1 - c.Faint);
             var x = c.Now.Turn * Vector3.Right;
             var flat = new Quaternion(Vector3.Back, MathF.Atan2(x.Y, x.X));
             float w = c.Now.Size * Layout.Aspect / 2, h = c.Now.Size / 2;

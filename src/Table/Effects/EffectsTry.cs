@@ -86,7 +86,7 @@ public partial class EffectsTry : Screen
                 case "attack": Put("a1", p => p with { Attacking = true }); Put("b2", p => p with { Defending = true }); laid.Effects.Add(new("attack", "a1", "b2", 1, Tint: tint)); break;
                 case "direct": Put("a1", p => p with { Attacking = true }); laid.Effects.Add(new("attack", "a1", null, 1, Tint: tint)); break;
                 case "battle":
-                    Off("b2"); laid.Moves.Add(new("b2", "G")); laid.Blows.Add(new("a1", "b2")); laid.Effects.AddRange([new("attack", "a1", "b2", 1, Tint: tint), new("destroy", "b2", "G", -1), new("damage", null, null, -1, 1200)]); break;
+                    Off("b2"); laid.Moves.Add(new("b2", "G")); laid.Blows.Add(new("a1", "b2")); laid.Effects.AddRange([new("attack", "a1", "b2", 1, Tint: tint), new("destroy", "b2", "G", -1)]); break;
                 case "blow": laid.Blows.Add(new("b2", null)); laid.Effects.AddRange([new("attack", "b2", null, -1, Tint: tint), new("damage", null, null, 1, 2500)]); break;
                 case "last": laid.Blows.Add(new("a1", null)); laid.Effects.AddRange([new("attack", "a1", null, 1, Tint: tint), new("damage", null, null, -1, 2500), new("finish", Side: -1)]); break;
                 case "board": break;

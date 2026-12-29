@@ -8,7 +8,7 @@ public partial class Effects
     // ---- the pools ----
     Pool? _sparks, _signs, _over, _ribbons, _curtains;
     int _made = -1;
-    IEnumerable<Pool> Pools => _sparks is null ? [] : [_sparks, _signs!, _over!, _ribbons!, _curtains!, _marks!, _arms!];
+    IEnumerable<Pool> Pools => _sparks is null ? [] : [_sparks, _signs!, _over!, _ribbons!, _curtains!, _marks!, _arms!, _swells!];
 
     void Make()
     {
@@ -20,6 +20,7 @@ public partial class Effects
         _over = new(Root, "sign", square, _made == 0 ? 6 : 24, 4);
         _marks = new(Root, "battle", square, _made == 0 ? 4 : 10, -1);
         _arms = new(Root, "battle", square, _made == 0 ? 4 : 16, 5);
+        _swells = new(Root, "swell", Net(_made < 2 ? 40 : 72, _made < 2 ? 10 : 16), _made == 0 ? 3 : 6, 4);
         _curtains = new(Root, "curtain", Pipe(), 4, 4);
         _ribbons = new(Root, "ribbon", Strip(_made == 0 ? 16 : 36), 12, 5);
         _sparks = new(Root, "spark", square, _made switch { 0 => 150, 1 => 520, 2 => 1100, _ => 2000 }, 6);
@@ -32,7 +33,7 @@ public partial class Effects
         foreach (var p in Pools) p.Show(_now + .2f);
         if (_made == 0) return;
         var card = Table.Sheet;
-        foreach (var (shader, mesh) in new[] { ("veil", (Mesh)card), ("ghost", card), ("shards", Broken(Table.Layout.Aspect)), ("lens", new QuadMesh()) })
+        foreach (var (shader, mesh) in new[] { ("veil", (Mesh)card), ("ghost", card), ("shards", Broken(Table.Layout.Aspect)), ("lens", new QuadMesh()), ("solid", Shapes.Of("ball")) })
         {
             var look = new ShaderMaterial { Shader = Shaders.File("table/effects/" + shader) };
             look.SetShaderParameter("life", 1000f);
@@ -40,6 +41,15 @@ public partial class Effects
             Root.AddChild(node);
             _things.Add(new(node, look, _now + .2f, node.QueueFree));
         }
+    }
+
+    // A net of points the shader bends into waves and crowns.
+    static ArrayMesh Net(int n, int m)
+    {
+        var (v, uv, ix) = (new Vector3[(n + 1) * (m + 1)], new Vector2[(n + 1) * (m + 1)], new List<int>());
+        for (var i = 0; i <= n; i++) for (var j = 0; j <= m; j++) { var k = i * (m + 1) + j; uv[k] = new(i / (float)n, j / (float)m); v[k] = new(uv[k].X, uv[k].Y, 0); }
+        for (var i = 0; i < n; i++) for (var j = 0; j < m; j++) { var k = i * (m + 1) + j; ix.AddRange([k, k + m + 1, k + 1, k + 1, k + m + 1, k + m + 2]); }
+        return Mesh_(v, uv, [.. ix]);
     }
 
     static ArrayMesh Strip(int n)
@@ -87,8 +97,8 @@ public partial class Effects
         _sparks!.Add(to - at, new(size, longer, 0), new(high, beside, 2), at, tint, _now + after, life, (int)bit + .83f, Chance.NextSingle());
 
     /// <summary>How a shape shines by itself: petals, splinters and coins are solid.</summary>
-    static float Shine(Bit b) => b switch { Bit.Petal or Bit.Leaf or Bit.Coin or Bit.Smoke or Bit.Page or Bit.Ball => 0, Bit.Splinter => .35f, Bit.Bubble or Bit.Drop => .55f, _ => 1 };
-    static float Large(Bit b) => b switch { Bit.Star => .34f, Bit.Smoke => .7f, Bit.Leaf or Bit.Petal => .24f, Bit.Splinter => .16f, Bit.Drop => .15f, Bit.Bubble => .2f, Bit.Crystal => .26f, Bit.Page => .34f, Bit.Ball => .5f, Bit.Streak => .10f, _ => .2f };
+    static float Shine(Bit b) => b switch { Bit.Petal or Bit.Leaf or Bit.Coin or Bit.Smoke or Bit.Page or Bit.Ball or Bit.Fire => 0, Bit.Splinter => .35f, Bit.Bubble or Bit.Drop => .55f, _ => 1 };
+    static float Large(Bit b) => b switch { Bit.Star => .34f, Bit.Smoke => .7f, Bit.Leaf or Bit.Petal => .24f, Bit.Splinter => .16f, Bit.Drop => .15f, Bit.Bubble => .2f, Bit.Crystal => .26f, Bit.Page => .34f, Bit.Fire => 1, Bit.Ball => .5f, Bit.Streak => .10f, _ => .2f };
     static float Long(Bit b) => b switch { Bit.Streak => .55f, Bit.Drop => .12f, _ => 0 };
 
     // ---- places ----
@@ -176,11 +186,14 @@ public partial class Effects
     }
 
     /// <summary>Light at the edges of the whole picture. `kind`: 0 pain, 1 victory, 2 defeat.</summary>
-    void Lens(int kind, Color tint, float power, float life)
+    /// <summary>This player loses life: the rim of the picture turns into what the arena is made of.</summary>
+    void Hurt(float power, float life) => Lens(10 + Ours.Line, Ours.Main, power, life, Ours.Second);
+
+    void Lens(int kind, Color tint, float power, float life, Color? second = null)
     {
         if (_made == 0) return;
         var look = new ShaderMaterial { Shader = Shaders.File("table/effects/lens"), RenderPriority = 20 };
-        look.SetShaderParameter("birth", _now); look.SetShaderParameter("life", life); look.SetShaderParameter("kind", (float)kind); look.SetShaderParameter("power", power); look.SetShaderParameter("ink", tint);
+        look.SetShaderParameter("birth", _now); look.SetShaderParameter("life", life); look.SetShaderParameter("kind", (float)kind); look.SetShaderParameter("power", power); look.SetShaderParameter("ink", tint); look.SetShaderParameter("second", second ?? tint);
         var node = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new(new(-14, -10, -2), new(28, 20, 12)) };
         Root.AddChild(node);
         _things.Add(new(node, look, _now + life, node.QueueFree));
@@ -279,9 +292,9 @@ public partial class Effects
         void Each()
         {
             var k = Math.Clamp((_now - from) / Math.Max(.05f, At(c.Start + c.Time) - from), 0, 1);
-            look.SetShaderParameter("whole", k * k);
+            look.SetShaderParameter("whole", k * k); c.Faint = 1 - k * k;
         }
         Each();
-        _things.Add(new(c, look, At(c.Start + c.Time) + .02f, () => c.Sheet.MaterialOverride = was, Each));
+        _things.Add(new(c, look, At(c.Start + c.Time) + .02f, () => { c.Sheet.MaterialOverride = was; c.Faint = 0; }, Each));
     }
 }

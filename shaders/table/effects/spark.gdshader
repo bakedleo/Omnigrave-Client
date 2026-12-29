@@ -43,7 +43,7 @@ void vertex() {
 			go = v * (6. * u * (1. - u)) / life + vec3(0., pull * cos(3.14159 * k) * 3.14, 0.);
 		}
 		vec3 eye = (VIEW_MATRIX * vec4(p, 1.)).xyz, dir = mat3(VIEW_MATRIX) * go;
-		float beat = kind == 1. ? sin(3.14159 * min(1., u * 1.1 + .1)) * (.75 + .25 * sin(t * 26. + chance * 40.)) : kind == 9. ? .5 + 1.1 * sqrt(u) : min(1., u * 9. + .4) * (1. - .35 * u);
+		float beat = kind == 1. ? sin(3.14159 * min(1., u * 1.1 + .1)) * (.75 + .25 * sin(t * 26. + chance * 40.)) : kind == 9. ? .5 + 1.1 * sqrt(u) : kind == 13. ? .45 + .85 * sqrt(u) : min(1., u * 9. + .4) * (1. - .35 * u);
 		vec2 q = at * size * beat * .5;
 		if (longer > 0.) {
 			vec2 d = dir.xy; float l = length(d);
@@ -55,7 +55,7 @@ void vertex() {
 			if (kind == 3. || kind == 4. || kind == 6. || kind == 5. || kind == 11.) q.x *= .3 + .7 * abs(cos(t * 6. + chance * 30.));
 			q = turned(kind == 1. ? chance * .8 : chance * 6.28 + spin * t) * q;
 		}
-		VERTEX = eye + vec3(q, 0.);
+		VERTEX = nearer(eye + vec3(q, 0.), size * (kind == 9. || kind == 13. ? .75 : .5) * max(1., beat));
 	}
 }
 
@@ -63,7 +63,7 @@ float seg(vec2 p, vec2 a, vec2 b) { vec2 d = b - a, q = p - a; return length(q -
 
 void fragment() {
 	vec2 p = at;
-	float r = length(p), kind = more.x, u = more.z, a = 0., hot = 0., tone = 1.;
+	float r = length(p), kind = more.x, u = more.z, a = 0., hot = 0., tone = 1.; vec3 smoke = vec3(0.); bool burns = false;
 	if (kind < .5) { a = pow(max(0., 1. - r), 2.2); hot = smoothstep(.4, 0., r) * .8; }                                     // glow
 	else if (kind < 1.5) {                                                                                                  // star
 		vec2 q = abs(p);
@@ -89,25 +89,33 @@ void fragment() {
 	}
 	else if (kind < 8.5) { a = .12 * step(r, .9) + .8 * smoothstep(.16, .02, abs(r - .84)); a = max(a, smoothstep(.2, .1, length(p - vec2(-.34, .36)))); hot = .5; } // bubble
 	else if (kind < 9.5) {                                                                                                  // smoke
-		float n = clouds(p * 1.7 + more.w * 31. + vec2(0., u));
-		a = smoothstep(1., .1, r + (n - .5) * .7) * .55 * smoothstep(0., .15, u); tone = .7 + .5 * n;
+		float n = clouds(p * 1.5 + more.w * 31. + vec2(0., u)), full = sqrt(max(0., 1. - r * r)); vec3 round_ = normalize(vec3(p + (n - .5) * 1.4, full + .25));
+		a = smoothstep(1., .15, r + (n - .5) * .8) * .55 * smoothstep(0., .15, u); tone = .55 + .75 * smoothstep(-.4, .9, dot(round_, vec3(-.45, .65, .6)));
 	}
 	else if (kind > 10.5 && kind < 11.5) {                                                                                  // a page of a book
 		vec2 q = abs(p); a = smoothstep(.02, -.02, max(q.x - .66, q.y - .9));
 		tone = .86 + .14 * p.y - .42 * smoothstep(.05, .02, abs(fract(p.y * 4.5) - .5) - .06) * step(q.x, .46) * step(q.y, .72) - .3 * smoothstep(.58, .66, q.x);
 	}
-	else if (kind > 11.5) {                                                                                                 // a cannon's ball
+	else if (kind > 11.5 && kind < 12.5) {                                                                                                 // a cannon's ball
 		a = smoothstep(.98, .92, r); tone = .55 + 1.6 * smoothstep(.75, .0, length(p - vec2(-.32, .38))) + .5 * smoothstep(.75, 1., r) * smoothstep(.2, -1., p.y);
+	}
+	else if (kind > 12.5) {                                                                                                 // fire that turns into smoke
+		float n = clouds(p * 1.35 + more.w * 37. + vec2(0., -u * 1.4)), n2 = clouds(p * 3.1 + more.w * 17. - u), full = sqrt(max(0., 1. - r * r)); vec3 round_ = normalize(vec3(p + (n2 - .5) * 1.7, full + .2));
+		float lum = smoothstep(-.35, .95, dot(round_, vec3(-.45, .65, .6))), heat = 1.35 - u * 3.1 - r * .75 + (n - .5) * 2.1;
+		vec3 fire = mix(ink.rgb * vec3(.75, .42, .35), mix(ink.rgb * 1.25, vec3(1., .88, .52) * 1.3, smoothstep(.62, 1.15, heat)), smoothstep(.22, .62, heat));
+		smoke = mix(mix(vec3(.018, .016, .020), vec3(.20, .18, .19), lum), fire, smoothstep(.08, .34, heat));
+		a = smoothstep(1., .30, r + (n - .5) * 1.1) * mix(.62, .95, smoothstep(.1, .6, heat)); burns = true;
 	}
 	else {                                                                                                                  // ice, a crystal
 		float s = 3.14159 / 3., w = atan(p.y, p.x); w = abs(mod(w + s * .5, s) - s * .5);
 		vec2 q = vec2(cos(w), sin(w)) * r;
 		a = smoothstep(.09, .03, q.y) * step(r, .95); a = max(a, smoothstep(.09, .03, seg(q, vec2(.5, 0.), vec2(.72, .22)))); hot = .4;
 	}
-	float gone = kind > 8.5 && kind < 9.5 ? (1. - u) * (1. - u) : min(1., (1. - u) * 2.6);
+	float gone = kind > 12.5 ? smoothstep(1., .35, u) : kind > 8.5 && kind < 9.5 ? (1. - u) * (1. - u) : min(1., (1. - u) * 2.6);
 	a *= gone * ink.a;
 	vec3 c = ink.rgb * tone;
 	c = mix(c, vec3(1.) * max(max(c.r, c.g), max(c.b, .8)), hot * more.y);
 	ALBEDO = c * a * (1. + more.y * .5);
 	ALPHA = a * (1. - more.y);
+	if (burns) { ALBEDO = smoke * a; ALPHA = a; }
 }

@@ -25,6 +25,7 @@ void vertex() {
 		else p = MODEL_MATRIX[3].xyz + INV_VIEW_MATRIX[0].xyz * at.x * reach.x + INV_VIEW_MATRIX[1].xyz * at.y * reach.y;
 		lies = vec2(p.x, -p.z);
 		VERTEX = (VIEW_MATRIX * vec4(p, 1.)).xyz;
+		if (kind > 29.5) VERTEX = nearer(VERTEX, max(reach.x, reach.y) * .8);
 	}
 }
 
