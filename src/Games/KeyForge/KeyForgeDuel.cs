@@ -267,15 +267,15 @@ sealed class KeyForgeDuel : DuelGame
     // ---- plates and phases ----
     readonly Dictionary<int, Plate> _plates = [];
     object? _landed;
-    public override Control? OwnPlate(int seat, bool flat, bool away)
+    public override Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs)
     {
         if (Duel.Board is null) return null;
         if (!_plates.TryGetValue(seat, out var plate) || !GodotObject.IsInstanceValid(plate) || !plate.IsInsideTree())
         {
-            _plates[seat] = plate = new Plate(flat);
+            _plates[seat] = plate = new Plate(flat, Duel.Form == "tall");
             plate.Looked += id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id));
         }
-        plate.Show(B.Sides[seat], B, Duel.SeatName(seat), away, Duel.TurnSeat == seat, Duel.TurnSeat == seat ? B.House : "", Settings.Motion ? AemberFlight.Landing(S.Gems, seat) : 0);
+        plate.Show(B.Sides[seat], B, Duel.SeatName(seat), away, time, runs, Duel.TurnSeat == seat, Duel.TurnSeat == seat ? B.House : "", Settings.Motion ? AemberFlight.Landing(S.Gems, seat) : 0);
         return plate;
     }
 
@@ -284,7 +284,8 @@ sealed class KeyForgeDuel : DuelGame
     public override Action? EndTurn { get { if (Duel.Board is null) return null; Sort(); return _ask?.End is { } end && Prompt?.Options.Find(o => o.Id == end.Id) is { } o ? () => Duel.Confirmed(Settings.ConfirmPhase, "End Your Turn?", "End Turn", o) : null; } }
 
     // ---- the rail ----
-    public override float RailWide(float w) => Math.Clamp(w * .175f, 248, 340);
+    public override bool Sides => false;
+    public override float RailWide(float w) => Math.Clamp(w * .175f, App.Touch ? 266 : 248, 340);
     public override Control? Section()
     {
         if (Duel.Board is null || B.Effects.Count == 0) return null;

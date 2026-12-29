@@ -77,6 +77,9 @@ public partial class DuelScreen
         _question.AnchorLeft = _question.AnchorRight = _question.AnchorTop = _question.AnchorBottom = 1;
         _question.OffsetRight = _question.OffsetLeft = _question.OffsetBottom = _question.OffsetTop = -12;
         _question.GrowHorizontal = _question.GrowVertical = GrowDirection.Begin;
+        // Words that wrap know their height only once they have a width: the panel closes up again then.
+        var asks = _question;
+        asks.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(asks)) asks.ResetSize(); }).CallDeferred();
         _hud.AddChild(_question);
         // Its words wrap once it has its width; then it is as low as they need.
         _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
@@ -191,7 +194,7 @@ public partial class DuelScreen
         var seat = i == 0 ? Me : 1 - Me;
         var phone = _form is "tall" or "low";
         var turn = TurnSeat == seat;
-        var own = Rules.OwnPlate(seat, phone, Away(seat));
+        var own = Rules.OwnPlate(seat, phone, Away(seat), Over is null && Left(seat) is { } time ? $"{time / 60}:{time % 60:00}" : "", _runs[seat]);
         if (own is null || own.GetParent() != col) { if (own?.GetParent() is { } was) was.RemoveChild(own); col.Clear(); if (own is not null) col.AddChild(own); }
         if (_plateBoxes[i]!.GetThemeStylebox("panel") is CutBox cut) { cut.Lit = turn; _plateBoxes[i]!.QueueRedraw(); }
         else _plateBoxes[i]!.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Look.Pn, BorderColor = turn ? Look.Gold2 : Look.Line, BorderWidthLeft = turn ? 4 : 0, BorderWidthTop = turn ? 0 : i == 0 ? 1 : 0, BorderWidthBottom = !turn && i == 1 ? 1 : 0 });

@@ -82,11 +82,12 @@ public static class Art
 
     public static Texture2D? Had(string path) => Known.TryGetValue(path, out var w) && w.GetRef().AsGodotObject() is Texture2D t ? t : null;
 
+    /// <summary>Gives a picture that the app drew itself a path, for parts that take only a path. Whoever made it holds on to it.</summary>
+    public static void Name(string path, Texture2D made) => Known[path] = GodotObject.WeakRef(made);
+
     /// <summary>Pictures a game makes from one of the server's: "PATH#NAME" is what the maker with that name turns PATH's picture into. It gets the path and the picture.</summary>
     public static readonly Dictionary<string, Func<string, Image, Task<Image>>> Dressed = [];
 
-    /// <summary>Gives a picture that the app drew itself a path, for parts that take only a path. Whoever made it holds on to it.</summary>
-    public static void Name(string path, Texture2D made) => Known[path] = GodotObject.WeakRef(made);
 
     static async Task<Texture2D?> Load(string asked)
     {

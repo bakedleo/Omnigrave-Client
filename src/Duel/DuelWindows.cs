@@ -197,16 +197,29 @@ public partial class DuelScreen
 
     // Between two games of a match the side deck screen takes the duel's place.
     SideBoard? _side;
+    DuelNext? _again;
     void Siding(bool on)
     {
-        if (!on) { if (_side is not null && IsInstanceValid(_side)) _side.QueueFree(); _side = null; return; }
-        if (_side is not null && IsInstanceValid(_side)) { _side.Room(_state, Me); return; }
-        var first = Zones.From(FirstDeck);
-        _side = new SideBoard(Game, first, first)
+        if (!on)
         {
-            Go = (deck, goFirst) => Omnigrave.Play.Ask("room.ready", new Body { ["roomId"] = Room, ["deckName"] = "", ["deck"] = deck, ["errata"] = Settings.More.GetValueOrDefault("errata", "on"), ["goFirst"] = goFirst }),
-            Unready = () => Omnigrave.Play.Ask("room.unready", Here), Surrender = Surrender
-        };
+            if (_side is not null && IsInstanceValid(_side)) _side.QueueFree();
+            if (_again is not null && IsInstanceValid(_again)) _again.QueueFree();
+            (_side, _again) = (null, null);
+            return;
+        }
+        if (_side is not null && IsInstanceValid(_side)) { _side.Room(_state, Me); return; }
+        if (_again is not null && IsInstanceValid(_again)) { _again.Room(_state, Me); return; }
+        var first = Zones.From(FirstDeck);
+        Task Ready(Zones deck, bool? goFirst) => Omnigrave.Play.Ask("room.ready", new Body { ["roomId"] = Room, ["deckName"] = "", ["deck"] = deck, ["errata"] = Settings.More.GetValueOrDefault("errata", "on"), ["goFirst"] = goFirst });
+        Task Back() => Omnigrave.Play.Ask("room.unready", Here);
+        if (!Rules.Sides)
+        {
+            _again = new DuelNext { Go = goFirst => Ready(first, goFirst), Unready = Back, Surrender = Surrender };
+            _again.Room(_state, Me);
+            AddChild(_again.Fill());
+            return;
+        }
+        _side = LobbySide.Between(this);
         _side.Room(_state, Me);
         AddChild(_side.Fill());
     }

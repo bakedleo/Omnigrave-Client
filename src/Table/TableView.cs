@@ -24,6 +24,8 @@ public partial class TableView : Node3D
     /// <summary>The own hand is only looked at: cards have no lift and no drag.</summary>
     public bool Still;
 
+    /// <summary>A blow of the newest board has yet to land.</summary>
+    internal bool Striking => _laid.Blows.Count > 0 && Settings.Motion;
     internal ArrayMesh Sheet = null!;
     internal QuadMesh GlowSheet = null!;
     internal ShaderMaterial GlowLook = null!;
@@ -134,7 +136,9 @@ public partial class TableView : Node3D
     public static float TravelTime(int n) => n == 0 ? 0 : (n - 1) * Gap(n) + Flight + Far;
     public const float PushTime = 280, StrikeTime = 350, TurnTime = 260;
     static bool Moving => Settings.Motion;
-    static double Now => Time.GetTicksUsec() / 1000.0 * Settings.Speed;
+    /// <summary>The table's own time in milliseconds. `Frozen` stops it for pictures (see EffectsTry).</summary>
+    internal static double Now => Frozen ?? Time.GetTicksUsec() / 1000.0 * Settings.Speed;
+    internal static double? Frozen;
 
     /// <summary>Lays a board. Cards that moved fly, the rest closes up.</summary>
     public void Lay(Laid next)
@@ -225,7 +229,12 @@ public partial class TableView : Node3D
         Names(next);
         Mats(next);
         Frames();
-        if (!next.Fresh) foreach (var fx in next.Effects) Effects.Play(fx, fx.Key is null ? null : _cards.GetValueOrDefault(fx.Key), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
+        if (!next.Fresh)
+        {
+            // What leaves is meant itself, not what lies in its place now.
+            CardNode? Meant(Fx fx) => fx.Key is null ? null : Effects.Leaves(fx) && ghosts.FirstOrDefault(g => g.Move.From == fx.Key).Card is { } gone ? gone : _cards.GetValueOrDefault(fx.Key);
+            foreach (var fx in next.Effects) Effects.Play(fx, Meant(fx), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
+        }
         Stir();
     }
 
@@ -343,7 +352,7 @@ public partial class TableView : Node3D
             // Longer than its place is wide: smaller, so that it keeps off its neighbour.
             var place = Layout.Slots.FirstOrDefault(s => s.Zone == words[i].Zone && !s.Row);
             var wide = l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize;
-            l.Scale = Vector3.One * (place is null || wide <= 0 ? 1 : Math.Min(1, (place.W + .24f) / wide));
+            l.Scale = Vector3.One * (place is null || wide <= 0 ? 1 : Math.Min(1, (place.W + .08f) / wide));
             l.Position = Spot(words[i])!.Value;
         }
         Vector3? Spot(ZoneName n)
@@ -385,6 +394,8 @@ public partial class TableView : Node3D
     {
         if (!IsInsideTree() && _frames is null) return;
         _slots = [.. Layout.Slots, .. Layout.Gaps(_laid.Pieces, _laid.Open)];
+        _gap = _aim is { Gap: true } a && !_slots.Contains(a);
+        if (_gap) _slots.Add(_aim!);
         var m = _frames.Multimesh;
         m.InstanceCount = _slots.Count;
         for (var i = 0; i < _slots.Count; i++)
@@ -399,10 +410,12 @@ public partial class TableView : Node3D
     {
         var spots = _held is not null && Drops is { } d ? d.GetValueOrDefault(_held.Key) ?? [] : _laid.Open;
         // A row that a dragged card may go into lights up as a whole.
-        if (s.Row && _held is not null) return _aim is { Gap: true } a && a.Zone == s.Zone && a.Side == s.Side ? 2 : spots.Any(o => o.Zone == s.Zone && o.Side == s.Side && o.On is null) ? 1 : 0;
+        if (s.Row && _held is not null) return spots.Any(o => o.Zone == s.Zone && o.Side == s.Side && o.On is null) ? 1 : 0;
         return s == _aim ? 2 : spots.Any(s.Is) ? 1 : 0;
     }
-    void Lit() { for (var i = 0; i < _slots.Count; i++) { var s = _slots[i]; _frames.Multimesh.SetInstanceCustomData(i, new(s.W, s.H, State(s), s.Row ? 2 : s.Mark ? 1 : 0)); } }
+    /// <summary>The place in a flow row that the dragged card would take is drawn too.</summary>
+    bool _gap;
+    void Lit() { if (_aim is { Gap: true } a && !_slots.Contains(a) || _gap && _aim is not { Gap: true }) { Frames(); return; } for (var i = 0; i < _slots.Count; i++) { var s = _slots[i]; _frames.Multimesh.SetInstanceCustomData(i, new(s.W, s.H, State(s), s.Row ? 2 : s.Mark ? 1 : 0)); } }
 
     // ---- each frame ----
     static float Ease(float k) => k * k * (3 - 2 * k);
@@ -555,6 +568,11 @@ public partial class TableView : Node3D
         foreach (var p in q) r = r.Expand(p);
         return r;
     }
+    /// <summary>The cards that can be used now, for scripts that play.</summary>
+    public IEnumerable<string> ReadyKeys => _cards.Values.Where(c => c.Piece.Ready).Select(c => c.Key);
+    /// <summary>Where a place shows in the window.</summary>
+    public Vector2? WhereOnScreen(Spot s) => s.On is { } key ? Anchor(key)?.GetCenter()
+        : (s.Zone == "table" ? Layout.OwnSide : Layout.Slots.FirstOrDefault(x => x.Index >= 0 && x.Is(s)) ?? Layout.Gaps(_laid.Pieces, [s]).FirstOrDefault()) is { } at ? OnScreen(at.X, at.Y) : null;
     public Vector2 OnScreen(float x, float y, float z = 0) => Eye.OnScreen(new(x, y, z));
 
     Vector2[] Corners(Pose p)

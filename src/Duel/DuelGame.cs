@@ -93,8 +93,8 @@ public abstract class DuelGame
     public virtual string LifeName => "LP";
     /// <summary>Below the life in a player's plate. Return true when the game fills the whole plate itself, life included.</summary>
     public virtual bool Plate(int seat, VBoxContainer box) => false;
-    /// <summary>A plate that stays between paints, for one with motion of its own: the whole of it, name included. The game keeps it and brings it up to date here.</summary>
-    public virtual Control? OwnPlate(int seat, bool flat, bool away) => null;
+    /// <summary>A plate that stays between paints, for one with motion of its own: the whole of it, name included. The game keeps it and brings it up to date here. `time`: what is left on the clock, or empty.</summary>
+    public virtual Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs) => null;
     /// <summary>Whose turn it is and which one, for a game whose steps go through several.</summary>
     public virtual int TurnSeat => Duel.View["turnSeat"].IntOr(-1);
     public virtual int Turn => Duel.View["turn"].Int;
@@ -104,6 +104,8 @@ public abstract class DuelGame
     public virtual bool Quiet => false;
     /// <summary>What the question panel holds while a question is open.</summary>
     public virtual void Question(VBoxContainer box) { }
+    /// <summary>The game has a side deck: cards change places between two games of a match.</summary>
+    public virtual bool Sides => true;
     /// <summary>The rail's width for a window `w` wide.</summary>
     public virtual float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
     /// <summary>The previewed card: picture, name, line, text. `box` scrolls.</summary>
