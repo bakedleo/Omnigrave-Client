@@ -189,7 +189,7 @@ public partial class LobbyDecks : Control
     int _chosen = -1;
     void List()
     {
-        var shown = _decks.OrderBy(d => !Fits(d)).Where(d => $"{d.Name} {d.Data["line"].Str}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+        var shown = _decks.OrderBy(d => !Fits(d)).Where(d => $"{d.Name} {Games.For(_game).DeckLine(d.Data)}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
         _count.Text = _decks.Count(Fits).ToString();
         var synced = _decks.Any(d => d.Source != "");
         List<(Rect2, Func<Control>)> rows = [];
@@ -227,7 +227,7 @@ public partial class LobbyDecks : Control
     Control Row(MyDeck d)
     {
         var (on, why, can) = (d.Id == Selected?.Id, _fit.Why(d), Fits(d));
-        var under = why != "" ? why : d.Source != "" ? "Synced · " + d.Source : d.Data["line"].Str is { Length: > 0 } line ? line : d.Zones.Cards + " cards";
+        var under = why != "" ? why : d.Source != "" ? "Synced · " + d.Source : Games.For(_game).DeckLine(d.Data) is { Length: > 0 } line ? line : d.Zones.Cards + " cards";
         var words = Ui.Col(1, _shape == Shape.Beside ? Ui.Text(d.Name, on ? Look.Gold2 : null, 13, 700, true) : TwoLines(d.Name, on ? Look.Gold2 : null, 700, d.Source != "" || why != "" ? 1 : 2),
             _shape == Shape.Beside || d.Source != "" || why != "" ? Ui.Text(under, Look.Muted, 12, 500, true) : null).Grow().Middle();
         var row = Ui.Item(Ui.Row(10, Cover(d, _shape == Shape.Beside ? 32 : 28), words, on ? Ui.Icon("check", 15, Look.Gold) : null), () => { if (!_locked && Fits(d)) Choose(d); }, on);
@@ -358,10 +358,10 @@ public partial class LobbyDecks : Control
         }
         Label Middle(Label l) { l.HorizontalAlignment = HorizontalAlignment.Center; return l; }
         _detail.AddChild(Middle(Ui.Lines(card["name"].Or(_focus), null, 15, 700)));
-        _detail.AddChild(Middle(Ui.Lines(string.Join(" · ", new[] { card["type"].Str, card["id"].Or(_focus) }.Where(x => x != "")), Look.Muted)));
+        _detail.AddChild(Middle(Ui.Lines(Games.For(_game).CardLine(card), Look.Muted)));
         var stats = string.Join("   ", new[] { card["atk"].Str is { Length: > 0 } a ? "ATK " + a : "", card["def"].Str is { Length: > 0 } df ? "DEF " + df : "" }.Where(x => x != ""));
         if (stats != "") _detail.AddChild(Middle(Ui.Lines(stats, null, 12, 700)));
-        if (card["text"].Str is { Length: > 0 } text) _detail.AddChild(new LobbyText(_game, text));
+        if (card["text"].Str is { Length: > 0 } text) _detail.AddChild(Games.For(_game).CardWords(text) ?? new LobbyText(_game, text));
     }
 
     /// <summary>One card, as large as the screen allows. A press closes it.</summary>
