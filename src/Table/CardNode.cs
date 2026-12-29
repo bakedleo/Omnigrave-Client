@@ -147,14 +147,16 @@ public partial class CardNode : Node3D
     {
         if (on && Piece.Name != "")
         {
-            _name ??= Word(.075f, Look.Far("inter", 700), new("e6e9f0"), .0f);
+            _name ??= Word(.075f, Look.Far("cinzel", 700), new("f0cf86"), .0f);
             _name.Text = Piece.Name;
             // A long word gets smaller letters instead of a break.
-            var (room, most) = (_table.Layout.Aspect * .86f, Piece.Name.Split(' ', '-').Max(w => _name.Font.GetStringSize(w + "-", fontSize: _name.FontSize).X));
+            var (room, most) = (_table.Layout.Aspect * .8f, Piece.Name.Split(' ', '-').Max(w => _name.Font.GetStringSize(w + "-", fontSize: _name.FontSize).X));
             _name.PixelSize = Math.Min(.075f / _name.FontSize * 1.36f, room / most);
             _name.Width = room / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _name.Position = new(0, 0, Thick + .003f);
+            // At the head of the card, as on a printed one.
+            _name.VerticalAlignment = VerticalAlignment.Top;
+            _name.Position = new(0, .41f, Thick + .003f);
             _name.Visible = true;
         }
         else if (_name is not null) _name.Visible = false;
@@ -194,9 +196,9 @@ public partial class CardNode : Node3D
         var p = Piece;
         var cut = p.Engraved || _table.Layout.Zones.GetValueOrDefault(p.Zone)?.Pile == true;
         if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
-        Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this, cut));
+        Say(ref _title, p.Zone == "hand" ? "" : p.Title.Replace(" / ", "/"), () => _table.Words(this, cut));
         Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Felt("red2").Lightened(.15f); return l; });
-        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("   ", p.Marks), () => _table.Words(this, false, .15f));
+        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("   ", p.Marks), () => _table.Words(this, false, .14f));
         Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.Felt("gold-hi"), .34f));
         Say(ref _note, p.Note, () => Word(.15f, Look.Far("inter", 700), Colors.White, .34f));
         if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Felt("green").Lightened(.3f) : p.NoteTone < 0 ? Look.Felt("red2").Lightened(.2f) : Colors.White;
