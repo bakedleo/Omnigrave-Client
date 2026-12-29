@@ -27,13 +27,22 @@ static class Backstage
         app.AddChild(stage);
         try
         {
-            var room = 0;
+            var (room, began) = (0, Engine.GetProcessFrames());
+            Stages.Tell("arena", $"{things.Count} parts, {things.Select(Look).Distinct().Count()} looks");
+            // As many at once as the device takes without a slower frame.
+            var (many, looks, first, quick, at) = (6, 1, 0, double.MaxValue, System.Diagnostics.Stopwatch.GetTimestamp());
             foreach (var t in things)
             {
-                if (Look(t) is { } look && Seen.Add(look.GetInstanceId()) || ++room > 6)
+                var news = Look(t) is { } look && Seen.Add(look.GetInstanceId());
+                if (news) first++;
+                if (first > looks || ++room > many)
                 {
-                    room = 0;
                     if (!await Frame(app, v)) return;
+                    var took = System.Diagnostics.Stopwatch.GetElapsedTime(at).TotalMilliseconds;
+                    at = System.Diagnostics.Stopwatch.GetTimestamp();
+                    quick = Math.Min(quick, took);
+                    (many, looks) = took < quick * 1.5 + 4 ? (Math.Min(many * 2, 48), Math.Min(looks + 1, 4)) : (6, 1);
+                    (room, first) = (1, news ? 1 : 0);
                 }
                 t.Visible = true;
             }
@@ -43,6 +52,7 @@ static class Backstage
                 foreach (var t in Table()) { stage.AddChild(t); if (!await Frame(app, v)) return; }
             }
             for (var i = 0; i < 3; i++) if (!await Frame(app, v)) return;
+            Stages.Tell("arena", $"drawn once in {Engine.GetProcessFrames() - began} frames");
         }
         finally
         {

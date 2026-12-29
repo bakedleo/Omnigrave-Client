@@ -6,10 +6,11 @@ namespace Omnigrave.Screens;
 public partial class CoinFlip : ColorRect
 {
     /// <summary>Seconds the coin is in the air, and the result can be read.</summary>
-    const double Air = 1.5, Read = 1.7, Longest = 30, Settling = 3;
+    const double Air = 1.5, Read = 1.7, Longest = 30, Settling = 2;
     static CoinFlip? _now;
     readonly J _flip;
     readonly bool _asks;
+    long _tick;
     double _time, _waited, _stood;
     readonly Queue<double> _frames = [];
     bool _thrown;
@@ -18,20 +19,39 @@ public partial class CoinFlip : ColorRect
     Label[] _names = [];
     Control _pick = null!;
     Coin _coin = null!;
+    Control _panel = null!;
+    Control? _loads;
 
-    public static void Start() { Play.Got += (type, body) => { if (type == "room.flip") Show(body); }; Rooms.Changed += Saw; Rooms.Changed += _ => Near(); Settings.Changed += Near; }
+    public static void Start() { Play.Got += (type, body) => { if (type == "room.flip") Show(body); }; Rooms.Changed += Saw; Rooms.Changed += _ => Near(); Settings.Changed += Near; Route.Moved += Near; }
 
-    /// <summary>In a lobby the arena is made ready, so that it stands when the coin lands.</summary>
+    static bool Playing => !Rooms.Sitting.None || Route.Now is PlayRooms or Lobby;
+    /// <summary>From the Play page on, the arena and what the duel reads first are made ready, so that nobody waits for them later.</summary>
     static void Near()
     {
-        if (!Rooms.Sitting.None) { if (Route.Now is not Duel.DuelScreen) Arenas.ArenaView.Prepare(Settings.Arena, Settings.Mini, Settings.Quality); }
-        else App.It.GetTree().CreateTimer(3).Timeout += () => { if (Rooms.Sitting.None && Route.Now is not Duel.DuelScreen) Arenas.ArenaView.Forget(); };
+        if (Route.Now is null or Duel.DuelScreen) return;
+        if (Playing) { Arenas.ArenaView.Prepare(Settings.Arena, Settings.Mini, Settings.Quality); Stock(Rooms.Sitting["game"].Str is { Length: > 0 } sits ? sits : Route.Now.Game); }
+        else App.It.GetTree().CreateTimer(3).Timeout += () => { if (!Playing && Route.Now is not Duel.DuelScreen) { Arenas.ArenaView.Forget(); _stock = default; } };
+    }
+
+    static (string Game, Texture2D? Back) _stock;
+    /// <summary>The game's cards, its table and the back of its cards.</summary>
+    static async void Stock(string game)
+    {
+        if (_stock.Game == game || Duel.DuelGames.For(game) is not { } rules) return;
+        _stock = (game, null);
+        try
+        {
+            await rules.Load();
+            var back = rules.Back == "" ? null : await Art.Get(rules.Back);
+            if (_stock.Game == game) _stock.Back = back;
+        }
+        catch (ApiError) { if (_stock.Game == game) _stock = default; }
     }
 
     /// <summary>`body`: roomId, winner, names, picks and you, as room.flip has them.</summary>
-    static void Show(J body) { Close(); _until = long.MaxValue; App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
-    /// <summary>For the tools: a coin as if the server had flipped it, stopped at a part of its flight.</summary>
-    public static CoinFlip Try(int winner, double at) { Show(J.Of(new Body { ["roomId"] = "", ["winner"] = winner, ["you"] = 0, ["picks"] = false, ["names"] = new List<string> { "Tester", "Opus" } })); _now!._time = at; _now._thrown = true; _now.ProcessMode = ProcessModeEnum.Disabled; _now.Turn(); return _now; }
+    static void Show(J body) { Stages.Begin("coin"); Close(); _until = long.MaxValue; App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
+    /// <summary>For the tools: a coin as if the server had flipped it, stopped at a part of its flight; less than 0 is the wait before it.</summary>
+    public static CoinFlip Try(int winner, double at) { Show(J.Of(new Body { ["roomId"] = "", ["winner"] = winner, ["you"] = 0, ["picks"] = false, ["names"] = new List<string> { "Tester", "Opus" } })); if (at < 0) { _now!._loads!.Modulate = Colors.White; _now.ProcessMode = ProcessModeEnum.Disabled; return _now; } _now!._time = at; _now._thrown = true; _now._panel.Modulate = Colors.White; _now._loads?.Hide(); _now.ProcessMode = ProcessModeEnum.Disabled; _now.Turn(); return _now; }
     /// <summary>The coin lies over the duel: the table waits with its news.</summary>
     public static bool Open => _now is not null && IsInstanceValid(_now) && !_now.IsQueuedForDeletion();
     /// <summary>The coin is in the air at this moment.</summary>
@@ -64,15 +84,22 @@ public partial class CoinFlip : ColorRect
         _pick.Modulate = Colors.Transparent;
         _pick.Visible = _asks;
         var body = Ui.Pad(Ui.Col(12, Ui.Row(12, _names[0].Grow(), _coin, _names[1].Grow()).High(172), _said, _pick), 20, 8, 20, 18);
-        AddChild(App.Within(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Panel("Coin Flip", body).Wide(Math.Min(400, App.Clear.Size.X - 16)).Middle())));
+        AddChild(_panel = App.Within(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Panel("Coin Flip", body).Wide(Math.Min(400, App.Clear.Size.X - 16)).Middle())));
         if (_flip["done"].Bool || !Settings.Motion || Settings.Calm) (_time, _thrown) = (Air, true);
-        else _said.Text = "Setting Up";
+        else
+        {
+            // The coin comes only when it can be thrown. It is drawn already, so that its first frames don't hold it up.
+            _panel.Modulate = new(1, 1, 1, .004f);
+            _loads = Ui.Panel(null, Ui.Pad(Ui.Text("Loading Arena", null, 17, 600), 28, 18));
+            AddChild(App.Within(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.With(_loads)));
+            _loads.Modulate = Colors.Transparent;
+        }
         _coin.Ready += Turn;
     }
 
     public override void _Process(double delta)
     {
-        if (!_thrown && !Throw(delta)) return;
+        if (!_thrown && !Throw()) return;
         // A slow frame holds the coin up; it doesn't skip its flight.
         _time += Math.Min(delta, .05);
         Turn();
@@ -80,9 +107,15 @@ public partial class CoinFlip : ColorRect
     }
 
     /// <summary>The coin lies ready until the arena stands and the frames come evenly: nothing else is done while it turns.</summary>
-    bool Throw(double delta)
+    bool Throw()
     {
+        // By the clock: the engine tells at most an eighth of a second for a slow frame.
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        var delta = _tick == 0 ? 0 : System.Diagnostics.Stopwatch.GetElapsedTime(_tick, now).TotalSeconds;
+        _tick = now;
         _waited += delta;
+        // A short wait goes by without a word.
+        if (_loads is not null) _loads.Modulate = new(1, 1, 1, (float)Math.Clamp((_waited - .3) * 5, 0, 1));
         // Without a choice the duel opens at once, under the coin; with one the lobby stays until it is made.
         var stands = _flip["picks"].Bool || Route.Now is Duel.DuelScreen ? Route.Now is Duel.DuelScreen d ? d.Stands : Arenas.ArenaView.Ready : false;
         if (stands && _frames.Count == 8) _frames.Dequeue();
@@ -90,8 +123,9 @@ public partial class CoinFlip : ColorRect
         // Even among themselves: a slow device has slow frames all the time, and the lobby's were lighter than the table's.
         var even = _frames.Count == 8 && _frames.Max() < Math.Max(.04, _frames.Min() * 1.6);
         if (!(stands && (even || _stood > Settling)) && _waited < Longest) return false;
-        _said.Text = "";
-        if (Devtools.On) GD.Print($"coin thrown after {_waited:0.00} s, arena {(stands ? "stands" : "missing")}");
+        _loads?.QueueFree();
+        CreateTween().TweenProperty(_panel, "modulate", Colors.White, .15);
+        Stages.Tell("coin", $"thrown, arena {(stands ? "stands" : "missing")},");
         Sound.Play("lift");
         return _thrown = true;
     }

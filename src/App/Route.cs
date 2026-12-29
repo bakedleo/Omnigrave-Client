@@ -99,5 +99,8 @@ public static class Route
         Now = s;
         App.It.Shell.Put(s);
         s.Build();
+        Moved?.Invoke();
     }
+    /// <summary>Another page is open.</summary>
+    public static event Action? Moved;
 }

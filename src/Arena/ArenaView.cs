@@ -50,11 +50,15 @@ public partial class ArenaView : Node3D
 
     static async Task<ArenaView> Raise(string id, bool mini, int quality)
     {
+        Stages.Begin("arena");
         var data = await ArenaData.Load(id, mini);
+        Stages.Tell("arena", "read");
         var v = new ArenaView { Data = data, Quality = quality };
         for (var i = 0; i < 4; i++) RenderingServer.GlobalShaderParameterSet("arena_stir_" + i, Vector4.Zero);
         await v.Make();
+        Stages.Tell("arena", "built");
         await Backstage.Rehearse(v);
+        Stages.Tell("arena", $"{id} ready, quality {quality}");
         return v;
     }
 

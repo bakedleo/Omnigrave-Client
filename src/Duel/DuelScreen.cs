@@ -75,6 +75,7 @@ public partial class DuelScreen : Screen
 
     async void Start()
     {
+        Stages.Begin("duel");
         if (Rules is not { } rules) { App.Say("This game has no table yet."); return; }
         DisplayServer.ScreenSetKeepOn(true);
         Settings.Changed += Changed;
@@ -90,10 +91,12 @@ public partial class DuelScreen : Screen
         try
         {
             await Task.WhenAll(rules.Load(), OpenArena());
+            Stages.Tell("duel", "arena and rules here");
             // The backs are what is seen first.
             if (rules.Back != "") await Art.Get(rules.Back);
             if (!IsInstanceValid(this)) return;
             _ready = true;
+            Stages.Tell("duel", "backs here");
             if (Kept) await Opened();
             else if (Omnigrave.Play.Open) await Join();
         }
@@ -255,6 +258,7 @@ public partial class DuelScreen : Screen
     void Arrive(J v)
     {
         var board = Rules.Read(v["board"]);
+        if (_latest.None) Stages.Tell("duel", "first board");
         var fresh = _latest.None || _latest["game"].Int != v["game"].Int || _latest["rewinds"].Int != v["rewinds"].Int;
         if (fresh) while (_queue.Count > 0) _queue.Dequeue().Do();
         if (fresh) _held = 0;

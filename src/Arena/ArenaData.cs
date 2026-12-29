@@ -32,6 +32,7 @@ public sealed class ArenaData
         var dir = $"res://data/arenas/{id}/{(mini ? "mini/" : "")}";
         var a = new ArenaData { Id = id, Mini = mini, Info = J.File(dir + "arena.json"), _dir = dir };
         a.Fill();
+        Stages.Tell("arena", "shapes unpacked");
         var images = a.Info["images"].ToList();
         a.Images = new ImageTexture?[images.Count];
         // Not all at once: each holds its whole picture until it is pressed.
