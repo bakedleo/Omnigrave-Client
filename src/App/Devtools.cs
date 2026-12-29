@@ -17,7 +17,18 @@ static class Devtools
         if (Arg("go") is { } to) { Route.Start = to; }
         if (Arg("script") is { } script) lines.AddRange(File.ReadAllLines(script));
         if (Arg("shot") is { } shot) lines.AddRange([$"wait {Arg("wait") ?? "3"}", "shot " + shot, "quit"]);
-        async Task Wait(double s) => await app.ToSignal(app.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+        // Nothing is drawn while a script waits, only what a picture needs: drawing is slow without a graphics card.
+        var still = lines.Count > 0;
+        async Task Wait(double s)
+        {
+            if (still) RenderingServer.RenderLoopEnabled = false;
+            await app.ToSignal(app.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
+        }
+        async Task Draw(int frames)
+        {
+            RenderingServer.RenderLoopEnabled = true;
+            for (var i = 0; i < frames; i++) await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+        }
         foreach (var line in lines)
         {
             var w = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -46,7 +57,7 @@ static class Devtools
                     await Wait(.1);
                     break;
                 case "shot":
-                    await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    await Draw(4);
                     app.GetViewport().GetTexture().GetImage().SavePng(w[1]);
                     GD.Print("shot ", w[1]);
                     break;
