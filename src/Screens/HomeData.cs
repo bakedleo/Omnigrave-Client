@@ -106,27 +106,13 @@ public static class HomeData
     /// <summary>The shape of a game's cards: width over height, and the round of the corners as a share of the width.</summary>
     public static async Task<(float Ratio, float Round)> Shape(string game)
     {
-        try
-        {
-            var card = (await Content.Json(game, "client/skin.json"))["card"];
-            return card["height"].F > 0 ? (card["width"].F / card["height"].F, card["radius"].F) : (.716f, 0);
-        }
-        catch (ApiError) { return (.716f, 0); }
+        await CardShape.Load(game);
+        var s = CardShape.Of(game);
+        return (1 / s.Tall, s.Round);
     }
-}
 
-/// <summary>The player's decks, until the Decks screen's own store is there.</summary>
-static class HomeBook
-{
-    static J _all;
-    static string _of = "";
-    public static bool Loaded => _of == Session.Name && !_all.None;
-    public static async Task<bool> Load() { var got = await Api.Get("/decks"); var news = _of != Session.Name || got.Raw != _all.Raw; _of = Session.Name; _all = got; return news; }
-    public static List<J> Of(string game)
-    {
-        if (!Loaded) return [];
-        var order = _all["orders"].FirstOrDefault(o => o["game"].Str == game)["ids"].Strings;
-        return _all["decks"].Where(d => d["game"].Str == game && !d["deleted"].Bool).OrderBy(d => d["syncedFrom"].None ? 0 : 1).ThenBy(d => order.IndexOf(d["id"].Str)).ThenByDescending(d => d["changedAt"].Str, StringComparer.Ordinal).ToList();
-    }
-    public static async Task Arrange(string game, List<string> ids) { await Api.Put("/decks/order/" + Api.Part(game), new Body { ["ids"] = ids }); await Load(); }
+    static int _seen;
+    static HomeData() => DeckBook.Changed += () => _seen++;
+    /// <summary>Looks whether decks changed, here or elsewhere. True when something is new.</summary>
+    public static async Task<bool> Decks() { var was = _seen; await DeckBook.Load(); return was != _seen; }
 }
