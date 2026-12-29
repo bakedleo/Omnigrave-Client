@@ -35,7 +35,9 @@ public sealed partial class Astral : Place
         _v = v;
         _mini = v.Data.Mini;
         Space();
+        Traffic();
         if (!_mini) Cabin();
+        Dust();
         new Reach().Passing(0x2a4f86).Motes(8, Reach.Down(.9f), .03f, 0x5f86c8, 0xcfe2ff, .55f).Show(v);
         Tick(v.Time);
     }
@@ -45,6 +47,7 @@ public sealed partial class Astral : Place
         var a = (float)(time % Round / Round * Math.Tau);
         var turn = _mini ? new Basis(new Vector3(1, 0, 0), .75f) : new Basis(new Vector3(1, 0, 0), .1f * MathF.Sin(a)) * new Basis(new Vector3(0, 1, 0), .07f * MathF.Sin(a * 2)) * new Basis(new Vector3(0, 0, 1), -a);
         foreach (var m in _sky) m.SetShaderParameter("turn", turn);
+        Fly(time, turn);
         if (_mini) return;
         Vector3 sun = turn * Sun, planet = turn * Planet;
         var eye = _v.GetViewport()?.GetCamera3D()?.GlobalPosition ?? new(0, 6.6f, 13.5f);

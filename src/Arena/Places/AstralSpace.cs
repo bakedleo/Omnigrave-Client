@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Godot;
 
 namespace Omnigrave.Arenas;
@@ -7,16 +6,29 @@ namespace Omnigrave.Arenas;
 public sealed partial class Astral
 {
     static readonly Aabb Everywhere = new(new(-900, -900, -900), new(1800, 1800, 1800));
-    static readonly ConcurrentDictionary<string, ImageTexture> Kept = new();
+    /// <summary>What waits for its picture. They are large: they are read beside the game, and each thing shows once its own is there.</summary>
+    readonly List<(MeshInstance3D Node, string Name, Func<ImageTexture> Read)> _late = [];
+
+    async void Fill()
+    {
+        await Task.WhenAll(_late.Select(async x =>
+        {
+            var picture = await Task.Run(x.Read);
+            if (!GodotObject.IsInstanceValid(x.Node)) return;
+            ((ShaderMaterial)x.Node.MaterialOverride).SetShaderParameter(x.Name, picture);
+            x.Node.Visible = true;
+        }));
+        _late.Clear();
+    }
 
     /// <summary>A picture of the sky, smaller for the lower qualities.</summary>
-    static ImageTexture Picture(string name, int half, bool small = true) => Kept.GetOrAdd($"{name}{half}{small}", _ =>
+    static ImageTexture Picture(string name, int half, bool small = true) 
     {
         var m = Open(name);
         for (var i = 0; i < half; i++) m.Resize(m.GetWidth() / 2, m.GetHeight() / 2, Image.Interpolation.Bilinear);
         if (small) m.GenerateMipmaps();
         return ImageTexture.CreateFromImage(m);
-    });
+    }
 
     static Image Open(string name)
     {
@@ -26,7 +38,7 @@ public sealed partial class Astral
     }
 
     /// <summary>Heights, rain, ridges and clouds of the planet in one picture.</summary>
-    static ImageTexture Globe(int half) => Kept.GetOrAdd($"planet{half}", _ =>
+    static ImageTexture Globe(int half) 
     {
         string[] names = ["planet-height", "planet-wet", "planet-ridge", "planet-cloud"];
         var parts = new byte[4][];
@@ -43,7 +55,7 @@ public sealed partial class Astral
         var all = Image.CreateFromData(w, h, false, Image.Format.Rgba8, to);
         all.GenerateMipmaps();
         return ImageTexture.CreateFromImage(all);
-    });
+    }
 
     void Space()
     {
@@ -56,21 +68,20 @@ public sealed partial class Astral
             _sky.Add(m);
             return m;
         }
+        void Late(MeshInstance3D node, string name, Func<ImageTexture> read) { node.Visible = false; _late.Add((node, name, read)); }
         MeshInstance3D Show(Mesh mesh, ShaderMaterial m) => _v.Put(new MeshInstance3D { Mesh = mesh, MaterialOverride = m, CustomAabb = Everywhere, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
 
         var sky = Of(Shaders.File("arenas/astral_sky"), -40);
-        sky.SetShaderParameter("sky", Picture("sky", q < 2 ? 1 : 0, false));
-        Show(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 24, Rings = 12 }, sky);
+        Late(Show(new SphereMesh { Radius = 1, Height = 2, RadialSegments = 24, Rings = 12 }, sky), "sky", () => Picture("sky", q < 2 ? 1 : 0, false));
         Stars(Of(Shaders.File("arenas/astral_stars"), -39), q switch { 0 => 260, 1 => 700, 2 => 1300, _ => 2000 });
         Show(Cap(Sun, .6f, 3), Of(Shaders.File("arenas/astral_sun"), -38));
 
         void Ball(string map, Vector3 at, float size, Vector3 pole, float spin, Vector3 air, int order, bool ringed = false)
         {
             var m = Of(Shaders.File("arenas/astral_world"), order);
-            m.SetShaderParameter("map", Picture(map, half));
             m.SetShaderParameter("centre", at); m.SetShaderParameter("size", size); m.SetShaderParameter("spin", spin); m.SetShaderParameter("air", air); m.SetShaderParameter("ringed", ringed ? 1f : 0f);
             m.SetShaderParameter("globe", Upright(pole.Normalized()).Transposed());
-            Show(Cap(at, size * 1.5f, 3), m);
+            Late(Show(Cap(at, size * 1.5f, 3), m), "map", () => Picture(map, half));
         }
         Vector3 giant = At(-2.25f, .2f), tilt = new Vector3(.3f, .25f, .92f).Normalized();
         Ball("giant", giant, .25f, tilt, .0011f, new(.95f, .62f, .36f), -37, true);
@@ -80,11 +91,11 @@ public sealed partial class Astral
         Ball("moon", At(.86f, .3f), .021f, new(-.5f, .2f, .8f), .0016f, Vector3.Zero, -35);
 
         var planet = Of(Shaders.Get("arenas/astral_planet", "unshaded,cull_disabled,depth_draw_never,shadows_disabled,fog_disabled", "QUALITY=" + q), -34);
-        planet.SetShaderParameter("map", Globe(half));
         planet.SetShaderParameter("centre", Planet); planet.SetShaderParameter("dist", Far);
         planet.SetShaderParameter("globe", Upright(Pole).Transposed());
-        Show(Cap(Planet, .86f, 10), planet);
+        Late(Show(Cap(Planet, .86f, 10), planet), "map", () => Globe(half));
         Ring(Planet * Far, Pole, 1.32f, 2.12f, new(1.75f, 1.97f), 1, .88f, -33);
+        Fill();
 
         void Ring(Vector3 centre, Vector3 pole, float inner, float outer, Vector2 gaps, float seed, float strength, int order)
         {
