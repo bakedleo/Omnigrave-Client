@@ -15,6 +15,9 @@ public class CardGame(string id)
     /// <summary>The builder's parts for one open deck. Null while the game has none.</summary>
     public virtual IBuilderPart? Builder(DeckEditor editor) => null;
 
+    /// <summary>The page of a deck in a game whose decks are fixed. Null: the deck builder.</summary>
+    public virtual Control? DeckPage(string deck, Action back) => null;
+
     /// <summary>True for a game that draws its own picture of a deck instead of showing a cover card.</summary>
     public virtual bool DrawsDecks => false;
     /// <summary>That picture, in the shape of a card. Keep what was drawn: it is asked for again on each screen.</summary>
@@ -73,6 +76,7 @@ public static class Games
     static readonly Dictionary<string, Func<CardGame>> Lines = new()
     {
         ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
+        ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
     };
     static readonly Dictionary<string, CardGame> Made = [];
     public static CardGame For(string id) => Made.TryGetValue(id, out var had) ? had : Made[id] = Lines.TryGetValue(id, out var make) ? make() : new CardGame(id);

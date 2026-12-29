@@ -1,0 +1,77 @@
+{
+ "aember": {
+  "name": "Æmber",
+  "tint": "#f5b83d",
+  "shape": "<path d='M12 2.5L18.5 8l-2.2 9-4.3 4.5L7.7 17 5.5 8z' fill='currentColor' fill-opacity='.3'/><path d='M5.5 8h13M12 8v13'/>"
+ },
+ "damage": {
+  "name": "Damage",
+  "tint": "#ff6b5e",
+  "shape": "<path d='M12 2l2.4 5.5 5.6-2-2 5.6L23 13l-5.2 2.2L19 21l-5-2.8L12 22.5l-2-4.3L5 21l1.2-5.8L1 13l5-1.9-2-5.6 5.6 2z' fill='currentColor' fill-opacity='.3'/>"
+ },
+ "capture": {
+  "name": "Capture",
+  "tint": "#f5b83d",
+  "shape": "<path d='M9 4H4.5v16H9M15 4h4.5v16H15'/><path d='M12 7.5l3 3-1 4-2 2-2-2-1-4z' fill='currentColor' fill-opacity='.3'/>"
+ },
+ "draw": {
+  "name": "Draw",
+  "tint": "#6fb6ff",
+  "shape": "<rect x='5' y='3' width='14' height='18' fill='currentColor' fill-opacity='.3'/><path d='M12 8v8M8 12h8'/>"
+ },
+ "discard": {
+  "name": "Discard",
+  "tint": "#c59bff",
+  "shape": "<rect x='5' y='3' width='14' height='18' fill='currentColor' fill-opacity='.3'/><path d='M12 7.5V16M8.5 12.5L12 16l3.5-3.5'/>"
+ },
+ "power": {
+  "name": "+1 power counter",
+  "tint": "#ff6b5e",
+  "shape": "<path d='M8 3h8l5 5v8l-5 5H8l-5-5V8z'/><path d='M12 8v8M8 12h8'/>"
+ },
+ "stun": {
+  "name": "Stun",
+  "tint": "#ffd76a",
+  "shape": "<path d='M13.5 2.5L5 13.5h6L9.5 21.5 19 10h-6.5z' fill='currentColor' fill-opacity='.3'/>"
+ },
+ "ward": {
+  "name": "Ward",
+  "tint": "#7fd0ff",
+  "shape": "<path d='M12 3l8 3v6c0 5-3.8 8-8 9.2C7.8 20 4 17 4 12V6z' fill='currentColor' fill-opacity='.3'/><path d='M8 12l3 3 5-6'/>"
+ },
+ "enrage": {
+  "name": "Enrage",
+  "tint": "#ff8a4c",
+  "shape": "<path d='M12 2.5c1 4 6 6 6 11.5a6 6 0 0 1-12 0c0-2.5 1.2-4 2.5-5 .2 2 1 3 2 3.500C10 8.500 10.500 5 12 2.500z' fill='currentColor' fill-opacity='.3'/>"
+ },
+ "chain": {
+  "name": "Chains",
+  "tint": "#b8c4cc",
+  "shape": "<rect x='2.500' y='8.500' width='10' height='7' rx='3.500'/><rect x='11.500' y='8.500' width='10' height='7' rx='3.500'/>"
+ },
+ "key": {
+  "name": "Key",
+  "tint": "#e9c46a",
+  "shape": "<circle cx='7.500' cy='12' r='4.500' fill='currentColor' fill-opacity='.3'/><path d='M12 12h9.500M17.500 12v4M21 12v3'/>"
+ },
+ "tide": {
+  "name": "Tide",
+  "tint": "#58c4e6",
+  "shape": "<path d='M2.5 9c3.2-4.2 6.3-4.2 9.5 0s6.3 4.2 9.5 0M2.5 16c3.2-4.2 6.3-4.2 9.5 0s6.3 4.2 9.5 0'/>"
+ },
+ "token": {
+  "name": "Token Creature",
+  "tint": "#d9c7a0",
+  "shape": "<rect x='7.5' y='2.500' width='12' height='16' /><path d='M4.500 6v15.500h11'/><path d='M13.500 6.500l3 4-3 4-3-4z' fill='currentColor' fill-opacity='.3'/>"
+ },
+ "archive": {
+  "name": "Archive",
+  "tint": "#c59bff",
+  "shape": "<path d='M4 9.500v11h16v-11' fill='currentColor' fill-opacity='.3'/><path d='M2.500 5h19v4.500h-19zM9.500 13.500h5'/>"
+ },
+ "flip": {
+  "name": "Other Side",
+  "tint": "#d9c7a0",
+  "shape": "<path d='M4 10a8 8 0 0 1 14.500-3L20 9M20 4v5h-5M20 14a8 8 0 0 1-14.500 3L4 15M4 20v-5h5'/>"
+ }
+}
