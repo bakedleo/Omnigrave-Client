@@ -135,8 +135,9 @@ public partial class EffectsTry : Screen
         foreach (var at in new[] { 180, 480, 720 })
         {
             while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
-            RenderingServer.ForceDraw(false);
-            table.GetViewport().GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
+            await table.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (!IsInstanceValid(table) || !table.IsInsideTree()) return;
+            table.GetTree().Root.GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
         }
     }
 
