@@ -1,0 +1,21 @@
+# Builds the unsigned IPA on a Mac. Never runs by itself: start it under Actions, or change .github/build-request on the work branch.
+name: IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/project-thread-c40f85"]
+    paths: [".github/build-request"]
+
+permissions: { contents: read }
+concurrency: { group: ipa, cancel-in-progress: true }
+
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - run: tools/ipa.sh "$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with: { name: ipa, path: "build/*.ipa", compression-level: 0, retention-days: 14, if-no-files-found: error }

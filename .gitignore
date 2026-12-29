@@ -1,0 +1,8 @@
+.godot/
+build/
+*.import
+!data/arenas/**/*.import
+*.ipa
+.vs/
+bin/
+obj/

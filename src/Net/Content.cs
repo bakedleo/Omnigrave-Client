@@ -1,0 +1,144 @@
+using System.Collections.Concurrent;
+using System.Security.Cryptography;
+using System.Text;
+using Godot;
+
+namespace Omnigrave;
+
+/// <summary>The files of a game's pack: cards, layouts, sounds. Fetched once for each version and kept in user://cache.</summary>
+public static class Content
+{
+    static readonly ConcurrentDictionary<string, Task<byte[]>> Asked = new();
+    static readonly ConcurrentDictionary<string, Task<J>> Read = new();
+
+    /// <summary>A file of the installed pack, such as ("ygo", "data/cards.json") or ("ygo", "client/skin.json").</summary>
+    public static Task<byte[]> Bytes(string game, string path)
+    {
+        var version = Session.Game(game)["version"].Str;
+        return Asked.GetOrAdd($"/content/games/{game}/{version}/{path}", async at =>
+        {
+            var file = Files.Cache($"games/{game}/{version}/{path}");
+            if (File.Exists(file)) return await File.ReadAllBytesAsync(file);
+            try
+            {
+                var (bytes, _) = await Api.Raw("GET", at);
+                _ = Task.Run(() => Files.Save(file, bytes));
+                return bytes;
+            }
+            catch { Asked.TryRemove(at, out _); throw; }
+        });
+    }
+
+    /// <summary>The same as JSON, read off the main thread once.</summary>
+    public static Task<J> Json(string game, string path) =>
+        Read.GetOrAdd($"{game} {Session.Game(game)["version"].Str} {path}", async key =>
+        {
+            try { var bytes = await Bytes(game, path); return await Task.Run(() => J.Parse(bytes)); }
+            catch { Read.TryRemove(key, out _); throw; }
+        });
+}
+
+static class Files
+{
+    public static readonly string Root = ProjectSettings.GlobalizePath("user://cache");
+    public static string Cache(string path) => Path.Combine(Root, path.Replace("..", ""));
+    public static void Save(string file, byte[] bytes)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            var part = file + "." + Guid.NewGuid().ToString("N")[..6];
+            File.WriteAllBytes(part, bytes);
+            File.Move(part, file, true);
+        }
+        catch (IOException) { }
+    }
+}
+
+/// <summary>Pictures from the server, in memory while they are in use and on the disk after that.</summary>
+public static class Art
+{
+    const int Loads = 6;
+    static readonly SemaphoreSlim Busy = new(Loads);
+    static readonly Dictionary<string, WeakRef> Known = [];
+    static readonly Dictionary<string, Task<Texture2D?>> Coming = [];
+    static readonly LinkedList<Texture2D> Recent = [];
+    /// <summary>How many pictures stay in memory after the last screen let go of them.</summary>
+    public static int Kept = 160;
+
+    /// <summary>A card's picture. `key` as the game's card data names it, `size` "small" or "full". Null when the server has none.</summary>
+    public static Task<Texture2D?> Card(string game, string key, string size = "small") => Get($"/content/art/{game}/{size}/{Api.Part(key)}");
+
+    /// <summary>Any picture of the server by its path: a game's icon, a player's face, a card back.</summary>
+    public static Task<Texture2D?> Get(string path)
+    {
+        if (Had(path) is { } had) return Task.FromResult<Texture2D?>(had);
+        if (Coming.TryGetValue(path, out var on)) return on;
+        var load = Load(path);
+        if (!load.IsCompleted) Coming[path] = load;
+        return load;
+    }
+
+    public static Texture2D? Had(string path) => Known.TryGetValue(path, out var w) && w.GetRef().AsGodotObject() is Texture2D t ? t : null;
+
+    static async Task<Texture2D?> Load(string path)
+    {
+        await Busy.WaitAsync();
+        try
+        {
+            var file = Files.Cache("art/" + Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(Api.Server + path)))[..24]);
+            byte[] bytes;
+            if (File.Exists(file)) bytes = await File.ReadAllBytesAsync(file);
+            else { bytes = (await Api.Raw("GET", path)).Bytes; _ = Task.Run(() => Files.Save(file, bytes)); }
+            var image = await Task.Run(() => Decode(bytes));
+            if (image is null) return null;
+            var texture = ImageTexture.CreateFromImage(image);
+            Known[path] = GodotObject.WeakRef(texture);
+            Recent.AddFirst(texture);
+            while (Recent.Count > Kept) Recent.RemoveLast();
+            return texture;
+        }
+        catch (ApiError) { return null; }
+        finally { Busy.Release(); Coming.Remove(path); }
+    }
+
+    /// <summary>PNG, JPEG, WebP or SVG, with smaller copies for the distance.</summary>
+    public static Image? Decode(byte[] b)
+    {
+        var image = new Image();
+        var bad = b.Length < 12 ? Error.InvalidData
+            : b[0] == 0xFF ? image.LoadJpgFromBuffer(b)
+            : b[0] == 0x89 ? image.LoadPngFromBuffer(b)
+            : b[0] == 'R' && b[8] == 'W' ? image.LoadWebpFromBuffer(b)
+            : image.LoadSvgFromBuffer(b, 2);
+        if (bad != Error.Ok || image.IsEmpty()) return null;
+        image.GenerateMipmaps();
+        return image;
+    }
+}
+
+/// <summary>Shows a picture of the server as soon as it is there.</summary>
+public partial class CardArt : TextureRect
+{
+    /// <summary>Height over width of a card.</summary>
+    public const float Tall = 1.4f;
+    string _path = "";
+    public CardArt() { }
+    public CardArt(string game, string key, string size) : this(key == "" ? "" : $"/content/art/{game}/{size}/{Api.Part(key)}") { }
+    public CardArt(string path)
+    {
+        ExpandMode = ExpandModeEnum.IgnoreSize; StretchMode = StretchModeEnum.KeepAspectCentered; TextureFilter = TextureFilterEnum.LinearWithMipmaps; MouseFilter = MouseFilterEnum.Ignore;
+        Show(path);
+    }
+    public async void Show(string path)
+    {
+        if (_path == path) return;
+        _path = path;
+        Texture = path == "" ? null : Art.Had(path);
+        if (path == "" || Texture is not null) return;
+        var t = await Art.Get(path);
+        if (IsInstanceValid(this) && _path == path) Texture = t;
+    }
+    /// <summary>The place of a card without a picture yet.</summary>
+    public override void _Draw() { if (Texture is null && _path != "") DrawRect(new(Vector2.Zero, Size), Look.Bg2.A(.6f)); }
+}
