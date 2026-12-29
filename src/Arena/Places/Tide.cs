@@ -83,7 +83,11 @@ static class Tide
     /// <summary>Medium has a small picture of the shadows: a wider edge hides its steps.</summary>
     public static void Soften(Node scenery, int quality)
     {
-        if (quality == 1) foreach (var sun in scenery.GetChildren().OfType<DirectionalLight3D>()) sun.ShadowBlur = 2.6f;
+        if (quality == 1) foreach (var sun in scenery.GetChildren().OfType<DirectionalLight3D>()) 
+        {
+            // The table's own shadow lies near the eye on a phone: finer there, none far off.
+            sun.ShadowBlur = 4; sun.DirectionalShadowMaxDistance = 44; sun.DirectionalShadowSplit1 = .5f; sun.DirectionalShadowBlendSplits = false;
+        }
     }
 
     /// <summary>The first part of the data with this name.</summary>
