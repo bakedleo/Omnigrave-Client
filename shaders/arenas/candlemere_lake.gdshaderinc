@@ -72,7 +72,7 @@ void fragment() {
 #ifdef MIRROR
 	{
 		vec3 p = VERTEX, way = normalize((VIEW_MATRIX * MODEL_MATRIX * vec4(r, 0.)).xyz);
-		float unit = length(MODEL_MATRIX[0].xyz), last = 0., t = 7. * unit * (1. + .3 * fract(52.98 * fract(dot(FRAGCOORD.xy, vec2(.067, .0058)))));
+		float unit = length(MODEL_MATRIX[0].xyz), last = 0., t = 7. * unit;
 		for (int i = 0; i < 18; i++) {
 			vec3 s = p + way * t;
 			vec4 c = PROJECTION_MATRIX * vec4(s, 1.);
@@ -81,6 +81,16 @@ void fragment() {
 			vec4 b = INV_PROJECTION_MATRIX * vec4(uv * 2. - 1., textureLod(distances, uv, 0.).r, 1.);
 			float behind = b.z / b.w - s.z;
 			if (behind > 0. && behind < (t - last) * 1.6 + 2. * unit) {
+				// Close in on the edge that was stepped over, so that it isn't cut in stairs.
+				float a = last, z = t;
+				for (int j = 0; j < 4; j++) {
+					float mid = (a + z) * .5;
+					vec3 m = p + way * mid;
+					c = PROJECTION_MATRIX * vec4(m, 1.);
+					vec2 w = c.xy / c.w * .5 + .5;
+					b = INV_PROJECTION_MATRIX * vec4(w * 2. - 1., textureLod(distances, w, 0.).r, 1.);
+					if (b.z / b.w > m.z) { z = mid; uv = w; } else a = mid;
+				}
 				vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12), 1. - uv);
 				sky = mix(sky, textureLod(seen, uv, 0.).rgb, e.x * e.y);
 				break;
@@ -96,7 +106,7 @@ void fragment() {
 		vec2 m = normalize(sun.xy), v = q - eye.xy;
 		float ahead = dot(v, m), side_ = abs(v.x * m.y - v.y * m.x) / max(20., ahead), grain = mix(1., .22, far);
 		float flake = g_noise(vec2(dot(q, vec2(m.y, -m.x)) * .22, dot(q, m) * .75 - arena_time * .55) * grain), beam = exp(-side_ * side_ * 34.) * step(0., ahead);
-		c += vec3(.62, .74, .90) * (smoothstep(.60, .66, flake) * beam * .8 + beam * .08);
+		c += vec3(.62, .74, .90) * (smoothstep(.60 - .14 * far, .66 + .20 * far, flake) * beam * mix(.62, .42, far) + beam * .08);
 		c += snow * smoothstep(.80, .86, flake * .7 + .3 * g_noise(q * .05 + arena_time * .05)) * .16;
 	}
 	c += fire;

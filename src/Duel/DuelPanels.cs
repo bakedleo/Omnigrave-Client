@@ -31,7 +31,7 @@ public partial class DuelScreen
     readonly VBoxContainer?[] _plates = new VBoxContainer?[2];
     readonly PanelContainer?[] _plateBoxes = new PanelContainer?[2];
     PanelContainer? _question;
-    VBoxContainer? _asking, _card, _order, _foot, _section;
+    VBoxContainer? _topBar, _asking, _card, _order, _foot, _section;
     HBoxContainer? _cardHead, _orderHead;
     Control? _over;
     bool _logOpen, _viewOpen;
@@ -105,7 +105,7 @@ public partial class DuelScreen
     {
         var col = Ui.Col(0).Fill();
         var line = Ui.Row(0);
-        _plateBoxes[1] = Boxed(Side(0, 0, 0, 1), Ui.Col(0, line.High(40)));
+        _plateBoxes[1] = Boxed(Side(0, 0, 0, 1), Ui.Col(0, line.High(40), _topBar = Ui.Col(0)));
         line.With(_plates[1] = Ui.Col(0).Grow(), Ui.Pad(_orderHead = Ui.Row(2), 0, 0, 8, 0));
         _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(40));
         _foot = Ui.Col(0);
@@ -139,7 +139,7 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Math.Clamp(r.Size.X * .14f, 154, 195) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
-        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.6f : 1;
+        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
     }
@@ -200,6 +200,7 @@ public partial class DuelScreen
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
         var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(110, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
         foreach (var e in extra) col.RemoveChild(e);
@@ -208,7 +209,8 @@ public partial class DuelScreen
         var to = Mathf.Clamp(life / (float)Math.Max(1, Rules.FullLife), 0, 1);
         _lifeShown[i] = to;
         if (Math.Abs(bar.Part - to) > .001f) bar.CreateTween().TweenProperty(bar, nameof(LifeBar.Part), to, .5); else bar.Part = to;
-        col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
+        if (_form == "tall" && i == 1 && _topBar is not null) { _topBar.Clear(); _topBar.AddChild(bar); }
+        else col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
         foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 0) : e);
     }
 
@@ -252,8 +254,10 @@ public partial class DuelScreen
 
     void PaintQuestion()
     {
-        if (_asking is not { } col || _question is null) return;
-        col.Clear();
+        if (_asking is not { } slot || _question is null) return;
+        slot.Clear();
+        // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
+        var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
         var window = Prompt is not null && _undo is null && Rules.Window() is not null;
         var hide = false;
         if (Offline || Restoring || View.None) col.AddChild(Said(View.None && !Offline ? "Setting Up" : "Reconnecting"));
@@ -277,8 +281,9 @@ public partial class DuelScreen
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
         if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
         _question.Visible = !hide || _form == "tall";
+        Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
+        slot.AddChild(col);
         if (phone) return;
-        Wrap(col, QuestionWide - 34);
         _question.CustomMinimumSize = new(QuestionWide, 0);
         _question.ResetSize();
     }

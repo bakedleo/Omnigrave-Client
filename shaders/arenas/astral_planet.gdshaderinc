@@ -27,8 +27,8 @@ vec3 ground(vec4 m, float cold, float w) {
 	land = mix(land, vec3(.390, .300, .250), cut(.66, m.b * smoothstep(.5, .62, h) + .35 * (h - .5), w));
 	land = mix(land, vec3(.900, .930, .960), cut(.88, m.b * smoothstep(.55, .7, h) + .6 * (h - .5) + .35 * cold * cold, w));
 	c = mix(c, land, cut(.516, h, w));
-	c = mix(c, vec3(.640, .800, .900), cut(.800, cold, w * .7));
-	return mix(c, vec3(.900, .950, .980), cut(.835, cold, w * .7));
+	c = mix(c, vec3(.640, .800, .900), cut(.915, cold, w * .7));
+	return mix(c, vec3(.900, .950, .980), cut(.940, cold, w * .7));
 }
 
 void fragment() {
@@ -62,12 +62,14 @@ void fragment() {
 #if QUALITY > 1
 		cloud += (fine * .5 + g_noise(over * vec2(300., 150.)) - .5) * .13;
 #endif
+		// No sheet of cloud lies unbroken: openings drift through the thick ones.
+		cloud -= .42 * smoothstep(.62, .78, cloud) * smoothstep(.36, .62, g_noise(over * vec2(58., 29.) + 2. * g_noise(over * vec2(21., 11.)) + arena_time * .004));
 		float cw = max(w * 1.6, .012), high = .55 * cut(.60, cloud, cw * 2.) + .45 * cut(.70, cloud, cw);
 #if QUALITY > 0
 		// Clouds throw a shadow on the sea below them, and one side of them is in the light.
 		c *= 1. - .5 * cut(.63, textureLod(map, over + toward * .010, lod).a, .03) * (1. - high);
 		float thick = textureLod(map, over + toward * .007, lod).a - cloud;
-		c = mix(c, mix(vec3(.93, .96, 1.), vec3(.56, .68, .86), smoothstep(-.02, .10, thick)), high * .95);
+		c = mix(c, mix(vec3(.86, .91, .98), vec3(.50, .63, .84), smoothstep(-.03, .08, thick)), high * .95);
 #else
 		c = mix(c, vec3(.90, .94, 1.), high * .95);
 #endif

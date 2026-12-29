@@ -35,14 +35,14 @@ void fragment() {
 	vec3 c;
 	if (part < .25) {
 		float k = smoothstep(-.02, .06, dot(n, normalize(vec3(.5, -.6, .55)))), down = -on.z * look.y / look.x;
-		c = mix(vec3(.44, .33, .31), vec3(.83, .71, .52), k);
+		c = mix(vec3(.46, .32, .27), vec3(.84, .69, .47), k);
 		// The flame lights the wax from within, less and less further down.
 		c += vec3(1., .46, .10) * exp(-down * .62) * (.42 + .34 * light) + vec3(.7, .42, .16) * smoothstep(-.12, .0, on.z) * .3;
 	} else if (part < .75) c = vec3(.05, .025, .015);
 	else {
 		float u = clamp(on.z / 2.5, 0., 1.), f = abs(dot(n, v));
 		c = mix(vec3(1., .33, .04), vec3(1., .66, .16), smoothstep(.22, .30, f));
-		c = mix(c, vec3(1., .93, .66), smoothstep(.55, .63, f + .18 - u * .35) );
+		c = mix(c, vec3(1., .93, .66), smoothstep(.46, .54, f + .22 - u * .5) );
 		c = mix(vec3(.22, .36, .95), c, smoothstep(.02, .20, u + f * .06));
 	}
 	ALBEDO = haze(c, -VERTEX.z);
