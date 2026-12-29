@@ -111,12 +111,12 @@ public partial class ArenaView : Node3D
     void Breathe(double step)
     {
         Time += step;
-        var s = RenderingServer.Singleton;
-        RenderingServer.GlobalShaderParameterSet("arena_time", (float)Time);
+        RenderingServer.GlobalShaderParameterSet(Clock, (float)Time);
         if (step == 0 || !_hazed) { _hazed = true; var f = Data.Info["fog"]; var c = f["color"].Floats; RenderingServer.GlobalShaderParameterSet("arena_haze", new Vector3(c[0], c[1], c[2])); RenderingServer.GlobalShaderParameterSet("arena_haze_way", new Vector2(f["near"].F, f["far"].F)); }
         _place?.Tick(Time);
     }
     bool _hazed;
+    static readonly StringName Clock = "arena_time";
 
     static Color Lin(J c) => new Color(c[0].F, c[1].F, c[2].F).LinearToSrgb();
 
