@@ -7,7 +7,7 @@ public partial class Shell : Control
 {
     public const float Bar = 52;
     static readonly (string Id, string Name, string Icon)[] Tabs = [("home", "Home", "home"), ("play", "Play", "swords"), ("decks", "Decks", "deck"), ("cards", "Cards", "cards")];
-    static bool Windowed => !OS.HasFeature("mobile");
+    static bool Windowed => !OS.HasFeature("mobile") && !App.Touch;
 
     readonly Stage _stage = new();
     MarginContainer _safe = null!;

@@ -212,7 +212,7 @@ public partial class LobbyDecks : Control
         }
         if (rows.Count == 0) rows.Add((new(0, 0, _shape == Shape.Beside ? 0 : 200, 40), () => Ui.Pad(Ui.Muted(_loaded ? "No decks" : "Loading"), 12, 8)));
         _list.Show(rows);
-        if (chosen >= 0 && !_revealed) { _revealed = true; _list.Reveal(chosen); }
+        if (chosen >= 0 && !_revealed) { _revealed = true; GetTree().CreateTimer(.1).Timeout += () => { if (IsInstanceValid(this)) _list.Reveal(chosen); }; }
     }
 
     Control Head(string title, int count)
@@ -285,8 +285,10 @@ public partial class LobbyDecks : Control
         _cards = new();
         _detail = Ui.Col(6).Grow();
         var scroll = Ui.Scroll(_detail);
-        col.AddChild(Ui.Pad(tabs, 10, 9));
-        col.AddChild(Ui.Pad(Ui.Row(12, Ui.Col(7, Ui.Input("Search Cards", _filter, s => { _filter = s.Trim(); Cards(zones); }), _cards).Grow(true, 1), scroll.Grow(true, .93f)), 12, 0, 12, 12).GrowDown());
+        // A phone held sideways has room for the cards and little else.
+        var low = _shape == Shape.Beside && App.It.Size.Y < 500;
+        if (!low) col.AddChild(Ui.Pad(tabs, 10, 9)); else { tabs.QueueFree(); _filter = ""; }
+        col.AddChild(Ui.Pad(Ui.Row(12, Ui.Col(7, low ? null : Ui.Input("Search Cards", _filter, s => { _filter = s.Trim(); Cards(zones); }), _cards).Grow(true, 1), scroll.Grow(true, .93f)), 12, 0, 12, 12).GrowDown());
         Cards(zones);
         Preview(d, [.. zones.SelectMany(z => z.Cards).Distinct().Where(id => !Previews.ContainsKey(_game + " " + id))], zones);
     }
