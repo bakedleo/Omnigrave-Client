@@ -37,7 +37,6 @@ public static class Find
             if (f.Limit is { } n && list?.Limits is not null && (!all.InPool(list, c) || all.LimitOf(list, c) != n)) return false;
             return printed is null || printed(c);
         }
-        var T=System.Diagnostics.Stopwatch.StartNew();
         var found = all.Index.Find(f.Words, Keep);
         Comparison<Card>? by = sort switch
         {
@@ -49,7 +48,6 @@ public static class Find
             _ => null
         };
         if (by is not null) found.Sort((a, b) => by(a, b) is not 0 and var n ? n : a.Rank - b.Rank);
-        Godot.GD.Print("TIMING find '", f.Words, "' ", T.Elapsed.TotalMilliseconds, " ", found.Count);
         return found;
     }
 

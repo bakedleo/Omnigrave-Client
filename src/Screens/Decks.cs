@@ -32,7 +32,7 @@ public partial class Decks : Screen
             if (Parts is ["import", ..]) Import();
         }
         var phone = App.Phone;
-        var wide = Size.X >= 1180;
+        var wide = App.It.Size.X >= 1180 * Math.Max(1, Look.Type);
         var head = Ui.Row(8);
         _tally = Ui.Text("", Look.Muted, 15, 600);
         head.AddChild(Ui.Title("Decks", App.Upright ? 26 : 30));
@@ -54,7 +54,7 @@ public partial class Decks : Screen
         }
         _find = Ui.Search("Deck Name", s => { _words = s; List(); });
         _find.Text = _words;
-        if (Size.X >= 900) { _find.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _find.Wide(210); head.AddChild(_find); }
+        if (App.It.Size.X >= 900) { _find.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _find.Wide(210); head.AddChild(_find); }
         _shelf = new DeckShelf(Game, Fixed);
         _shelf.New += () => { if (Fixed) Import(); else Route.Go($"/{Game}/deck"); };
         _shelf.Open += d => Route.Go($"/{Game}/deck/{d["id"].Str}");
@@ -72,6 +72,7 @@ public partial class Decks : Screen
     List<Control> Tools()
     {
         List<Control> all = [];
+        if (!Fixed) all.Add(LibrarySync.Button(game: Game, changed: Look_).Do(b => b.ThemeTypeVariation = "Glass"));
         if (AiDecks.On(Game) && !Fixed) all.Add(Small("Claude", "sparkle", () => AiDecks.Open(Game, "", _ => { })));
         if (!Fixed)
         {
@@ -146,7 +147,7 @@ public partial class Decks : Screen
             synced != "" ? App.MenuItem($"{synced}'s Profile", () => Route.Go("/profile/" + Uri.EscapeDataString(synced)), "friends") : null,
             synced == "" ? App.MenuItem("Public Link", () => DeckLink.Open(d), "link") : null,
             synced == "" && g.CardBack is not null ? App.MenuItem("Card Back", () => DeckBack.Open(Game, d), "cards") : null,
-            side ? App.MenuItem("Side Deck", () => { if (MyDecks.Get(id) is { } m) LobbySide.Open(m); }, "swap") : null,
+            side ? App.MenuItem("Side Deck", () => { if (DeckBook.Get(id) is { } m) LobbySide.Open(m); }, "swap") : null,
             DeckBook.Sided(d) is not null ? App.MenuItem("Restore Original", () => App.Try(() => DeckBook.Side(id, [])), "undo") : null,
             synced == "" ? App.MenuItem("History", () => DeckHistory.Open(Game, d), "clock") : null,
             Fixed ? null : App.MenuItem("Copy", () => App.Try(() => Copy(d)), "deck"),

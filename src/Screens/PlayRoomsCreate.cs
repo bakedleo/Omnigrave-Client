@@ -81,7 +81,7 @@ public partial class CreateLobby : PanelContainer
     /// <summary>The format of the deck picked on Home, which the lobby starts with. Without one, the game's own.</summary>
     async Task<string> Format()
     {
-        try { await MyDecks.Load(); } catch (ApiError) { }
+        try { await DeckBook.Load(); } catch (ApiError) { }
         var formats = Session.Game(_game)["formats"].ToList();
         var wanted = MyDecks.Get(Settings.More.GetValueOrDefault(_game + ".home.deck", ""))?.Format;
         var f = formats.FirstOrDefault(f => f["id"].Str == wanted);

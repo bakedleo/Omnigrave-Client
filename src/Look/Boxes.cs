@@ -64,10 +64,13 @@ static class Brush
 /// <summary>A panel: light from above, a gold rim on its upper edge.</summary>
 public partial class PlateBox : StyleBox
 {
-    readonly StyleBoxFlat _shadow = new() { DrawCenter = false, ShadowColor = Colors.Black.A(.30f), ShadowSize = 18, ShadowOffset = new(0, 10) };
+    readonly StyleBoxFlat _shadow = new() { DrawCenter = false, ShadowSize = 18, ShadowOffset = new(0, 10) };
     public override void _Draw(Rid on, Rect2 r)
     {
+        _shadow.ShadowColor = Colors.Black.A(Look.Light ? .10f : .30f);
         _shadow.Draw(on, r);
+        // The shadow lies lower than the panel and is hollow: fill what shows of the hollow.
+        Brush.Fill(on, new(r.Position.X, r.End.Y, r.Size.X, _shadow.ShadowOffset.Y), _shadow.ShadowColor);
         Brush.Slant(on, r, 168, (Look.Mix(Look.PlateHi, Look.Pn, .62f), 0), (Look.Pn, .42f), (Look.Mix(Look.Pn, Look.Bg0, .7f), 1));
         Brush.Frame(on, r, Look.Line2.A(.55f));
         Brush.Fill(on, new(r.Position, new(r.Size.X, 1)), Look.GoldHi.A(.26f));

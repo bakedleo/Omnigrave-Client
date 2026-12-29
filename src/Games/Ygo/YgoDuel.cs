@@ -19,7 +19,7 @@ public sealed class YgoDuel : DuelGame
         _cards = await cards;
     }
 
-    public override string Back => $"/content/games/ygo/{Session.Game("ygo")["version"].Str}/client/{Screens.Games.For("ygo").CardBack ?? "back.jpg"}".Replace("client/client/", "client/");
+    public override string Back => Screens.Games.For("ygo").CardBack is { } back ? Content.Path("ygo", back) : "";
 
     // ---- boards ----
     public override object Read(J board) => Board.Read(board);

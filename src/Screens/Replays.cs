@@ -71,7 +71,10 @@ public partial class Replays : Screen
             }
             var what = Ui.Col(3).Grow();
             what.Alignment = BoxContainer.AlignmentMode.Center;
-            what.AddChild(Ui.Row(6, Ui.Text(DuelText.Opponent(r), null, 13, 700), Ui.Text(r["deck"].Str, Look.Muted, cut: true)));
+            var phone = PageParts.Room.X <= 640;
+            // Large letters on a phone: the deck gets a line of its own.
+            if (phone && Look.Type > 1.1f) { what.AddChild(Ui.Text(DuelText.Opponent(r), null, 13, 700, cut: true)); what.AddChild(Ui.Text(r["deck"].Str, Look.Muted, cut: true)); }
+            else what.AddChild(Ui.Row(6, Ui.Text(DuelText.Opponent(r), null, 13, 700), Ui.Text(r["deck"].Str, Look.Muted, cut: true)));
             what.AddChild(Ui.Text($"{DuelText.Game(r["game"].Str)} · {DuelText.ShortDay(r["at"])} · {DuelText.Minutes(r["seconds"].Int)}", Look.Muted, cut: true));
             if (!_editing && r["note"].Str != "") what.AddChild(Ui.Lines(r["note"].Str));
             if (!_editing && (r["tags"].Count > 0 || !r["link"].None))
@@ -81,7 +84,6 @@ public partial class Replays : Screen
                 foreach (var t in r["tags"].Strings) tags.AddChild(Ui.Chip(t));
                 what.AddChild(tags);
             }
-            var phone = PageParts.Room.X <= 640;
             void Go() => Route.Go($"/{r["game"].Str}/replay/{Api.Part(Id)}");
             var watch = phone ? Ui.IconButton("play", "Watch", Go, Step.Small) : Ui.Button("Watch", Go, "play", size: Step.Small);
             Button more = null!;
@@ -122,7 +124,7 @@ public partial class Replays : Screen
             list.AddChild(App.MenuItem("Delete", () => App.Ask($"Delete the Replay Against {r["opponent"].Str}?", "Delete", () => _of.Act(async () =>
             {
                 await Api.Post("/me/replays/remove", new Body { ["id"] = Id });
-                if (IsInstanceValid(this)) QueueFree();
+                if (IsInstanceValid(this)) { var list = GetParent(); list.RemoveChild(this); QueueFree(); if (list.GetChildCount() == 0) Route.Again(); }
             })), "out"));
             return list;
         }

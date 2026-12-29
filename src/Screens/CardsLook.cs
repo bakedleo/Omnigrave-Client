@@ -46,7 +46,7 @@ public static class CardUi
         var b = Ui.Button(text);
         b.ToggleMode = true;
         b.SetPressedNoSignal(on);
-        b.AddThemeFontSizeOverride("font_size", 12);
+        b.AddThemeFontSizeOverride("font_size", (int)MathF.Round(12 * Look.Type));
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(state, new ChipBox { On = state.Contains("pressed"), Over = state.Contains("hover"), ContentMarginLeft = 9, ContentMarginRight = 9 });
         b.AddThemeColorOverride("font_color", Look.Muted);
         if (icon is not null) { b.Icon = icon; foreach (var s in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" }) b.AddThemeColorOverride($"icon_{s}_color", Colors.White); }
@@ -71,7 +71,7 @@ public static class CardUi
     /// <summary>A card's picture with its corners cut.</summary>
     public static CardArt Picture(string game, string key, string size = "small")
     {
-        var a = new CardArt(game, key, size) { StretchMode = TextureRect.StretchModeEnum.Scale, Material = CardShape.Of(game).Cut };
+        var a = new CardArt(key == "" ? "" : DeckArt.CardPath(game, key, size)) { StretchMode = TextureRect.StretchModeEnum.Scale, Material = CardShape.Of(game).Cut };
         return a;
     }
 
@@ -125,7 +125,7 @@ public partial class CardFilters : VBoxContainer
     static readonly HashSet<string> Opened = [];
 
     /// <summary>A narrow window or an upright or low touch screen: names, size and the game's filters wait behind Filters.</summary>
-    public static bool Tight => App.It.Size.X < 800 || App.Touch && (App.It.Size.Y > App.It.Size.X || App.It.Size.Y < 500);
+    public static bool Tight => App.It.Size.X < 1100 || App.Touch && (App.It.Size.Y > App.It.Size.X || App.It.Size.Y < 500);
 
     public CardFilters() { }
     /// <param name="words">What was typed, a moment after the last key.</param>
