@@ -19,34 +19,40 @@ partial class Plate : BoxContainer
     readonly Label _away = null!, _time = null!;
     /// <summary>Held sideways, a phone's rail has no line to spare for the token creature.</summary>
     readonly bool _tokenAbove;
-    readonly bool _flat;
+    readonly bool _flat, _roomy;
     string _shown = "";
     int _forged = -1, _count = -1;
     Tween? _later;
 
     public Plate() { }
-    /// <param name="flat">Small, as on a phone. `bar`: all in one line, over or under the table of a phone held upright.</param>
-    public Plate(bool flat, bool bar)
+    /// <param name="flat">Small, as on a phone. `bar`: all in one line, over or under the table of a phone held upright. `roomy`: the same on a tablet.</param>
+    public Plate(bool flat, bool bar, bool roomy = false)
     {
+        _roomy = roomy;
         _flat = flat;
         Vertical = true;
         AddThemeConstantOverride("separation", flat ? 2 : 4);
         MouseFilter = MouseFilterEnum.Ignore;
-        _name = Ui.Text("", Look.Gold, flat ? 12 : 13, 600, true);
+        _name = Ui.Text("", Look.Gold, roomy ? 15 : flat ? 12 : 13, 600, true);
         _name.AddThemeFontOverride("font", Look.Display());
         _away = Ui.Text("Away", Look.Red2, 11, 700).Do(l => l.Visible = false);
-        _houses = Ui.Row(flat ? 0 : 3);
-        _pool = Ui.Text("0", Look.Bright, flat ? 20 : 27, 700);
-        _cost = Ui.Text("", Look.Muted, flat ? 12 : 13, 600);
-        _keys = Ui.Row(flat ? 0 : 4);
-        Pool = Ui.Row(flat ? 3 : 5, Symbols.Icon("aember", flat ? 16 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        _houses = Ui.Row(flat && !roomy ? 0 : 3);
+        _pool = Ui.Text("0", Look.Bright, roomy ? 25 : flat ? 20 : 27, 700);
+        _cost = Ui.Text("", Look.Muted, roomy ? 14 : flat ? 12 : 13, 600);
+        _keys = Ui.Row(flat && !roomy ? 0 : 4);
+        Pool = Ui.Row(flat ? 3 : 5, Symbols.Icon("aember", roomy ? 22 : flat ? 16 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
         _token = Ui.Row(0).Do(t => t.Visible = flat && !bar);
         // On a phone held upright the houses stand in the second line, so that the name has room.
-        var top = Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time = Ui.Text("", Look.Muted, 12, 700), _token, bar ? null : _houses);
+        _time = Ui.Text("", Look.Muted, 12, 700);
+        var top = roomy ? Ui.Row(10, _name, _away, _time, _houses) : Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time, _token, bar ? null : _houses);
         var low = Ui.Row(flat ? 6 : 8, Pool, bar ? null : Ui.Space(), _keys);
         _more = Ui.Row(bar ? 10 : 14);
         _tokenAbove = flat && !bar;
-        if (bar) AddChild(Ui.Pad(Ui.Col(0, Ui.Row(6, top.Grow(), low), Ui.Row(10, _houses, _more.Grow())), 10, 0, 8, 0));
+        if (roomy)
+        {
+            AddChild(Ui.Pad(Ui.Col(0, Ui.Row(18, top, low, Ui.Space()), _more), 16, 0, 12, 0));
+        }
+        else if (bar) AddChild(Ui.Pad(Ui.Col(0, Ui.Row(6, top.Grow(), low), Ui.Row(10, _houses, _more.Grow())), 10, 0, 8, 0));
         else if (flat) { AddChild(Ui.Pad(Ui.Col(1, top, low), 10, 2, 8, 2)); AddChild(Ui.Pad(_more, 10, 0, 8, 0)); }
         else this.With(top, low, _more);
         if (flat) Alignment = AlignmentMode.Center;
@@ -62,6 +68,7 @@ partial class Plate : BoxContainer
     public void Show(Side s, Board b, string name, bool away, string time, bool runs, bool turn, string house, float late = 0)
     {
         _name.Text = name.ToUpperInvariant();
+        if (_roomy) _name.CustomMinimumSize = new(Math.Min(_name.GetThemeFont("font").GetStringSize(_name.Text, fontSize: _name.GetThemeFontSize("font_size")).X + 2, 260), 0);
         _name.AddThemeColorOverride("font_color", turn ? Look.Gold2 : Look.Gold);
         _away.Visible = away;
         _time.Visible = time != "";
@@ -87,17 +94,17 @@ partial class Plate : BoxContainer
         if (now == _shown) return;
         _shown = now;
         _houses.Clear();
-        foreach (var h in s.Houses) _houses.AddChild(new Badge(h, h == house, flat ? 21 : 26));
+        foreach (var h in s.Houses) _houses.AddChild(new Badge(h, h == house, flat && !_roomy ? 21 : 26));
         _keys.Clear();
         var many = s.KeysToWin > 3;
         var forged = s.Keys.Count;
         foreach (var (color, done, cost) in s.Plate)
         {
-            var size = flat ? 16 : many ? 17 : 20;
+            var size = flat && !_roomy ? 16 : many ? 17 : 20;
             var key = Symbols.Icon("key", size, false, done ? Ink(color) : cost is null ? Look.Line2 : Ink(color).Lerp(Look.Line2, .45f));
             key.MouseFilter = MouseFilterEnum.Pass;
             key.TooltipText = $"{Names.Capital(color)} Key{(cost is not null && !done ? $" · {cost}" : "")}";
-            key.CustomMinimumSize = new(flat ? 16 : many ? 22 : 26, 26);
+            key.CustomMinimumSize = new(flat && !_roomy ? 16 : many ? 22 : 26, 26);
             if (cost is not null && !done) { var n = Ui.Text(cost.Value.ToString(), Look.Bright, 11, 700); n.AddThemeConstantOverride("outline_size", 4); n.AddThemeColorOverride("font_outline_color", Colors.Black); n.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); n.GrowHorizontal = GrowDirection.Begin; n.GrowVertical = GrowDirection.Begin; key.AddChild(n); }
             _keys.AddChild(key);
         }
@@ -141,7 +148,7 @@ partial class Plate : BoxContainer
         l.MouseFilter = MouseFilterEnum.Ignore;
         // It hangs on the count and moves along when the panel does. There is room under it on an upright phone, after the cost on one held sideways, over the cost elsewhere.
         _pool.AddChild(l);
-        var at = _tokenAbove ? new Vector2(_pool.Size.X + _cost.Size.X + 12, 5) : _flat ? new Vector2(-1, 23) : new Vector2(_pool.Size.X + 4, -5);
+        var at = _tokenAbove ? new Vector2(_pool.Size.X + _cost.Size.X + 12, 5) : _flat && !_roomy ? new Vector2(-1, 23) : new Vector2(_pool.Size.X + 4, -5);
         l.Position = at + new Vector2(0, 6);
         var t = l.CreateTween();
         t.TweenProperty(l, "position", at, .18);

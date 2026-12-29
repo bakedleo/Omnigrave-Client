@@ -221,7 +221,7 @@ sealed class KeyForgeDuel : DuelGame
     public override void Question(VBoxContainer box)
     {
         Sort();
-        box.AddChild(new Question(B, _ask!, Duel.Picks, About, Duel.Form == "low", Choose, () => Duel.Send()));
+        box.AddChild(new Question(B, _ask!, Duel.Picks, About, Duel.Form, Choose, () => Duel.Send()));
         // One card or none, and nothing that says so.
         if (_ask is { Max: 1, Min: 0 } && _ask.Buttons.All(o => o.Kind is not ("cancel" or "done" or "none"))) box.AddChild(Ui.Button("Cancel", () => Duel.Send()));
     }
@@ -295,7 +295,7 @@ sealed class KeyForgeDuel : DuelGame
         if (Duel.Board is null) return null;
         if (!_plates.TryGetValue(seat, out var plate) || !GodotObject.IsInstanceValid(plate) || !plate.IsInsideTree())
         {
-            _plates[seat] = plate = new Plate(flat, Duel.Form == "tall");
+            _plates[seat] = plate = new Plate(flat, Duel.Form == "tall", Duel.Form == "tall" && App.Clear.Size.X >= 600);
             plate.Looked += id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id));
         }
         plate.Show(B.Sides[seat], B, Duel.SeatName(seat), away, time, runs, Duel.TurnSeat == seat, Duel.TurnSeat == seat ? B.House : "", Settings.Motion ? AemberFlight.Landing(S.Gems, seat) : 0);

@@ -336,16 +336,19 @@ public partial class DuelScreen
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
         if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
-        if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
+        if (over["stats"]["counts"] is { IsList: true } stats)
         {
             var grid = new GridContainer { Columns = 3 }.Grow();
             grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
-            grid.With(Ui.Text("").Do(l => l.Grow()), Ui.Text(Watching ? SeatName(Me) : "You", Look.Muted, 11, 600), Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Muted, 11, 600));
-            grid.With(Ui.Text("Turns", Look.Muted, 12), Ui.Text(over["stats"]["turns"].Str is { Length: > 0 } t ? t : over["stats"]["turns"].Int.ToString(), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(""));
+            static Label Right(Label l) { l.HorizontalAlignment = HorizontalAlignment.Right; l.SizeFlagsHorizontal = SizeFlags.Fill; return l; }
+            var played = TimeSpan.FromSeconds(over["stats"]["seconds"].Num);
+            var time = played.TotalSeconds < 1 ? "" : " · " + played.ToString(played.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+            grid.With(Ui.Text($"Turn {over["stats"]["turns"].Int}{time}", Look.Muted, 12).Do(l => l.Grow()), Right(Ui.Text(Watching ? SeatName(Me) : "You", Look.Gold, 12, 600)), Right(Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Gold, 12, 600)));
             foreach (var s in stats)
             {
-                var v = s["seats"];
-                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Ui.Text(v[Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(v[1 - Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right));
+                var (mine, theirs) = (s["seats"][Me].Int, s["seats"][1 - Me].Int);
+                Label Count(int n, int other) => Right(Ui.Text(n.ToString("N0"), n > other ? Look.Gold2 : null, 12, n > other ? 700 : 500));
+                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Count(mine, theirs), Count(theirs, mine));
             }
             col.AddChild(grid);
         }
