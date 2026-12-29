@@ -161,7 +161,7 @@ public partial class Lobby : Screen
         }
         if (!Bot.None && Host) _people.AddChild(BotFields(bots));
         if (!full) Inviting(full);
-        if (_shape == Shape.Tall && !_settings) { if (full) Inviting(full); Refocus(typing); return; }
+        if (_shape == Shape.Tall && !_settings) { Refocus(typing); return; }
         _people.AddChild(Head("Match Settings"));
         _people.AddChild(MatchFields());
         if (full) Inviting(full);
@@ -302,7 +302,7 @@ public partial class Lobby : Screen
         else
         {
             first = deck?.Name ?? "Choose a Deck";
-            if (!Bot.None && Host) second = !BotReady ? "No bot decks" : "Bot Deck · " + (_botDeck == "" ? "Random Deck" : BotPool[0].Name);
+            if (!Bot.None && Host) second = !BotReady ? "No bot decks" : (App.Upright ? "" : "Bot Deck · ") + (_botDeck == "" ? "Random Deck" : BotPool[0].Name);
         }
         if (!Play.Open) second = "Reconnecting";
         var words = Ui.Col(2, _error != "" ? Ui.Lines(_error, Look.Red2) : Ui.Text(first, null, 13, 700, true), _error == "" && second != "" ? Ui.Text(second, Look.Muted, 12, 500, true) : null).Grow().Middle();
