@@ -87,7 +87,11 @@ public partial class Library : Screen
         var open = HomeParts.Open("Open", "play", () => Route.Go($"/{_of}/home"));
         if (App.Upright) open.Grow(); else open.Wide(190).SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
 
-        var numbers = Ui.Row(0);
+        // Four in a row; with larger text on a phone two over two.
+        var pairs = App.Upright && Look.Type > 1;
+        Container numbers = pairs ? new GridContainer { Columns = 2 } : Ui.Row(0);
+        numbers.MouseFilter = MouseFilterEnum.Ignore;
+        if (pairs) numbers.AddThemeConstantOverride("v_separation", 6);
         void Number(string label, string value, Color? ink = null)
         {
             if (numbers.GetChildCount() > 0 && !App.Upright) numbers.AddChild(new ColorRect { Color = Look.Gold.A(.35f), CustomMinimumSize = new(1, 0), MouseFilter = MouseFilterEnum.Ignore });
@@ -131,7 +135,7 @@ public partial class Library : Screen
         {
             var h = App.It.Size.Y;
             var art = Mathf.Clamp(h * (!Narrow && h >= 1000 ? .20f : .145f), 118, 230);
-            var shelf = new TileShelf(App.Upright ? 80 : Math.Max(112, art * _shape.Ratio), art, App.Upright ? 12 : 22, Narrow ? 8 : 0);
+            var shelf = new TileShelf(App.Upright ? 80 * HomeParts.Type : Math.Max(112, art * _shape.Ratio), art, App.Upright ? 12 : 22, Narrow ? 8 : 0);
             foreach (var d in decks.Take(12))
             {
                 var t = new DeckTile(_of, d, _shape, HomeData.Of(_of, d), dash: true).Drags();
@@ -157,10 +161,10 @@ public partial class Library : Screen
     {
         if (duels is not { Count: > 0 }) return Headed("Recent Duels", "swords", HomeParts.None(_noDuels ? "Duels unavailable" : duels is null ? "Loading" : "No duels yet"));
         var list = Ui.Col(0);
-        var (first, last) = (App.Upright ? 50f : 62f, App.Upright ? 78f : 90f);
+        var (first, last) = ((App.Upright ? 50f : 62f), App.Upright ? 78f : 90f);
         Control Line(Control a, Control b, Control c, Control d) => Ui.Pad(Ui.Row(12, a, b, c, d), 16, 0).High(32);
         Label Head(string s) { var l = Ui.Caps(s); l.Grow(); l.ClipText = true; return l; }
-        list.AddChild(Line(Head("Result").Wide(first).Do(l => l.SizeFlagsHorizontal = SizeFlags.Fill), Head("Opponent"), Head("Deck"), Head("Played").Wide(last).Do(l => { l.SizeFlagsHorizontal = SizeFlags.Fill; l.HorizontalAlignment = HorizontalAlignment.Right; })));
+        list.AddChild(Line(Head("Result").Wide(first * HomeParts.Type).Do(l => l.SizeFlagsHorizontal = SizeFlags.Fill), Head("Opponent"), Head("Deck"), Head("Played").Wide(last * HomeParts.Type).Do(l => { l.SizeFlagsHorizontal = SizeFlags.Fill; l.HorizontalAlignment = HorizontalAlignment.Right; })));
         foreach (var r in duels.Take(4))
         {
             if (r != duels[0]) list.AddChild(Ui.Line());

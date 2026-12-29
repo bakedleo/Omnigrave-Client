@@ -70,7 +70,7 @@ public partial class Home : Screen
         else
         {
             var low = _form == Form.Low;
-            _shelf.High(low ? 236 : App.Upright ? 250 : 280).SizeFlagsVertical = SizeFlags.Fill;
+            _shelf.High((low ? 236 : App.Upright ? 250 : 280) + 51 * (HomeParts.Type - 1)).SizeFlagsVertical = SizeFlags.Fill;
             var row = low || !App.Upright;
             _recent.High(low ? 290 : row ? 370 : 280).Grow(share: 1.4f);
             if (row) _week.High(low ? 290 : 370).Grow(); else _week.SizeFlagsVertical = SizeFlags.Fill;
@@ -212,7 +212,7 @@ public partial class Home : Screen
         var held = (_strip?.GetParent() as ScrollContainer)?.ScrollHorizontal ?? 0;
         var chosen = Chosen["id"].Str;
         if (chosen != "" && _deck != chosen && _deck == "") { _deck = chosen; Settings.More[DeckKey] = chosen; Settings.Save(); }
-        _strip = new DeckStrip(_shape.Ratio, App.Upright ? 14 : 18, App.Upright || _form == Form.Low ? 92 : 118, ids => App.Try(async () => { await DeckBook.Arrange(Game, ids); if (IsInstanceValid(this)) _decks = DeckBook.Of(Game); }));
+        _strip = new DeckStrip(_shape.Ratio, App.Upright ? 14 : 18, (App.Upright || _form == Form.Low ? 92 : 118) * HomeParts.Type, ids => App.Try(async () => { await DeckBook.Arrange(Game, ids); if (IsInstanceValid(this)) _decks = DeckBook.Of(Game); }));
         var add = new DashButton(Imports ? "Import Deck" : "New Deck", Imports ? "up" : "plus");
         add.Pressed += () => Route.Go(Imports ? $"/{Game}/decks/import" : $"/{Game}/deck");
         _strip.Put(add);
@@ -292,8 +292,9 @@ public partial class Home : Screen
 /// <summary>Names and values in two columns, or in one when it is narrow.</summary>
 public partial class FactGrid : Container
 {
-    const float Line = 24, Gap = 24;
-    int Columns => Size.X >= 308 ? 2 : 1;
+    const float Gap = 24;
+    static float Line => 24 * HomeParts.Type;
+    int Columns => Size.X >= 308 * HomeParts.Type ? 2 : 1;
     public FactGrid() { this.Grow(); MouseFilter = MouseFilterEnum.Ignore; Resized += UpdateMinimumSize; }
     public override Vector2 _GetMinimumSize() => new(0, MathF.Ceiling(GetChildCount() / (float)Columns) * Line);
     public override void _Notification(int what)

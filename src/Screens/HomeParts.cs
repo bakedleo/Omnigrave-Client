@@ -58,10 +58,13 @@ static class HomeParts
         return c;
     }
 
+    /// <summary>How much longer words are than in the usual text size. Smaller text keeps the usual places.</summary>
+    public static float Type => Math.Max(1, Look.Type);
+
     /// <summary>One cell of a table: a label of a fixed width.</summary>
     public static Label Cell(string text, float width, Color? color = null, int weight = 500, bool right = false, int size = 13)
     {
-        var l = Ui.Text(text, color, size, weight, cut: true).Wide(width);
+        var l = Ui.Text(text, color, size, weight, cut: true).Wide(width * Type);
         l.SizeFlagsHorizontal = Control.SizeFlags.Fill;
         if (right) l.HorizontalAlignment = HorizontalAlignment.Right;
         return l;
@@ -117,7 +120,7 @@ public partial class DeckFace : Control
 public partial class DeckTile : BaseButton
 {
     /// <summary>What stands under the cover takes this much.</summary>
-    public const float Words = 62;
+    public static float Words => 11 + 51 * HomeParts.Type;
     public readonly J Deck;
     readonly DeckFace _face = null!;
     readonly Label _name = null!, _format = null!, _record = null!;
@@ -159,12 +162,11 @@ public partial class DeckTile : BaseButton
         var tall = Math.Min(Cover(Size.Y) - 6, (w - 4) / _shape);
         _face.Position = new(0, 5 - _lift);
         _face.Size = new(tall * _shape, tall);
-        _name.Position = new(0, tall + 13); _name.Size = new(w, 34);
-        var lines = _name.GetLineCount() > 1 ? 2 : 1;
-        var y = tall + 13 + lines * 17;
+        _name.Position = new(0, tall + 13); _name.Size = new(w, 34 * HomeParts.Type);
+        float line = 17 * HomeParts.Type, y = tall + 13 + (_name.GetLineCount() > 1 ? 2 : 1) * line;
         var side = _record.Text == "" ? 0 : _record.GetCombinedMinimumSize().X;
-        _record.Position = new(w - side, y); _record.Size = new(side, 17);
-        _format.Position = new(0, y); _format.Size = new(Math.Max(0, w - side - 6), 17);
+        _record.Position = new(w - side, y); _record.Size = new(side, line);
+        _format.Position = new(0, y); _format.Size = new(Math.Max(0, w - side - 6), line);
     }
 
     public override void _Draw() { if (HasFocus(true)) DrawRect(new(Vector2.Zero, Size), Look.Gold2, false, 1); }
