@@ -200,6 +200,41 @@ public static class FowPanels
         return legal.Any(x => b.Choices.Contains(x.Item2)) ? legal : [];
     }
 
+    /// <summary>These cards large, to choose from, or null.</summary>
+    public static Control? Choices(FowDuel d, Action<FowSeen> look)
+    {
+        var all = Secret(d);
+        if (all.Count == 0) return null;
+        var picked = d.Picked;
+        var high = App.Phone ? 130 : Math.Clamp(App.It.Size.Y * .25f, 110, 245);
+        var row = Ui.Row(12);
+        for (var i = 0; i < all.Count; i++)
+        {
+            var (o, c) = all[i];
+            var face = new FowFace(d.Cards, c, high) { Live = true, Picked = picked.Contains(c.Key), Press = () => d.Choose(o), Look = look };
+            row.AddChild(Ui.Col(8, face, Small($"{i + 1} · {c.Name}", () => d.Choose(o))).Do(x => x.CustomMinimumSize = new(Math.Max(120, high * .74f), 0)));
+        }
+        var room = App.It.Size.X * .7f;
+        Control inside = row.GetCombinedMinimumSize().X > room ? Ui.Scroll(row, true).Do(x => x.CustomMinimumSize = new(room, high + 60)) : row;
+        return Ui.Panel("Choose from Your Hand", Ui.Pad(inside, 14, 12));
+    }
+
+    /// <summary>The cards a deck shows to a question, or null.</summary>
+    public static Control? Shown(FowDuel d, Action<FowSeen> look, Action<string, List<FowOption>> press)
+    {
+        if (d.Board is not { Shown.Count: > 0 } b) return null;
+        var (offers, picked) = (d.Offers(), d.Picked);
+        var high = App.Phone ? 96 : 140;
+        var flow = Ui.Flow(8);
+        foreach (var c in b.Shown)
+        {
+            var o = offers.GetValueOrDefault(c.Key);
+            flow.AddChild(new FowFace(d.Cards, c, high) { Live = o is not null, Picked = picked.Contains(c.Key), Press = o is null ? null : () => press(c.Key, o), Look = look });
+        }
+        flow.CustomMinimumSize = new(Math.Min(App.It.Size.X * .6f, Math.Min(6, b.Shown.Count) * (high * .717f + 8)), 0);
+        return Ui.Panel("Deck", Ui.Pad(flow, 12, 12));
+    }
+
     /// <summary>How the cards of a pile can be sorted and grouped: a name, the order, and the title of a group.</summary>
     public static List<(string Id, string Name, Func<FowSeen, IComparable> Of, Func<FowSeen, string>? Title)> Sorts(FowCatalog cards)
     {

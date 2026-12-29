@@ -153,6 +153,8 @@ public sealed class FowBuilder : FowShelf, IBuilderPart
     public FowBuilder(DeckEditor deck) : base(new("fow", FowFilters.Sorts, size: "S", sizeKey: "size.builder")) => _deck = deck;
 
     public string Placeholder => Hint;
+    public (float Card, float Cards, float Deck) Widths => (1, 2.2f, 1.3f);
+    public Control Problem(string text) => FowSymbols.Text(text, 12, Look.Red2, 600);
     public Zones Open(Zones zones) => new(Cards.Refile(zones));
     public (string? Cover, string? Line) Face(Zones zones) => FowGame.Face(Cards, zones);
     public void Opened() => Picked = Cards.Get(FowGame.Lead(_deck.Deck.Zones));
