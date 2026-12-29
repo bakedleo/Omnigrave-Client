@@ -55,7 +55,7 @@ public partial class DuelScreen
         var scroll = Ui.Scroll(pad);
         pad.MinimumSizeChanged += Fit;
         scroll.Ready += Fit;
-        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (phone ? .5f : .82f) - 100)); }
+        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (_form == "low" ? .62f : phone ? .5f : .82f) - (_form == "low" ? 60 : 100))); }
         return scroll;
     }
 
@@ -90,6 +90,8 @@ public partial class DuelScreen
     public Control Choose(string title, string about, List<Choice> cards, List<Option> loose, bool cancel, Control? more = null, float tall = 128)
     {
         var p = Prompt!;
+        // Held sideways a phone has room for one row of small cards.
+        if (_form == "low") tall = Math.Min(tall, Math.Max(80, Area().Size.Y * .5f - 72));
         Control body = Cards(cards.Select(c =>
         {
             var n = Picks.IndexOf(c.Option.Id);
@@ -220,6 +222,7 @@ public partial class DuelScreen
             return;
         }
         _side = LobbySide.Between(this);
+        _side.Extra = () => Full ? new DuelAway(this) : null;
         _side.Room(_state, Me);
         AddChild(_side.Fill());
     }
@@ -265,6 +268,7 @@ public partial class DuelScreen
         b = Ui.Button("Arena", () => ArenaMenu(b), kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;
         shell.Tools.AddChild(b);
+        shell.Tools.AddChild(new DuelAway(this));
     }
 
     void Options(Button from) => App.Menu(from, Ui.Col(0,

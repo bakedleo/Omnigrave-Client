@@ -68,8 +68,8 @@ public static class AccountFiles
         return done.Task;
     }
 
-    /// <summary>The middle square of a picture as WebP, `size` wide. Drawing it anew also leaves out what a camera writes into its files.</summary>
-    public static byte[]? Square(byte[] b, int size = 256)
+    /// <summary>A PNG, JPEG or WebP the right way up, also when the camera was held sideways. Null when it is none.</summary>
+    public static Image? Upright(byte[] b)
     {
         if (b.Length < 12) return null;
         var image = new Image();
@@ -85,6 +85,13 @@ public static class AccountFiles
             case 7: image.Rotate90(ClockDirection.Counterclockwise); image.FlipX(); break;
             case 8: image.Rotate90(ClockDirection.Counterclockwise); break;
         }
+        return image;
+    }
+
+    /// <summary>The middle square of a picture as WebP, `size` wide. Drawing it anew also leaves out what a camera writes into its files.</summary>
+    public static byte[]? Square(byte[] b, int size = 256)
+    {
+        if (Upright(b) is not { } image) return null;
         int w = image.GetWidth(), h = image.GetHeight(), side = Math.Min(w, h);
         image = image.GetRegion(new((w - side) / 2, (h - side) / 2, side, side));
         image.Resize(size, size, Image.Interpolation.Lanczos);

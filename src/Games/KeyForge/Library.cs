@@ -11,6 +11,8 @@ public sealed class KeyForgeGame() : CardGame(Catalog.Game)
     public override bool DrawsDecks => true;
     public override Task<Texture2D?> DeckPicture(J deck) => Backs.Get(deck["name"].Str, Decklist.HousesOf(deck));
     public override string DeckLine(J deck) => deck["line"].Str is { Length: > 0 } line ? Names.DeckLine(line) : string.Join(" · ", Decklist.HousesOf(deck).Select(Names.House));
+    public override string CardLine(J card) => card["type"].Str;
+    public override Control CardWords(string text) => Symbols.Text(text).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center);
     public override Action Import(Action done) => () => ImportDialog.Open(done);
 }
 

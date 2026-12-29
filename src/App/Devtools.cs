@@ -140,9 +140,26 @@ static class Devtools
                     }
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
+                case "arena": // arena ID QUALITY [mini]: another arena or quality, as in the settings
+                    (Settings.Arena, Settings.Quality, Settings.Mini) = (w[1], (int)N(2), w.Length > 3);
+                    Settings.Save();
+                    await Wait(6);
+                    break;
+                case "frames": // frames COUNT PREFIX: a picture of each of the first frames that are drawn
+                    for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
+                    break;
+                case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
                 case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
-                case "say": GD.Print(line[4..]); break;
+                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); break; // set quality 0
+                case "fps": // fps SECONDS: draws and tells the speed and the memory
+                    await Draw(1);
+                    Engine.MaxFps = 0;
+                    ulong began = Time.GetTicksUsec(), last = began, slowest = 0; var drawn = 0;
+                    while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
+                    GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}");
+                    break;
+                case "aims": foreach (var t in app.FindChildren("*", "", true, false).OfType<Tables.TableView>()) GD.Print("aims ", t.Aims()); break; // does the pointer mean the place it shows on
                 case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
                     GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
                     GD.Print($"mem {line[3..]}: engine {OS.GetStaticMemoryUsage() >> 20} MB, C# {GC.GetTotalMemory(true) >> 20} MB, pictures {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) >> 20} MB, buffers {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed) >> 20} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");

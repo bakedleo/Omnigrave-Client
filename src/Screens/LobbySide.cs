@@ -70,6 +70,8 @@ public partial class SideBoard : Control
     /// <summary>Between two games.</summary>
     public Func<Task>? Unready;
     public Action? Surrender;
+    /// <summary>Goes above the buttons where there is no title bar for it.</summary>
+    public Func<Control?>? Extra;
     /// <summary>Before a duel.</summary>
     public Action? Cancel;
     /// <summary>The deck was put back as it was saved.</summary>
@@ -99,6 +101,10 @@ public partial class SideBoard : Control
         MouseFilter = MouseFilterEnum.Stop;
     }
     static bool Same(Zones a, Zones b) => a.All.Order(StringComparer.Ordinal).SequenceEqual(b.All.Order(StringComparer.Ordinal));
+
+    public override void _EnterTree() => Play.Online += Line;
+    public override void _ExitTree() => Play.Online -= Line;
+    void Line(bool open) { if (!Plan) Bar(); }
 
     /// <summary>The state of the match: whose choice the first turn is, who is ready, the score.</summary>
     public void Room(J room, int me) { (_room, _me) = (room, me); _sent = false; if (IsNodeReady()) Bar(); }
@@ -267,17 +273,18 @@ public partial class SideBoard : Control
         var words = Plan ? Name_ : $"Game {_room["game"].IntOr(1)} of {Rooms.Games(_room)}";
         var more = Plan ? Changed && Swap ? $"Sided {CameIn}" : "" : $"{wins[_me].Int}-{wins[1 - _me].Int}";
         var turn = picks ? Ui.Choice([(true, "Go First"), (false, "Go Second")], _goFirst, f => _goFirst = f, true) : null;
-        var waits = Ready_ && !Other.None ? "Waiting for " + Other["name"].Str : Other.None || Swap ? "" : Other["ready"].Bool ? "Opponent Ready" : "Opponent Siding";
+        var lost = !Plan && !Play.Open;
+        var waits = lost ? "Reconnecting" : Ready_ && !Other.None ? "Waiting for " + Other["name"].Str : Other.None || Swap ? "" : Other["ready"].Bool ? "Opponent Ready" : "Opponent Siding";
         var back = Ui.Button(Plan ? "Restore" : "Reset", Reset).Do(b => b.Disabled = !Changed || Ready_);
-        var leave = Plan ? Ui.Button("Cancel", () => Cancel!()) : Ui.Button("Surrender", () => Surrender?.Invoke());
-        var go = Ready_ && Unready is not null && !Plan ? Ui.Button("Unready", TakeBack)
-            : Ui.Button(Plan ? "Done" : Ready_ ? "Ready" : Swap || Small ? "Ready" : $"Ready for Game {_room["game"].IntOr(1)}", Send, primary: true).Do(b => b.Disabled = Ready_ || bad.Count > 0);
+        var leave = Plan ? Ui.Button("Cancel", () => Cancel!()) : Ui.Button("Surrender", () => Surrender?.Invoke()).Do(b => b.Disabled = lost);
+        var go = Ready_ && Unready is not null && !Plan ? Ui.Button("Unready", TakeBack).Do(b => b.Disabled = lost)
+            : Ui.Button(Plan ? "Done" : Ready_ ? "Ready" : Swap || Small ? "Ready" : $"Ready for Game {_room["game"].IntOr(1)}", Send, primary: true).Do(b => b.Disabled = lost || Ready_ || bad.Count > 0);
         if (Swap)
         {
             var phone = _wide < 600;
             var head = new PanelContainer();
             var line = Ui.Row(10, Ui.Text(words, null, 14, 700, Plan && phone).Do(l => { if (Plan && phone) l.Grow(); }), more != "" ? Ui.Text(more, Look.Gold, 14, 700) : null, Plan && phone ? null : Ui.Space(), waits != "" ? Ui.Muted(waits) : null);
-            if (phone) { foreach (var b in new Control[] { back, leave, go }) b.Grow(); head.AddChild(Ui.Pad(Ui.Col(8, line, turn, Ui.Row(6, back, leave, go)), 12, 8)); }
+            if (phone) { foreach (var b in new Control[] { back, leave, go }) b.Grow(); head.AddChild(Ui.Pad(Ui.Col(8, line, Extra?.Invoke(), turn, Ui.Row(6, back, leave, go)), 12, 8)); }
             else { if (turn is not null) line.AddChild(turn.Wide(220)); line.With(back, leave, go); head.AddChild(Ui.Pad(line, 12, 8)); }
             _bar.AddChild(head);
             return;
@@ -289,7 +296,8 @@ public partial class SideBoard : Control
             foreach (var (part, _, name) in Pairs.Where(p => Had(p.Part) > 0)) col.AddChild(Ui.Row(8, Ui.Text(name), Ui.Space(), Ui.Text(Count(part).ToString(), bad.Contains(part) ? Look.Red2 : null, 13, 700)));
         }
         if (!Plan) col.AddChild(Ui.Row(8, Ui.Text(words, null, 13, 700), Ui.Text(more, Look.Gold, 13, 700)));
-        col.AddChild(Ui.Row(8, Ui.Chip(bad.Count > 0 ? "Not Legal" : "Legal", bad.Count > 0 ? Ui.Tone.Bad : Ui.Tone.Good), Ui.Space(), waits != "" ? Ui.Text(waits, Look.Muted, 12, 500, true).Do(l => { l.Grow(); l.HorizontalAlignment = HorizontalAlignment.Right; }) : null));
+        col.AddChild(Ui.Row(8, Ui.Chip(bad.Count > 0 ? "Not Legal" : "Legal", bad.Count > 0 ? Ui.Tone.Bad : Ui.Tone.Good), waits == "" ? Ui.Space() : null, waits != "" ? Ui.Text(waits, Look.Muted, 12, 500, true).Do(l => { l.Grow(); l.HorizontalAlignment = HorizontalAlignment.Right; }) : null));
+        if (Extra?.Invoke() is { } extra) col.AddChild(extra);
         if (turn is not null) col.AddChild(turn);
         col.AddChild(Ui.Row(8, back.Grow(), leave.Grow()));
         go.CustomMinimumSize = new(0, App.Touch ? 46 : 40);
