@@ -42,7 +42,7 @@ public static class FowPieces
                 Name = c.Name, Image = image == "" ? "" : DeckArt.CardPath("fow", image, "full"), Small = image == "" ? "" : DeckArt.CardPath("fow", image, "small"),
                 Turned = p.Turned || c.Rested, Host = c.Added, Hint = v.Hint.Contains(c.Key), Ready = v.Live.Contains(c.Key) && !p.Picked, Picked = p.Picked || v.Picked.Contains(c.Key),
                 Attacking = b.Battle?.Attacker == c.Key, Defending = b.Battle is not null && (b.Battle.Blocker ?? b.Battle.Attacked) == c.Key,
-                Steps = chase.TryGetValue(c.Key, out var steps) ? steps : [], Links = steps is null ? [] : [.. steps.SelectMany(n => b.Chase[n - 1].Targets)], Marks = zone is "field" or "stone" or "RULER" or "SUB-RULER" ? [.. c.Marks.Select(FowSeen.Short)] : []
+                Steps = chase.TryGetValue(c.Key, out var steps) ? steps : [], Links = steps is null ? [] : [.. steps.SelectMany(n => b.Chase[n - 1].Targets)], Marks = zone is "field" or "stone" or "RULER" or "SUB-RULER" ? [.. c.Marks.Select(m => $"{m.Count} {m.Name}")] : [], Brief = [.. c.Marks.Select(FowSeen.Short)]
             };
         }
 

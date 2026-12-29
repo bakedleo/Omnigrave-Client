@@ -67,7 +67,7 @@ public partial class Tracery : Node3D
     public void Write(List<CardNode> cards, List<Slot> places, IReadOnlyList<ZoneName> names, IEnumerable<Vector3> said, bool still)
     {
         foreach (var p in _parts.Values) p.Put.Clear();
-        _said = [.. cards.Select(c => c.Said).Concat(said).Where(w => w.Z > 0)];
+        _said = [.. cards.SelectMany(c => c.Said).Concat(said).Where(w => w.Z > 0)];
         var now = Clock;
         var seen = new HashSet<string>();
         var aspect = _table.Layout.Aspect;

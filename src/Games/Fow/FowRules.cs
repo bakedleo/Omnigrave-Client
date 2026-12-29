@@ -42,7 +42,7 @@ public sealed partial class FowRules : DuelGame
     void Mirror(List<int> picks) { if (Duel.Picks.SequenceEqual(picks)) return; var all = picks.ToList(); Duel.Picks.Clear(); Duel.Picks.AddRange(all); }
 
     public override string Back => FowFaces.Back;
-    public override float AskRoom => 126;
+    public override float AskRoom => 88;
 
     // ---- boards ----
     static List<(string Kind, J Payload)> Told(List<J> news) => [.. news.Select(e => (e["kind"].Str, e["payload"]))];
