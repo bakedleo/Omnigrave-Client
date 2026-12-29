@@ -35,9 +35,7 @@ public abstract partial class CardFrame : MarginContainer
         var w = App.It.Size.X;
         Aside = !App.Phone && w >= (App.Touch ? 1100 : 720);
         this.Fill();
-        // An upright tablet gives the panels the whole width.
-        var whole = App.Touch && !App.Phone && !Aside;
-        var (x, y, below) = App.Upright ? (0, 6, 0) : App.Phone ? (8, 6, 8) : whole ? (0, 0, 0) : App.Touch ? (16, 6, 16) : (32, 12, 32);
+        var (x, y, below) = Margins(Aside);
         AddThemeConstantOverride("margin_left", x); AddThemeConstantOverride("margin_right", x); AddThemeConstantOverride("margin_top", y); AddThemeConstantOverride("margin_bottom", below);
         Grid = new CardGrid(game);
         Pane = new CardPane(game);
@@ -50,6 +48,14 @@ public abstract partial class CardFrame : MarginContainer
         _large = new CardLarge(CardPanel);
         TreeEntered += () => { if (_large!.GetParent() is not null) return; App.It.AddChild(_large); App.It.MoveChild(_large, App.It.Shell.GetIndex() + 1); };
         TreeExiting += () => _large?.QueueFree();
+    }
+
+    /// <summary>What stays free at the sides, over and under the panels of a page with cards.</summary>
+    public static (int X, int Y, int Below) Margins(bool aside)
+    {
+        // An upright tablet gives the panels the whole width.
+        var whole = App.Touch && !App.Phone && !aside;
+        return App.Upright ? (0, 6, 0) : App.Phone ? (8, 6, 8) : whole ? (0, 0, 0) : App.Touch ? (16, 6, 16) : (32, 12, 32);
     }
 
     /// <summary>Names, size and order of the list. `changed` runs when the player changes one.</summary>

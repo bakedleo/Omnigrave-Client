@@ -154,7 +154,7 @@ sealed class KeyForgeDuel : DuelGame
                     break;
                 case "move" when p["reason"].Str == "draw": yield return new("draw", null, null, SideOf(p["seat"]), 1); break;
                 case "action" or "trigger" or "flip" or "prophecy": yield return new("activate", key, null, Whose(key), Tint: Ink(In(key))); break;
-                case "reap": yield return new("gain", key, null, Whose(key), Tint: Look.Gold2); break;
+                case "reap": yield return new("gain", key, null, Whose(key), Tint: Look.Felt("gold2")); break;
                 case "fight": yield return new("attack", p["from"].Str, p["to"].Str, Whose(p["from"].Str), Tint: Ink(In(p["from"].Str))); break;
                 case "stun" or "enrage": yield return new("stun", key, null, Whose(key)); break;
                 case "ward": yield return new("ward", key, null, Whose(key)); break;
