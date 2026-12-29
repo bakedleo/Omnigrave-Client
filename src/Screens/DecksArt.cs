@@ -44,7 +44,7 @@ public partial class DeckArt : TextureRect
 
     public async void Show(string game, J deck, string size = "small")
     {
-        var key = $"{game} {size} {deck["id"].Str} {deck["cover"].Str} {deck["rev"].Str} {deck["name"].Str}";
+        var key = $"{game} {size} {deck["id"].Str} {deck["cover"].Str} {deck["rev"].Str} {deck["name"].Str}{Games.For(game).Dress}";
         if (key == _key) return;
         _key = key;
         Material = CardShape.Of(game).Cut;
@@ -54,8 +54,8 @@ public partial class DeckArt : TextureRect
         if (!g.DrawsDecks && cover != "" && Art.Had(CardPath(game, cover, size)) is { } had) { Texture = had; return; }
         Texture2D? t = null;
         if (g.DrawsDecks) t = await g.DeckPicture(deck);
-        if (t is null && cover != "") t = await Art.Card(game, cover, size);
+        if (t is null && cover != "") t = await Art.Get(CardPath(game, cover, size));
         if (IsInstanceValid(this) && _key == key) Texture = t;
     }
-    internal static string CardPath(string game, string key, string size) => $"/content/art/{game}/{size}/{Api.Part(key)}";
+    internal static string CardPath(string game, string key, string size) => $"/content/art/{game}/{size}/{Api.Part(key)}{Games.For(game).Dress}";
 }

@@ -12,6 +12,10 @@ uniform float dim = 0.;
 uniform float finish = 0.;
 uniform vec3 edge : source_color = vec3(.80, .77, .70);
 
+varying flat vec2 lies; // in a pile: a shade of its own, 1
+
+void vertex() { lies = INSTANCE_CUSTOM.xy; }
+
 void fragment() {
 	vec3 c;
 	if (UV2.x < .5) {
@@ -25,6 +29,10 @@ void fragment() {
 		}
 	}
 	else if (UV2.x < 1.5) c = mix(blank.rgb, texture(back, UV, -.6).rgb, has_back);
-	else c = edge * (.55 + .35 * fract(UV.y * 24.));
+	else {
+		// The rim of one card: pale, darker where it lies on the next, no two quite the same.
+		float each = lies.y > .5 ? .74 + .26 * lies.x : .9;
+		c = edge * each * mix(1., .62 + .38 * smoothstep(0., .45, UV.y), lies.y);
+	}
 	ALBEDO = c * (1. - .55 * dim);
 }

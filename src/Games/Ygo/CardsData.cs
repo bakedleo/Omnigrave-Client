@@ -100,6 +100,7 @@ public sealed class Catalog
         made.All.Prints = await prints;
         (made.All._omega, made.All.OmegaNames) = await omega;
         made.All.Formats = made.Formats;
+        CardData.Tidy();
         return made.All;
     }
 

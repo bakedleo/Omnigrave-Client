@@ -25,6 +25,9 @@ public class CardGame(string id)
     /// <summary>The line under a deck's name, for a game that writes it anew.</summary>
     public virtual string DeckLine(J deck) => deck["line"].Str;
 
+    /// <summary>What the player's style of card adds to the path of a card's picture (see <see cref="Art.Dressed"/>).</summary>
+    public virtual string Dress => "";
+
     /// <summary>The game's import window over the list of decks. Null: only Omnigrave's own deck files.</summary>
     public virtual Action? Import(Action done) => null;
     /// <summary>One deck as a file other programs read: its ending, such as ".ydk", and its text.</summary>

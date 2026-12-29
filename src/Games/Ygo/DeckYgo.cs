@@ -6,6 +6,8 @@ namespace Omnigrave.Games.Ygo;
 /// <summary>Yu-Gi-Oh! in Decks, the deck builder and Cards.</summary>
 public sealed class YgoGame() : CardGame("ygo")
 {
+    static YgoGame() => Anime.Start();
+    public override string Dress => Anime.On ? Anime.Tag : "";
     public override ILibraryPart Library() => new Library();
     public override IBuilderPart Builder(DeckEditor editor) => new DeckBuilding(editor);
     public override string CardBack => "data/card-back.jpg";
@@ -267,7 +269,7 @@ partial class DeckPicture : Control
         _id = id;
         _card = _all.Get(id);
         _mark = _card is null ? null : View.Mark(_all, f, _card);
-        _art.Show(_card is { Image: not "" } c ? $"/content/art/ygo/small/{Api.Part(c.Image)}" : "");
+        _art.Show(_card is { Image: not "" } c ? DeckArt.CardPath(Catalog.Game, c.Image, "small") : "");
         TooltipText = App.Touch ? "" : _card?.Name ?? id;
         AccessibilityName = _card?.Name ?? id;
         QueueRedraw();

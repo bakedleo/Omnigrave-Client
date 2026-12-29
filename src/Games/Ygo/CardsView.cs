@@ -30,7 +30,8 @@ static class View
                 Ui.Row(4, CardUi.Number("Year Min", f.MinYear, v => { f.MinYear = Year(v); Went(); }, 84, 4), CardUi.Number("Year Max", f.MaxYear, v => { f.MaxYear = Year(v); Went(); }, 84, 4)));
         }
         rows.With(CardUi.Chip("Scripted", f.Scripted, on => { f.Scripted = on; Went(); }), Ui.Button("Clear", () => { f.Clear(); again(); }));
-        bar = new CardFilters(look, "Name or Text", f.Words, w => { f.Words = w; changed(); }, Ui.Row(Ui.Choice(kinds, f.Kind, k => { f.Kind = k; changed(); })), null, rows, true, "ygo") { Count = f.Count };
+        bar = new CardFilters(look, "Name or Text", f.Words, w => { f.Words = w; changed(); }, Ui.Row(Ui.Choice(kinds, f.Kind, k => { f.Kind = k; changed(); })),
+            CardUi.Chip("Anime", Anime.On, on => { Anime.On = on; Callable.From(() => (Route.Now as Screen)?.Build()).CallDeferred(); }), rows, true, "ygo") { Count = f.Count };
         return bar;
     }
 

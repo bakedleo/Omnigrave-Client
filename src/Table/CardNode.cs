@@ -66,15 +66,44 @@ public partial class CardNode : Node3D
         _look.SetShaderParameter("finish", (float)_table.Finish);
         Front(p.Down ? "" : p.Image, p.Down ? "" : p.Small);
         Back(p.Back == "" ? _table.Back : p.Back);
-        // Its thickness: a pile is as high as its cards.
-        Sheet.Scale = new(1, 1, p.Count > 1 ? Math.Min(p.Count, 60) * .55f + 1 : 1);
-        Sheet.Position = new(0, 0, Thick / 2);
+        Stack();
         Light();
         Words();
     }
 
-    /// <summary>Its height over the table, as a part of its size.</summary>
-    public float Thick => TableView.Thin * Sheet.Scale.Z;
+    /// <summary>Its height over the table, as a part of its size: a pile is as high as its cards.</summary>
+    public float Thick => _table.Layout.Thin * Math.Max(1, Piece.Count);
+
+    MultiMeshInstance3D? _stack;
+    int _high = -1;
+    /// <summary>
+    /// A pile is made of single cards, one for each it holds, never quite straight. This one is its real top card. The cards below show the back
+    /// or the picture of the top one, so nothing about them can be seen. Each keeps its place while others come and go.
+    /// </summary>
+    void Stack()
+    {
+        int n = Math.Max(1, Piece.Count), up = Piece.Down ? -1 : 1;
+        var thin = _table.Layout.Thin;
+        var seed = Piece.Zone.Length * 37 + Piece.Side * 11 + (Piece.Zone.Length > 0 ? Piece.Zone[0] : 0);
+        Transform3D Card(int i)
+        {
+            float R(int k) { var h = MathF.Sin((seed + i * 7.13f + k * 31.7f) * 12.9898f) * 43758.547f; return (h - MathF.Floor(h)) * 2 - 1; }
+            // Most lie well, every ninth or so sticks out a little.
+            var loose = n == 1 ? 0 : R(3) > .78f ? 2.4f : 1;
+            return new(new Basis(Vector3.Back, R(0) * .009f * loose), new(R(1) * .0055f * loose, R(2) * .0045f * loose, up * (i + .5f) * thin));
+        }
+        Sheet.Transform = Card(n - 1);
+        if (_high == n * up && _stack?.Multimesh.Mesh == _table.Sheet) return;
+        _high = n * up;
+        if (n == 1) { if (_stack is not null) _stack.Visible = false; return; }
+        if (_stack is null) AddChild(_stack = new() { MaterialOverride = _look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Multimesh = new() { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true } });
+        _stack.Visible = true;
+        var m = _stack.Multimesh;
+        m.Mesh = _table.Sheet;
+        if (m.InstanceCount < n - 1) m.InstanceCount = Math.Max(n + 7, m.InstanceCount);
+        m.VisibleInstanceCount = n - 1;
+        for (var i = 0; i < m.InstanceCount; i++) { m.SetInstanceTransform(i, Card(i)); m.SetInstanceCustomData(i, new(MathF.Abs(MathF.Sin(i * 91.7f + seed)), 1, 0, 0)); }
+    }
 
     async void Front(string image, string small)
     {
@@ -135,7 +164,7 @@ public partial class CardNode : Node3D
         _glow.SetInstanceShaderParameter("tint", tint);
         _glow.SetInstanceShaderParameter("power", power);
         _glow.SetInstanceShaderParameter("beat", Settings.Motion ? beat : 0);
-        _glow.Position = new(0, 0, Thick * .5f);
+        _glow.Position = new(0, 0, Thick * (Piece.Down ? -.5f : .5f));
     }
 
     // ---- the words beside it ----

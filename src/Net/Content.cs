@@ -88,6 +88,7 @@ public static class Art
     /// <summary>Pictures a game makes from one of the server's: "PATH#NAME" is what the maker with that name turns PATH's picture into. It gets the path and the picture.</summary>
     public static readonly Dictionary<string, Func<string, Image, Task<Image>>> Dressed = [];
 
+
     static async Task<Texture2D?> Load(string asked)
     {
         var (path, dress) = asked.Split('#') is [var plain, var name] ? (plain, name) : (asked, "");
