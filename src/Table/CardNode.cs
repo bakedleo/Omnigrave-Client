@@ -116,8 +116,14 @@ public partial class CardNode : Node3D
         var had = image == "" ? null : Art.Had(image) ?? Art.Had(small);
         if (image == "") return; // A card that is turned down keeps its picture until it has turned.
         Set("front", "has_front", had);
-        if (had is null && small != "" && await Art.Get(small) is { } quick && IsInstanceValid(this) && _shown == id) Set("front", "has_front", quick);
-        if (fine != small && Art.Had(image) is null && await Art.Get(image) is { } full && IsInstanceValid(this) && _shown == id) Set("front", "has_front", full);
+        if (had is null && small != "")
+        {
+            had = await Art.Get(small);
+            if (!IsInstanceValid(this) || _shown != id) return;
+            if (had is not null) Set("front", "has_front", had);
+        }
+        // The large one, also where the small one could not be had.
+        if ((fine != small || had is null) && await Art.Get(image) is { } full && IsInstanceValid(this) && _shown == id) Set("front", "has_front", full);
     }
 
     async void Back(string path)
