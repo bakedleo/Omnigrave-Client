@@ -40,12 +40,10 @@ static class InPlay
         string Type(TableCard c) => c.Type != "" ? c.Type : cards.Find(c.Id)?.Type ?? "Other";
         return
         [
-            ("name", "Name", c => Catalog.Plain(NameOf(c, cards)), _ => ""), ("house", "House", House, House),
+            ("name", "Name", c => Catalog.Plain(cards.NameOf(c)), _ => ""), ("house", "House", House, House),
             ("type", "Type", c => Array.IndexOf(Names.Types, Type(c)), Type), ("power", "Power", c => -(cards.Find(c.Id)?.Power ?? 0), _ => ""),
         ];
     }
-
-    public static string NameOf(TableCard? c, Catalog cards) => c is null ? "" : c.Name != "" ? c.Name : cards.NameOf(c.Id);
 
     /// <summary>The big moment of a forged key, on the side of the player who forged it: 1 for the viewer's, -1 for the other's.</summary>
     public static IEnumerable<(int Side, Color Color)> Forged(IEnumerable<Event> events, int me) =>
