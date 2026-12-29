@@ -55,6 +55,7 @@ sealed class Catalog
     /// <summary>The card of a list's id, a deck's entry ("punch@logos+draw") or a card on the table.</summary>
     public Card? Find(string? id) => string.IsNullOrEmpty(id) ? null : ById.GetValueOrDefault(id.IndexOf('@') is var at and > 0 ? id[..at] : id);
     public string NameOf(string? id) => Find(id)?.Name ?? "";
+    public string NameOf(TableCard? c) => c is null ? "" : c.Name != "" ? c.Name : NameOf(c.Id);
 
     /// <summary>How a reader looks a name up: Æ as AE, and quotes or brackets in front don't count.</summary>
     public static string Plain(string name)

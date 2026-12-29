@@ -21,7 +21,9 @@ static class AccountSections
     public static Control Pad(Control c) => Ui.Pad(c.Grow(), PageParts.Narrow ? 14 : 18, PageParts.Narrow ? 14 : 18);
     static Control List(params Control[] rows) => Ui.Pad(PageParts.Lined(rows), PageParts.Narrow ? 14 : 18, 5);
 
-    static Control Row(string name, Control value) => Ui.Row(12, Ui.Lines(name, Look.Muted, 14), value).High(32);
+    // Large letters on a phone: a choice of three or more stands under its name.
+    static Control Row(string name, Control value) => PageParts.Narrow && Look.Type > 1.1f && value.FindChildren("*", "BaseButton", true, false).Count > 2
+        ? Ui.Col(8, Ui.Lines(name, Look.Muted, 14), Ui.Row(0, value)) : Ui.Row(12, Ui.Lines(name, Look.Muted, 14), value).High(32);
     static Control Row(string name, string value) => Row(name, Ui.Lines(value, null, 14, 700).Do(l => { l.HorizontalAlignment = HorizontalAlignment.Right; l.AutowrapMode = TextServer.AutowrapMode.Arbitrary; l.SizeFlagsStretchRatio = 1.8f; }));
     static Control OnOff(string name, bool on, Action<bool> set) => Row(name, Ui.Choice([(true, "On"), (false, "Off")], on, set));
 

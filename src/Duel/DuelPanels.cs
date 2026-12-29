@@ -1,0 +1,428 @@
+using Godot;
+using Omnigrave.Tables;
+
+namespace Omnigrave.Duel;
+
+/// <summary>A dark plate with cut corners over the table. `Lit`: the gold edge of whose turn it is.</summary>
+public partial class CutBox : StyleBox
+{
+    public Color Edge = Look.Edge;
+    public bool Lit;
+    public float Cut = 10;
+    static Vector2[] Shape(Rect2 r, float c) => [r.Position + new Vector2(c, 0), new(r.End.X - c, r.Position.Y), new(r.End.X, r.Position.Y + c), new(r.End.X, r.End.Y - c), new(r.End.X - c, r.End.Y), new(r.Position.X + c, r.End.Y), new(r.Position.X, r.End.Y - c), new(r.Position.X, r.Position.Y + c)];
+    public override void _Draw(Rid on, Rect2 r)
+    {
+        if (r.Size.X < 3 * Cut || r.Size.Y < 3 * Cut) return;
+        var edge = Lit ? Look.Gold2 : Edge;
+        RenderingServer.CanvasItemAddPolygon(on, Shape(r, Cut), [edge]);
+        var inside = Lit ? new Rect2(r.Position + new Vector2(5, 1), r.Size - new Vector2(6, 2)) : r.Grow(-1);
+        Color top = Look.Mix(Look.PlateHi, Look.Pn, .4f), low = Look.Mix(Look.Pn, Look.Bg0, .6f);
+        var s = Shape(inside, Cut - .4f);
+        RenderingServer.CanvasItemAddPolygon(on, s, [.. s.Select(p => top.Lerp(low, Mathf.Clamp((p.Y - inside.Position.Y) / inside.Size.Y, 0, 1)))]);
+    }
+    public override Rect2 _GetDrawRect(Rect2 r) => r;
+}
+
+/// <summary>The panels round the table.</summary>
+public partial class DuelScreen
+{
+    Control _field = null!, _hud = null!, _windows = null!;
+    PanelContainer? _rail;
+    readonly VBoxContainer?[] _plates = new VBoxContainer?[2];
+    readonly PanelContainer?[] _plateBoxes = new PanelContainer?[2];
+    PanelContainer? _question;
+    VBoxContainer? _topBar, _asking, _card, _order, _foot, _section;
+    HBoxContainer? _cardHead, _orderHead;
+    Control? _over;
+    bool _logOpen, _viewOpen;
+    Action? _turned;
+
+    static float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
+
+    static StyleBox Side(int l, int t, int r, int b, Color? fill = null) { var s = new StyleBoxFlat { BgColor = fill ?? Look.Pn, BorderColor = Look.Line, BorderWidthLeft = l, BorderWidthTop = t, BorderWidthRight = r, BorderWidthBottom = b }; return s; }
+    static PanelContainer Boxed(StyleBox s, Control? inside = null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", s); return inside is null ? p : p.With(inside); }
+
+    /// <summary>Lays out the screen for its shape. The panels are filled by Paint.</summary>
+    void Frame()
+    {
+        _rail = null; _question = null; _asking = _card = _order = _foot = _section = null; _cardHead = _orderHead = null; _over = null;
+        _field = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
+        _hud = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
+        _windows = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
+        if (_form == "tall") Tall(); else if (_form == "low") Low(); else Wide();
+        _field.AddChild(_hud);
+        if (Rules?.Over() is { } over) _hud.AddChild(_over = over.Fill());
+        AddChild(_windows);
+        _field.Resized += Seat;
+        Tools();
+    }
+
+    // A window or tablet: the plates lie on the table, the rail stands at the right.
+    void Wide()
+    {
+        var wide = RailWide(App.It.Size.X);
+        _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
+        AddChild(_field);
+        foreach (var top in new[] { true, false })
+        {
+            var i = top ? 1 : 0;
+            var box = Boxed(LookTheme.Pad(new CutBox(), 13, 9), _plates[i] = Ui.Col(0));
+            box.AnchorTop = box.AnchorBottom = top ? 0 : 1;
+            box.OffsetLeft = 12; box.OffsetTop = box.OffsetBottom = top ? 12 : -12;
+            box.GrowVertical = top ? GrowDirection.End : GrowDirection.Begin;
+            box.CustomMinimumSize = new(Math.Clamp((App.It.Size.X - wide) * .14f, 154, 195), 0);
+            _hud.AddChild(_plateBoxes[i] = box);
+        }
+        _question = Boxed(LookTheme.Pad(new CutBox(), 15, 12), _asking = Ui.Col(8));
+        _question.AnchorLeft = _question.AnchorRight = _question.AnchorTop = _question.AnchorBottom = 1;
+        _question.OffsetRight = _question.OffsetLeft = _question.OffsetBottom = _question.OffsetTop = -12;
+        _question.GrowHorizontal = _question.GrowVertical = GrowDirection.Begin;
+        _hud.AddChild(_question);
+        // Its words wrap once it has its width; then it is as low as they need.
+        _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
+
+        _rail = Boxed(Side(1, 0, 0, 0));
+        _rail.MouseFilter = MouseFilterEnum.Stop;
+        _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;
+        var col = Ui.Col(0);
+        _cardHead = Ui.Row(4);
+        _card = Ui.Col(5);
+        _orderHead = Ui.Row(0);
+        _order = Ui.Col(0);
+        _section = Ui.Col(0);
+        _foot = Ui.Col(0);
+        var waits = Ui.Scroll(_order);
+        waits.SizeFlagsVertical = SizeFlags.Fill;
+        _order.Resized += () => waits.CustomMinimumSize = new(0, Math.Min(_order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f));
+        col.With(Head(_cardHead), Ui.Scroll(Ui.Pad(_card, 12, 10)).Grow(true), _section, Boxed(Side(0, 1, 0, 0), Ui.Col(0, Head(_orderHead), waits)), _foot);
+        AddChild(_rail.With(col));
+    }
+
+    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34);
+
+    // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
+    void Tall()
+    {
+        var col = Ui.Col(0).Fill();
+        var line = Ui.Row(0);
+        _plateBoxes[1] = Boxed(Side(0, 0, 0, 1), Ui.Col(0, line.High(40), _topBar = Ui.Col(0)));
+        line.With(_plates[1] = Ui.Col(0).Grow(), Ui.Pad(_orderHead = Ui.Row(2), 0, 0, 8, 0));
+        _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(40));
+        _foot = Ui.Col(0);
+        _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
+        AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, _question.High(66)));
+    }
+
+    // Held sideways: the table fills the height, a narrow rail has both players, the phases and the question.
+    void Low()
+    {
+        const float wide = 212;
+        _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
+        AddChild(_field);
+        _rail = Boxed(Side(1, 0, 0, 0));
+        _rail.MouseFilter = MouseFilterEnum.Stop;
+        _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;
+        _plateBoxes[1] = Boxed(Side(0, 0, 0, 1), _plates[1] = Ui.Col(0).High(46));
+        _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(46));
+        _foot = Ui.Col(0);
+        _question = Boxed(LookTheme.Pad(new StyleBoxEmpty(), 10, 6), Ui.Scroll(_asking = Ui.Col(6))).Grow(true);
+        AddChild(_rail.With(Ui.Col(0, _plateBoxes[1], Ui.Pad(_orderHead = Ui.Row(6).High(34), 10, 0), _foot, _question, _plateBoxes[0])));
+    }
+
+    /// <summary>The table fits into what the panels leave of the window.</summary>
+    void Seat()
+    {
+        if (Table is null || !IsInsideTree() || _field is null) return;
+        if (Table.Pad.GetParent() != _field) { Table.Pad.GetParent()?.RemoveChild(Table.Pad); _field.AddChild(Table.Pad); _field.MoveChild(Table.Pad, 0); }
+        var view = GetViewport().GetVisibleRect().Size;
+        var r = _field.GetGlobalRect();
+        if (r.Size.X < 10 || r.Size.Y < 10) return;
+        Table.Eye.Open = new(r.Position / view, r.Size / view);
+        Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Math.Clamp(r.Size.X * .14f, 154, 195) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
+        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.14f : 1;
+        // Another shape of table for another shape of screen.
+        _dirty = true;
+    }
+
+    // ---- what fills them ----
+    void Paint()
+    {
+        if (Rules is null || _field is null) return;
+        for (var i = 0; i < 2; i++) PaintPlate(i);
+        PaintQuestion();
+        Preview();
+        PaintRail();
+        PaintWindows();
+    }
+
+    readonly double[] _floatAt = new double[2];
+    void Float(int seat, int n)
+    {
+        if (!Settings.Motion || _plateBoxes[seat == Me ? 0 : 1] is not { } box) return;
+        var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
+        l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
+        _windows.AddChild(l);
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14);
+        var t = l.CreateTween().SetParallel();
+        t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
+        t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
+        t.Chain().TweenCallback(Callable.From(l.QueueFree));
+    }
+
+    /// <summary>Something over the table for a moment, such as dice: on the own half for side 1, on the other for -1.</summary>
+    public void Toast(Control what, int side)
+    {
+        if (_hud is null || !IsInstanceValid(_hud)) { what.Free(); return; }
+        Ui.Quiet(what);
+        _hud.AddChild(what);
+        what.AnchorLeft = what.AnchorRight = .5f; what.AnchorTop = what.AnchorBottom = side > 0 ? .6f : .32f;
+        what.GrowHorizontal = GrowDirection.Both; what.GrowVertical = GrowDirection.Both;
+        var t = what.CreateTween();
+        t.TweenProperty(what, "modulate:a", 1f, .15).From(0f);
+        t.TweenInterval(1.2 / Settings.Speed);
+        t.TweenProperty(what, "modulate:a", 0f, .25);
+        t.TweenCallback(Callable.From(what.QueueFree));
+    }
+
+    readonly double[] _lifeShown = [-1, -1];
+    void PaintPlate(int i)
+    {
+        if (_plates[i] is not { } col) return;
+        var seat = i == 0 ? Me : 1 - Me;
+        var phone = _form is "tall" or "low";
+        col.Clear();
+        var turn = TurnSeat == seat;
+        if (_plateBoxes[i]!.GetThemeStylebox("panel") is CutBox cut) { cut.Lit = turn; _plateBoxes[i]!.QueueRedraw(); }
+        else _plateBoxes[i]!.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Look.Pn, BorderColor = turn ? Look.Gold2 : Look.Line, BorderWidthLeft = turn ? 4 : 0, BorderWidthTop = turn ? 0 : i == 0 ? 1 : 0, BorderWidthBottom = !turn && i == 1 ? 1 : 0 });
+        var name = Ui.Title(SeatName(seat).ToUpperInvariant(), phone ? 13 : 12, turn ? Look.Gold2 : Look.Gold);
+        name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
+        if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
+        var life = Rules.Life(seat);
+        var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(110, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
+        var extra = col.GetChildren().OfType<Control>().ToList();
+        foreach (var e in extra) col.RemoveChild(e);
+        if (phone) col.AddChild(Ui.Pad(Ui.Row(12, row.Do(r => r.SizeFlagsHorizontal = SizeFlags.Fill), words), 12, 0).Grow(true)); else { col.AddChild(row); col.AddChild(words); }
+        var bar = new LifeBar { Mine = i == 0, Part = _lifeShown[i] < 0 ? life / (float)Math.Max(1, Rules.FullLife) : (float)_lifeShown[i], CustomMinimumSize = new(0, phone ? 3 : 3) };
+        var to = Mathf.Clamp(life / (float)Math.Max(1, Rules.FullLife), 0, 1);
+        _lifeShown[i] = to;
+        if (Math.Abs(bar.Part - to) > .001f) bar.CreateTween().TweenProperty(bar, nameof(LifeBar.Part), to, .5); else bar.Part = to;
+        if (_form == "tall" && i == 1 && _topBar is not null) { _topBar.Clear(); _topBar.AddChild(bar); }
+        else col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
+        foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 0) : e);
+    }
+
+    // The turn timer: seconds left by seat when they were sent, and whose clock runs.
+    readonly double?[] _left = new double?[2];
+    readonly bool[] _runs = new bool[2];
+    double _sentAt;
+    int _second = -1;
+    static double Seconds => Time.GetTicksMsec() / 1000.0;
+    void Clock(J b)
+    {
+        for (var i = 0; i < 2; i++) (_left[i], _runs[i]) = (b["left"][i].IsNumber ? b["left"][i].Num : null, false);
+        foreach (var s in b["running"]) if (s.Int is 0 or 1) _runs[s.Int] = true;
+        _sentAt = Seconds; _second = -1;
+        _dirty = true;
+    }
+    int? Left(int seat) => _left[seat] is { } at ? (int)Math.Ceiling(Math.Max(0, at - (_runs[seat] ? Seconds - _sentAt : 0))) : null;
+    void Tick()
+    {
+        if (!_runs[0] && !_runs[1] || (int)Seconds == _second) return;
+        _second = (int)Seconds;
+        for (var i = 0; i < 2; i++) PaintPlate(i);
+        if (!Watching && _runs[Me] && Left(Me) is <= 10 and > 0) Sound.Play("tick");
+    }
+
+    Label Said(string text) => Ui.Title(text, 15, Look.Gold).Do(l => l.AutowrapMode = TextServer.AutowrapMode.WordSmart);
+
+    float QuestionWide => Math.Clamp(_field.Size.X * .5f - _field.Size.Y * .36f - 16, 228, 302);
+    /// <summary>Breaks wrapping words here and now: a label only knows its height a frame after its width, and the panel would open too high.</summary>
+    static void Wrap(Node from, float wide)
+    {
+        foreach (var l in from.FindChildren("*", "Label", true, false).OfType<Label>())
+        {
+            if (l.AutowrapMode == TextServer.AutowrapMode.Off) continue;
+            using var lines = new TextParagraph { Width = wide - (l.GetParent() is HBoxContainer ? 64 : 0) };
+            lines.AddString(l.Text, l.GetThemeFont("font"), l.GetThemeFontSize("font_size"));
+            l.AutowrapMode = TextServer.AutowrapMode.Off;
+            l.Text = string.Join('\n', Enumerable.Range(0, lines.GetLineCount()).Select(i => { var r = lines.GetLineRange(i); return l.Text[r.X..Math.Min(r.Y, l.Text.Length)].TrimEnd(); }));
+        }
+    }
+
+    void PaintQuestion()
+    {
+        if (_asking is not { } slot || _question is null) return;
+        slot.Clear();
+        // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
+        var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
+        var window = Prompt is not null && _undo is null && Rules.Window() is not null;
+        var hide = false;
+        if (Offline || Restoring || View.None) col.AddChild(Said(View.None && !Offline ? "Setting Up" : "Reconnecting"));
+        else if (_undoAsked) col.AddChild(Said("Undo Asked"));
+        else if (Prompt is not null && !window) { if (Rules.Quiet) hide = true; else Rules.Question(col); }
+        else if (Prompt is not null) hide = true;
+        else if (Over is { } over) PaintEnd(col, over);
+        else if (Watching)
+        {
+            col.AddChild(Said("Watching"));
+            var lines = Ui.Col(2);
+            foreach (var (name, text) in _chat.TakeLast(8)) lines.AddChild(Ui.Row(5, Ui.Text(name, Look.Gold, 12, 700), Ui.Text(text, null, 12, 500, true)));
+            col.AddChild(lines);
+            var say = Ui.Input("Chat");
+            say.MaxLength = 200;
+            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = ""; };
+            col.AddChild(say);
+        }
+        else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));
+        var phone = _form is "tall" or "low";
+        if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
+        if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
+        _question.Visible = !hide || _form == "tall";
+        Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
+        slot.AddChild(col);
+        if (phone) return;
+        _question.CustomMinimumSize = new(QuestionWide, 0);
+        _question.ResetSize();
+    }
+
+    void PaintEnd(VBoxContainer col, J over)
+    {
+        int? winner = over["winner"].None || over["winner"].Raw == "null" ? null : over["winner"].Int;
+        col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
+        if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
+        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
+        {
+            var grid = new GridContainer { Columns = 3 }.Grow();
+            grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
+            grid.With(Ui.Text("").Do(l => l.Grow()), Ui.Text(Watching ? SeatName(Me) : "You", Look.Muted, 11, 600), Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Muted, 11, 600));
+            grid.With(Ui.Text("Turns", Look.Muted, 12), Ui.Text(over["stats"]["turns"].Str is { Length: > 0 } t ? t : over["stats"]["turns"].Int.ToString(), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(""));
+            foreach (var s in stats)
+            {
+                var v = s["seats"];
+                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Ui.Text(v[Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(v[1 - Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right));
+            }
+            col.AddChild(grid);
+        }
+        if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
+        else col.AddChild(Ui.Button("Lobby", () => Route.Go($"/{Game}/lobby/{Room}"), primary: true));
+    }
+
+    static string EndWords(string reason) => reason switch
+    {
+        "surrender" or "surrendered" => "By surrender", "timeout" or "time" => "Out of time", "disconnect" or "left" or "claim" => "The other player left", "" => "", _ => reason.Contains(' ') ? reason : ""
+    };
+
+    /// <summary>The previewed card, in the rail or in the large view of a phone.</summary>
+    void Preview()
+    {
+        if (_card is null || Rules is null) return;
+        _cardHead!.Clear();
+        var image = Rules.PreviewImage(Viewed);
+        _cardHead.With(Ui.Title("Card Preview", 13).Do(l => l.Grow()));
+        if (Viewed is not null) Rules.PreviewHead(_cardHead, Viewed);
+        if (image != "") _cardHead.AddChild(Ui.IconButton("zoom", "Zoom", () => Zoom(image), Step.Small, "Ghost"));
+        _card.Clear();
+        Rules.Preview(_card, Viewed);
+        if (_card.GetParent()?.GetParent() is ScrollContainer s) s.ScrollVertical = 0;
+    }
+
+    /// <summary>A card's picture as large as the window allows.</summary>
+    public static void Zoom(string image)
+    {
+        var high = Math.Min(App.It.Size.Y - 90, 820);
+        var art = new CardArt(image) { CustomMinimumSize = new(Math.Min(high * .72f, App.It.Size.X - 40), high) };
+        Action close = () => { };
+        close = App.Dialog(null, art.Do(a => { a.MouseFilter = MouseFilterEnum.Stop; a.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) close(); }; }), art.CustomMinimumSize.X);
+    }
+
+    void PaintRail()
+    {
+        if (_orderHead is { } head)
+        {
+            head.Clear();
+            var phone = _form is "tall" or "low";
+            if (!phone) head.With(Ui.Title("Resolution", 13), Ui.Text($"· {Rules.Waiting}", Look.Text, 13, 600).Do(l => l.Text = " " + l.Text), Ui.Space());
+            else head.AddChild(Ui.Space());
+            Button Small(string icon, string tip, Action act, bool can = true) => Ui.IconButton(icon, tip, act, Step.Small, "Ghost").Do(b => { b.Disabled = !can; if (!can) b.Modulate = new(1, 1, 1, .45f); });
+            var playing = !Watching && Over is null;
+            Button eye = null!;
+            head.AddChild(eye = Small("eye", "View", () => { _viewOpen = !_viewOpen; Change(); }));
+            if (playing) head.With(Small("undo", "Undo", Undo, CanUndo), Small("surrender", "Surrender", Surrender));
+            if (phone) { Button gear = null!; head.AddChild(gear = Small("gear", "Options", () => Options(gear))); }
+            head.AddChild(new Button { Text = "Log", ThemeTypeVariation = "Ghost", CustomMinimumSize = new(32, 28), MouseDefaultCursorShape = CursorShape.PointingHand }.Do(b => { b.Ready += () => b.Tight(3); b.AddThemeColorOverride("font_color", Look.Gold); b.AddThemeFontSizeOverride("font_size", Look.Px(12)); b.Pressed += () => { _logOpen = !_logOpen; Change(); }; }));
+        }
+        if (_order is { } order)
+        {
+            order.Clear();
+            Rules.Order(order);
+            if (order.GetChildCount() == 0) order.AddChild(Ui.Pad(Ui.Muted("No pending effects", 12), 12, 12));
+            order.EmitSignal(Control.SignalName.Resized);
+        }
+        if (_section is { } section) { section.Clear(); if (Rules.Section() is { } own) section.AddChild(own); }
+        if (_foot is not { } foot) return;
+        foot.Clear();
+        var low = _form is "tall" or "low";
+        if (!low && !Watching && Over is null && Rules.Passing(false) is { } pass) foot.AddChild(Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 6), pass));
+        var steps = Rules.Phases();
+        if (steps.Count > 0)
+        {
+            var row = Ui.Row(0);
+            if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{View["turn"].Int}", Look.Text, 11, 700), 8, 0, 6, 0));
+            foreach (var p in steps)
+            {
+                var ink = p.On ? Look.Gold2 : p.Go is not null ? Look.Text : Look.Dim;
+                var b = new Button { ThemeTypeVariation = "Item", CustomMinimumSize = new(0, low ? 38 : 54), Disabled = p.Go is null, TooltipText = "" }.Grow();
+                b.MouseDefaultCursorShape = p.Go is null ? CursorShape.Arrow : CursorShape.PointingHand;
+                var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
+                inside.Alignment = BoxContainer.AlignmentMode.Center;
+                Ui.Quiet(inside);
+                b.AddChild(inside.Fill());
+                b.ShowBehindParent = false;
+                b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
+                if (p.Go is { } go) b.Pressed += go;
+                b.Ready += () => b.Tight(1);
+                row.AddChild(b);
+            }
+            foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
+        }
+        if (!low && !Watching)
+        {
+            var end = Over is null && _undo is null ? Rules.EndTurn : null;
+            foot.AddChild(Ui.Pad(Ui.Button(Rules.EndName, end, primary: end is not null).Do(b => { b.Disabled = end is null; b.CustomMinimumSize = new(0, 38); b.Grow(); if (end is null) b.Modulate = new(1, 1, 1, .5f); }), 12, 8, 12, 12));
+        }
+    }
+
+    /// <summary>One line of the resolution order: its number in a diamond, a name, a note. `next`: it resolves now.</summary>
+    public Control OrderLine(int number, string name, string note, bool next, Action<bool>? over = null)
+    {
+        var mark = new Control { CustomMinimumSize = new(22, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        mark.Draw += () =>
+        {
+            var c = mark.Size / 2;
+            Vector2[] d = [c + new Vector2(0, -11), c + new Vector2(11, 0), c + new Vector2(0, 11), c + new Vector2(-11, 0)];
+            if (next) mark.DrawColoredPolygon(d, Look.Gold); else mark.DrawPolyline([.. d, d[0]], Look.Edge, 1, true);
+            var font = Look.Sans(800); var text = number.ToString();
+            mark.DrawString(font, c + new Vector2(-font.GetStringSize(text, fontSize: 10).X / 2, 3.6f), text, fontSize: 10, modulate: next ? Look.OnGold : Look.Gold);
+        };
+        var words = Ui.Col(0, Ui.Text(name, null, 12, 700, true), note == "" ? null : Ui.Text(note, Look.Muted, 11, 500, true)).Grow();
+        var box = Boxed(LookTheme.Pad(new StyleBoxFlat { BgColor = next ? Look.Wash : Colors.Transparent, BorderColor = Look.Gold, BorderWidthLeft = next ? 3 : 0 }, 14, 9), Ui.Row(14, mark, words));
+        box.MouseFilter = MouseFilterEnum.Stop;
+        if (over is not null) { box.MouseEntered += () => over(true); box.MouseExited += () => over(false); }
+        return box;
+    }
+
+    /// <summary>Pass Until with its points, or what goes on now and how to stop it.</summary>
+    public static Control PassRow(string? active, string stop, Action end, IEnumerable<(string Name, bool Can, Action Go)> points)
+    {
+        var row = Ui.Row(4);
+        if (active is not null) return row.With(Ui.Text(active, Look.Gold2, 12, 600, true), Ui.Button(stop, end, size: Step.Small));
+        row.AddChild(Ui.Text("Pass Until", Look.Muted, 11, 500).Do(l => l.Grow()));
+        row.AddThemeConstantOverride("separation", 5);
+        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); b.Ready += () => b.Tight(); }));
+        return row;
+    }
+}

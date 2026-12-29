@@ -38,6 +38,8 @@ public partial class FowFace : Control
         _art.Show(image == "" ? FowFaces.Back : DeckArt.CardPath("fow", image, high > 170 ? "full" : "small"));
         this.With(_art, _over.Fill());
         _over.Draw += Over;
+        // The name goes when the picture comes.
+        _art.Draw += _over.QueueRedraw;
         MouseEntered += () => { _hover = true; _over.QueueRedraw(); if (_card is not null && !App.Touch) Look?.Invoke(_card); };
         MouseExited += () => { _hover = false; _over.QueueRedraw(); };
     }

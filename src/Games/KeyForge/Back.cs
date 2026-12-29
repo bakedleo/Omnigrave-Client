@@ -30,6 +30,9 @@ static class Backs
     /// <summary>The back when it is drawn already.</summary>
     public static Texture2D? Had(string name, string[] houses) => Drawn.GetValueOrDefault(Key(name, houses));
 
+    /// <summary>What <see cref="Art.Had"/> knows a drawn back by.</summary>
+    public static string PathOf(string name, string[] houses) => "keyforge/back/" + Key(name, houses);
+
     /// <summary>Draws a deck's back, one after the other so that a long list stays smooth. The newest are kept.</summary>
     public static Task<Texture2D?> Get(string name, string[] houses)
     {
@@ -57,6 +60,7 @@ static class Backs
             await Task.Run(() => image.GenerateMipmaps());
             var texture = ImageTexture.CreateFromImage(image);
             Drawn[key] = texture;
+            Art.Name(PathOf(name, houses), texture);
             Order.AddLast(key);
             if (Order.Count > Kept) { Drawn.Remove(Order.First!.Value); Order.RemoveFirst(); }
             return texture;

@@ -9,7 +9,6 @@ namespace Omnigrave.Tables;
 /// </summary>
 public partial class TableView : Node3D
 {
-    public const float Thin = .010f;
     public ArenaView Arena { get; }
     public Seat Eye { get; } = new();
     public Effects Effects { get; private set; }
@@ -57,8 +56,8 @@ public partial class TableView : Node3D
         if (Arena.Data.Mini) Eye.Zoom = .8f;
         Eye.Tilt = _tilt = (float)Settings.Tilt;
         Eye.MakeCurrent();
-        _shades = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -.5f, MaterialOverride = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/shade.gdshader") } };
-        _frameLook = new() { Shader = Shaders.File("res://shaders/table/slots.gdshader") };
+        _shades = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -.5f, MaterialOverride = new ShaderMaterial { Shader = Shaders.File("table/shade") } };
+        _frameLook = new() { Shader = Shaders.File("table/slots") };
         _frames = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -1, MaterialOverride = _frameLook };
         foreach (var m in new[] { _shades, _frames })
         {
@@ -83,10 +82,10 @@ public partial class TableView : Node3D
     public void Use(TableLayout layout)
     {
         Layout = layout;
-        Sheet = MakeSheet(layout.Aspect, layout.Radius);
+        Sheet = MakeSheet(layout.Aspect, layout.Radius, layout.Thin);
         const float reach = .16f;
         GlowSheet = new QuadMesh { Size = new(layout.Aspect + 2 * reach, 1 + 2 * reach) };
-        GlowLook = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/glow.gdshader") };
+        GlowLook = new ShaderMaterial { Shader = Shaders.File("table/glow") };
         GlowLook.SetShaderParameter("aspect", layout.Aspect);
         GlowLook.SetShaderParameter("radius", layout.Radius);
         GlowLook.SetShaderParameter("reach", reach);
@@ -98,14 +97,14 @@ public partial class TableView : Node3D
     }
 
     /// <summary>A card one unit high with round corners: front, back and rim.</summary>
-    static ArrayMesh MakeSheet(float w, float r)
+    static ArrayMesh MakeSheet(float w, float r, float thin)
     {
         const int steps = 5;
         var rim = new List<Vector2>();
         foreach (var (cx, cy, a0) in new[] { (w / 2 - r, .5f - r, 0f), (-w / 2 + r, .5f - r, 90f), (-w / 2 + r, -.5f + r, 180f), (w / 2 - r, -.5f + r, 270f) })
             for (var i = 0; i <= steps; i++) { var a = Mathf.DegToRad(a0 + 90f * i / steps); rim.Add(new(cx + r * MathF.Cos(a), cy + r * MathF.Sin(a))); }
         var (v, n, uv, part, ix) = (new List<Vector3>(), new List<Vector3>(), new List<Vector2>(), new List<Vector2>(), new List<int>());
-        foreach (var (z, side) in new[] { (Thin / 2, 0), (-Thin / 2, 1) })
+        foreach (var (z, side) in new[] { (thin / 2, 0), (-thin / 2, 1) })
         {
             var b = v.Count;
             v.Add(new(0, 0, z)); uv.Add(new(.5f, .5f));
@@ -118,7 +117,7 @@ public partial class TableView : Node3D
         for (var i = 0; i <= rim.Count; i++)
         {
             var p = rim[i % rim.Count];
-            foreach (var z in new[] { Thin / 2, -Thin / 2 }) { v.Add(new(p.X, p.Y, z)); n.Add(new Vector3(p.X, p.Y, 0).Normalized()); uv.Add(new(0, z / Thin + .5f)); part.Add(new(2, 0)); }
+            foreach (var z in new[] { thin / 2, -thin / 2 }) { v.Add(new(p.X, p.Y, z)); n.Add(new Vector3(p.X, p.Y, 0).Normalized()); uv.Add(new(0, z / thin + .5f)); part.Add(new(2, 0)); }
         }
         for (var i = 0; i < rim.Count; i++) { var k = e + i * 2; ix.AddRange([k, k + 2, k + 1, k + 2, k + 3, k + 1]); }
         var a_ = new Godot.Collections.Array(); a_.Resize((int)Mesh.ArrayType.Max);
@@ -199,7 +198,9 @@ public partial class TableView : Node3D
             if (card.Berth is { } b) card.Rest = Rest(p, b);
             var landing = ghosts.Where(g => g.Move.To == key).ToList();
             if (landing.Count > 0 && old is not null) { card.Later = p; card.Start = -1; }
-            else { card.Later = null; card.Wear(p); }
+            // Only marks have changed while a card is still on its way to this pile.
+            else if (card.Later is not null && !still && _going.Any(g => g.Piece.Zone == p.Zone && g.Piece.Side == p.Side)) card.Later = p;
+            else { card.Later = null; card.Visible = true; card.Wear(p); }
             if (landing.Count > 0 && old is null) { card.Visible = false; card.Later = p; }
             if (still) { card.Start = -1; card.Push = default; card.PushStart = -1; }
             else if (!card.Flying && turns) Fly(card, wait, TurnTime, .35f);
@@ -276,6 +277,7 @@ public partial class TableView : Node3D
             Shove(a, from - way * .16f + new Vector3(0, 0, .3f), StrikeTime * .36f, () => Shove(a, way * hit + new Vector3(0, 0, .12f), StrikeTime * .64f, () =>
             {
                 Effects.Impact(a, t, way);
+                Sound.Play(t is null || a.Piece.Title.Length > 0 && int.TryParse(a.Piece.Title.Split(' ')[0], out var force) && force >= 2500 ? "heavy" : "impact", a.Now.At.X);
                 Shake(t is null ? .05f : .03f);
                 if (t is not null) Shove(t, way * .16f, 80, () => Shove(t, default, 300));
                 Shove(a, way * (hit - .1f) + new Vector3(0, 0, .06f), 70, () => Shove(a, default, 400));
@@ -291,6 +293,8 @@ public partial class TableView : Node3D
         }
         foreach (var c in _cards.Values) if (!c.Piece.Attacking && c.Push != default && c.PushStart < 0) Shove(c, default, 400);
     }
+    /// <summary>How far left or right a card lies, for its sounds.</summary>
+    public float Across(string key) => Find(key)?.Now.At.X ?? 0;
     CardNode? Find(string key) => _cards.GetValueOrDefault(key) ?? _going.FirstOrDefault(g => g.Key == key);
 
     (Vector3 Way, float Hit, float Wait) Course(CardNode a, CardNode? t)
@@ -354,7 +358,7 @@ public partial class TableView : Node3D
             if (_mats.ContainsKey(key)) continue;
             var both = next.Mats.Count > 1;
             var size = new Vector2(15.4f, both ? 4.9f : 9.4f);
-            var look = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/mat.gdshader") };
+            var look = new ShaderMaterial { Shader = Shaders.File("table/mat") };
             var node = new MeshInstance3D { Mesh = new QuadMesh { Size = size }, MaterialOverride = look, Position = new(0, both ? -m.Side * 2.3f : 0, .0012f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -2 };
             _mats[key] = node;
             AddChild(node);
@@ -412,6 +416,7 @@ public partial class TableView : Node3D
             Step(g, now, (float)delta);
             if (g.Flying || g.PushStart >= 0) continue;
             _going.RemoveAt(i);
+            if (g.Berth is null) Sound.Play("stack", g.Now.At.X, .6f);
             // It lies on its pile now.
             if (_cards.Values.FirstOrDefault(c => c.Later is not null && (c.Rest.At - g.Rest.At).Length() < .8f && c.Piece.Zone == g.Piece.Zone && c.Piece.Side == g.Piece.Side) is { } pile)
             {
@@ -505,7 +510,9 @@ public partial class TableView : Node3D
         if (_held == c && _loose is { } free) { x = (free.X - open.GetCenter().X) / open.Size.Y; y = -(free.Y - open.GetCenter().Y) / open.Size.Y * 2; }
         var on = open.GetCenter() + new Vector2(x, -y / 2) * open.Size.Y;
         var depth = 9 - i * .012f - c.Lift * .6f;
-        var at = Eye.ProjectPosition(on, depth);
+        // Godot's ProjectPosition leaves out the offset of a frustum camera.
+        float half = Eye.Size / 2, nx = on.X / view.X * 2 - 1, ny = 1 - on.Y / view.Y * 2;
+        var at = Eye.GlobalTransform * (new Vector3(Eye.FrustumOffset.X + nx * half * view.X / view.Y, Eye.FrustumOffset.Y + ny * half, -Eye.Near) * (depth / Eye.Near));
         // How high a whole view is at that depth.
         var size = Eye.Size * depth / Eye.Near * (open.Size.Y / view.Y) * high;
         var into = Arena.World.GlobalTransform.AffineInverse();
