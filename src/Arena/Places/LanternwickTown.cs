@@ -12,6 +12,9 @@ sealed class Gate
     public bool Busy;
 }
 
+/// <summary>A narrow way out between two houses: one at a time.</summary>
+sealed class Alley { public Vector2 Mouth, Through, End; public bool Busy; }
+
 /// <summary>A street lamp that somebody lights and puts out.</summary>
 sealed class Lantern { public Vector2 At; public float Level = 1, Goal = 1; }
 
@@ -31,7 +34,7 @@ sealed class Town
     static readonly Thing[] Goods = [Thing.Crate, Thing.Barrel, Thing.Sack, Thing.Pumpkin];
     static readonly Vector3[] Slots = [new(-.2f, 0, 0), new(.21f, .03f, 0), new(.01f, .02f, .37f), new(.02f, .4f, 0)];
 
-    readonly Street _s = new();
+    readonly Street _s;
     readonly Crowd _c;
     readonly List<Pile> _piles;
     readonly List<Table> _tables;
@@ -42,6 +45,7 @@ sealed class Town
     readonly Hen _dog = new() { At = new(-Street.X - .57f, 3) };
     readonly Walker _master;
     readonly Vector2 _fire = Street.Spread(4.94f, 8.05f);
+    readonly List<Alley> _alleys = [];
     readonly Vector2[] _lanes;
     readonly int _most;
     public readonly List<Lantern> Lamps = [];
@@ -52,15 +56,19 @@ sealed class Town
 
     static Vector2 At(float x, float y) => Street.Spread(x, y);
 
-    public Town(Crowd crowd, List<Gate> gates, int most)
+    public Town(Crowd crowd, List<Gate> gates, int most, Walls walls)
     {
+        _s = new() { Walls = walls };
         (_c, Gates, _most) = (crowd, gates, most);
-        _lanes = [At(12.4f, 1.4f), At(-12.4f, .45f), At(-12.3f, -5.1f), At(6.3f, -11), At(-6.3f, -11)];
-        _piles = [.. (((float X, float Y, int N)[])[(-6.95f, 8, 2), (6.72f, 7.95f, 3), (10, .05f, 1), (-9.98f, -5.95f, 2), (10, -6.6f, 1), (-9.95f, 1.45f, 0)]).Select(p => new Pile { At = At(p.X, p.Y), Items = [.. Enumerable.Range(0, p.N).Select(_ => _s.Pick(Goods))] })];
+        _lanes = [At(6.3f, -11), At(-6.3f, -11)];
+        // Between two houses, and round the back of one of them.
+        _alleys.Add(new() { Mouth = new(10.35f, 1.87f), Through = new(14.35f, 1.87f), End = new(14.45f, 3.2f) });
+        _alleys.Add(new() { Mouth = new(-10.35f, .58f), Through = new(-13.95f, .58f), End = new(-14.05f, 2.2f) });
+        _piles = [.. (((float X, float Y, int N)[])[(-6.95f, 8, 2), (6.72f, 7.95f, 3), (10, .05f, 1), (-9.98f, -5.95f, 2), (10, -6.6f, 1), (-3.75f, 8.03f, 0)]).Select(p => new Pile { At = At(p.X, p.Y), Items = [.. Enumerable.Range(0, p.N).Select(_ => _s.Pick(Goods))] })];
         _tables = [new() { At = At(9.75f, -2.14f) }, new() { At = At(-9.75f, -2.14f) }];
         _stalls = [new() { At = At(1, 8.06f), End = -1, Kind = 0 }, new() { At = At(-2, 8.06f), Kind = 1 }, new() { At = At(-9.98f, 3.71f), Turn = MathF.PI / 2, Kind = 2 }];
         foreach (var s in _stalls) s.Count = _s.Dice.Next(6, 13);
-        Vector2[] trees = [At(-10.16f, 6.81f), At(10.12f, 4.09f), At(-10.35f, -.43f), At(10.2f, -5.04f)];
+        Vector2[] trees = [At(-10.16f, 6.81f), At(10.12f, 4.09f), At(-10.35f, -.43f), At(9.85f, -5.14f)];
         _heaps = [.. trees.Select(t => new Heap { At = t, Amount = _s.Span(.3f, 1) })];
         _hens = [.. (((float X, float Y)[])[(9.35f, -6.6f), (9.1f, -6.2f), (9.5f, -6)]).Select(h => new Hen { At = At(h.X, h.Y), Home = At(h.X, h.Y), To = At(h.X, h.Y), Yaw = _s.Span(0, 6) })];
         foreach (var side in (int[])[-1, 1]) foreach (var y in (float[])[-3.8f, side > 0 ? 2.7f : 1.9f, 5.3f])
@@ -84,7 +92,7 @@ sealed class Town
             if (side > 0 || l.At.Y < 5) Stands(l.At + new Vector2(0, .44f * side), .14f);
         }
         foreach (var side in (int[])[-1, 1]) { foreach (var y in (float[])[-6.28f, -2.9f, 1.1f, 4.42f, 6.55f]) Stands(new(side * 8.88f, y), .1f); Stands(At(side * 5, -13.6f), .5f); }
-        Stands(At(-4.9f, 7.91f), .08f); Stands(At(9.53f, -.77f), .24f); Stands(At(7.69f, 7.92f), .52f); Stands(At(-8.71f, -7.62f), .52f);
+        Stands(At(-4.9f, 7.91f), .08f); Stands(At(9.53f, -.77f), .24f); Stands(At(9.23f, 7.73f), .52f); Stands(At(-9.31f, -7.62f), .52f);
         _gates = [.. gates.Where(g => !Blocked(g))];
 
         Walker Start(Looks look, float x, float y, Func<Walker, IEnumerator> day) => _s.Add(look, At(x, y), day);
@@ -104,7 +112,7 @@ sealed class Town
     }
 
     static Vector2 Way(float a) => new(MathF.Cos(a), MathF.Sin(a));
-    static Vector2 Front(Stall s) => s.At + new Vector2(MathF.Sin(s.Turn), -MathF.Cos(s.Turn)) * .56f;
+    static Vector2 Front(Stall s) => s.At + new Vector2(MathF.Sin(s.Turn), -MathF.Cos(s.Turn)) * .68f;
     static Vector2 Behind(Stall s) => s.At + Way(s.Turn) * .96f * s.End + new Vector2(MathF.Sin(s.Turn), -MathF.Cos(s.Turn)) * .1f;
     static Vector2 Beside(Vector2 o, float d = .58f)
     {
@@ -131,7 +139,7 @@ sealed class Town
     }
 
     /// <summary>How high the ground is on the way through a door: 0 outside, 1 inside.</summary>
-    static float Rise(float f) => .145f * Mathf.SmoothStep(.2f, .42f, f * 1.47f);
+    static float Rise(float f) => .145f * Mathf.SmoothStep(.1f, .3f, f * 1.47f);
 
     // Days.
 
@@ -140,6 +148,7 @@ sealed class Town
         yield return _s.Walk(p, Beyond(g));
         while (g.Busy) yield return null;
         g.Busy = true;
+        yield return _s.Through(p, Beyond(g));
         yield return _s.Face(p, g.Out);
         g.Goal = 1;
         yield return _s.Wait(.5f);
@@ -162,6 +171,26 @@ sealed class Town
         yield return _s.Through(p, g.Out, f => Rise(1 - f), .5f);
         yield return _s.Through(p, Beyond(g));
         g.Goal = 0; g.Busy = false;
+    }
+
+    IEnumerator Out(Walker p, Alley a)
+    {
+        yield return _s.Walk(p, a.Mouth);
+        yield return _s.Through(p, a.Mouth);
+        while (a.Busy) yield return null;
+        a.Busy = true;
+        yield return _s.Through(p, a.Through);
+        yield return _s.Through(p, a.End);
+        a.Busy = false;
+    }
+
+    IEnumerator In(Walker p, Alley a)
+    {
+        while (a.Busy) yield return null;
+        a.Busy = true; p.Gone = false; p.Still = true; p.At = p.Was = a.End;
+        yield return _s.Through(p, a.Through);
+        yield return _s.Through(p, a.Mouth);
+        a.Busy = false;
     }
 
     /// <summary>Now and then somebody has something to do indoors, and may come out of another house.</summary>
@@ -362,11 +391,11 @@ sealed class Town
 
     IEnumerator Visitor(Walker p, object from, object leave)
     {
-        if (from is Gate g) yield return Leave(p, g);
+        if (from is Gate g) yield return Leave(p, g); else if (from is Alley way) yield return In(p, way);
         if (p.Tool is not null)
         {
-            // A trader with a cart sets goods down where there is room, or takes some along.
-            foreach (var o in _piles.OrderBy(_ => _s.Dice.Next()).Take(2).ToList())
+            // A trader with a cart sets goods down where there is room, or takes some along. Beside the table the street is too narrow for it.
+            foreach (var o in _piles.Where(o => o.At.Y < -4).OrderBy(_ => _s.Dice.Next()).Take(2).ToList())
             {
                 yield return _s.Walk(p, Beside(o.At, .7f), .46f);
                 yield return _s.Face(p, o.At);
@@ -418,7 +447,9 @@ sealed class Town
             yield return _s.Wait(_s.Span(4, 8));
             p.Aim.Both = 0;
         }
-        if (leave is Gate home) yield return Enter(p, home); else yield return _s.Walk(p, (Vector2)leave);
+        // With something in the hand it is too narrow between the houses.
+        if (leave is Alley && p.Holds != Thing.None) leave = _s.Pick(_lanes);
+        if (leave is Gate home) yield return Enter(p, home); else if (leave is Alley away) yield return Out(p, away); else yield return _s.Walk(p, (Vector2)leave);
     }
 
     static readonly uint[] Coats = [0x864345, 0x416b89, 0x4d7956, 0xb36d32, 0x685283, 0x426d6a, 0x9e4638, 0x365977, 0x814e93, 0x2e7781, 0x7a6a3c],
@@ -428,15 +459,18 @@ sealed class Town
     void Arrive()
     {
         // By a lane or out of a house. Carts keep to the lanes.
-        var trader = _s.Chance(.2f);
-        object End() => !trader && _gates.Count > 0 && _s.Chance(.65f) ? _s.Pick(_gates) : _s.Pick(_lanes);
-        static Vector2 Of(object e) => e is Gate g ? g.Out : (Vector2)e;
+        var trader = _s.Chance(.25f) && !_s.All.Exists(p => p.Tool == PullsCart);
+        object End() => !trader && _gates.Count > 0 && _s.Chance(.65f) ? _s.Pick(_gates) : trader || _s.Chance(.4f) ? _s.Pick(_lanes) : _s.Pick(_alleys);
+        static Vector2 Of(object e) => e is Gate g ? g.Out : e is Alley a ? a.Mouth : (Vector2)e;
         object from = End(), to = End();
+        // Not where somebody is just leaving.
+        for (var i = 0; i < 9 && _s.All.Exists(o => !o.Gone && o.At.DistanceTo(Of(from)) < 1.6f); i++) from = End();
+        if (_s.All.Exists(o => !o.Gone && o.At.DistanceTo(Of(from)) < 1.1f)) return;
         for (var i = 0; i < 9 && Of(to).DistanceTo(Of(from)) < 3; i++) to = End();
-        var look = new Looks(_s.Pick(Coats), _s.Pick(Hairs), _s.Pick(Skins), _s.Span(.95f, 1.16f), trader ? Hat.Brim : _s.Pick(Hats), _s.Chance(.2f) ? 0xe5c9a6u : 0, _s.Chance(.2f));
+        var look = new Looks(_s.Pick(Coats), _s.Pick(Hairs), _s.Pick(Skins), _s.Span(.9f, 1.08f), trader ? Hat.Brim : _s.Pick(Hats), _s.Chance(.2f) ? 0xe5c9a6u : 0, _s.Chance(.2f));
         var p = _s.Add(look, Of(from), w => Visitor(w, from, to));
         p.Pace = _s.Span(.5f, .8f);
-        if (from is Gate) p.Gone = p.Still = true;
+        if (from is Gate or Alley) p.Gone = p.Still = true;
         if (trader) { for (var i = _s.Dice.Next(2, 5); i > 0; i--) p.Load.Add(_s.Pick(Goods)); p.Tool = PullsCart; p.Aim.Both = .4f; }
     }
 
@@ -456,13 +490,22 @@ sealed class Town
         // The dog runs on the same track as everyone, so it never cuts across the table.
         float me = Street.Near(_dog.At), gap = _master.Gone ? 0 : (Street.Near(_master.At) - me + Street.Length * 1.5f) % Street.Length - Street.Length / 2;
         _dog.Walks = Math.Abs(gap) > .75f;
-        if (_dog.Walks) { Chase(_dog, Street.At(me + Math.Sign(gap) * .3f), Math.Min(1.7f, .5f + Math.Abs(gap)), dt); _dog.Peck += dt * 13; }
+        var on = Street.At(me + Math.Sign(gap) * .3f);
+        // It waits for whoever is before it.
+        bool Before(Vector2 o, float r) => o.DistanceTo(_dog.At) < r && o.DistanceTo(on) < o.DistanceTo(_dog.At);
+        if (_dog.Walks && _s.All.Exists(p => !p.Gone && (Before(p.At, .7f) || p.Cart is { } c && Before(c, .85f)))) _dog.Walks = false;
+        if (_dog.Walks) { Chase(_dog, on, Math.Min(1.7f, .5f + Math.Abs(gap)), dt); _dog.Peck += dt * 13; }
         void Yield(Hen a, Vector2 to, float k) { var d = a.At - to; var l = d.Length(); if (l < k && l > .001f) a.At = to + d / l * k; }
-        foreach (var p in _s.All)
+        // Out of everybody's way, and out of everything that stands there.
+        void Clear(Hen a, float r, float walker, float cart)
         {
-            if (p.Gone) continue;
-            Yield(_dog, p.At, .45f);
-            foreach (var h in _hens) { Yield(h, p.At, .34f); if (p.Cart is { } c) Yield(h, c, .52f); }
+            for (var i = 0; i < 4; i++)
+            {
+                foreach (var p in _s.All) if (!p.Gone) { Yield(a, p.At, walker + (p.Look.Hat == Hat.Wizard ? .08f : 0)); if (p.Cart is { } c) Yield(a, c, cart); }
+                if (a != _dog) foreach (var o in _hens) if (o != a) Yield(a, o.At, .28f);
+                foreach (var t in _s.Things) Yield(a, new(t.X, t.Y), t.Z + r);
+                a.At += _s.Walls.Out(a.At, r);
+            }
         }
         foreach (var h in _hens)
         {
@@ -483,7 +526,9 @@ sealed class Town
                 h.Walks = Chase(h, h.To, .28f, dt);
                 h.Peck += dt;
             }
+            Clear(h, .24f, .4f, .62f);
         }
+        Clear(_dog, .3f, .6f, .8f);
     }
 
     void DrawAnimals()
@@ -519,6 +564,7 @@ sealed class Town
     {
         _clock += dt;
         foreach (var p in _s.All) if (p.Now.Wave > .2f) p.Sweep += dt * 9;
+        _s.Pets.Clear(); _s.Pets.Add(new(_dog.At.X, _dog.At.Y, .22f));
         _s.Tick(dt);
         foreach (var g in Gates) g.Open += (g.Goal - g.Open) * Math.Min(1, dt * 5.5f);
         Animals(dt);
@@ -542,7 +588,7 @@ sealed class Town
             if (o.Items.Count > 0) _c.Shade(new(o.At.X, o.At.Y + .05f, Ground + .012f), 1.1f, .8f, .8f);
             for (var i = 0; i < o.Items.Count; i++) _c.Thing(o.Items[i], new Vector3(o.At.X, o.At.Y, Ground) + Slots[i % 4], o.At.X + i);
         }
-        foreach (var t in _tables) for (var i = 0; i < 2; i++) if (t.Mugs[i]) _c.Thing(Thing.Mug, new(t.At.X + (i > 0 ? .1f : -.12f), t.At.Y + (i > 0 ? .28f : -.26f), Ground + .58f));
+        foreach (var t in _tables) for (var i = 0; i < 2; i++) if (t.Mugs[i]) _c.Thing(Thing.Mug, new(t.At.X + (i > 0 ? .1f : -.12f), t.At.Y + (i > 0 ? .28f : -.26f), Ground + .632f));
         foreach (var s in _stalls)
             for (var i = 0; i < s.Count; i++)
             {

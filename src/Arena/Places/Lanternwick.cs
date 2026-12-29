@@ -28,7 +28,7 @@ public sealed class Lanternwick : Place
         _flicker = new Flicker(v);
         _crowd = new Crowd(v, square);
         var gates = Doors(v, square);
-        _town = new Town(_crowd, gates, q switch { 0 => 12, 1 => 14, 2 => 17, _ => 20 });
+        _town = new Town(_crowd, gates, q switch { 0 => 12, 1 => 14, 2 => 17, _ => 20 }, new Walls());
         Strings(v, square);
         LampGlow(v, square);
 
