@@ -144,7 +144,6 @@ public partial class EffectsTry : Screen
         foreach (var at in new[] { 180, 480, 720 })
         {
             while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
-<<<<<<< HEAD
             // A script that plays by itself leaves the drawing off (Devtools): time stands still, then the picture is drawn in one go.
             var (view, frozen) = (table.GetTree().Root, TableView.Frozen);
             TableView.Frozen = began + at;
@@ -156,13 +155,6 @@ public partial class EffectsTry : Screen
             for (var f = 0; f < 2; f++) RenderingServer.ForceDraw(false);
             view.GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
             view.Disable3D = off;
-=======
-            var flat = table.GetViewport().Disable3D;
-            table.GetViewport().Disable3D = false;
-            RenderingServer.ForceDraw(false);
-            table.GetViewport().Disable3D = flat;
-            table.GetViewport().GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
->>>>>>> origin/claude/project-thread-e9xi2b
         }
     }
 
