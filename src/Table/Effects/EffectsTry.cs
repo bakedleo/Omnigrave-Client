@@ -20,12 +20,12 @@ public partial class EffectsTry : Screen
 
     public override async void Build()
     {
-        Settings.Motion = true;
+        Settings.Motion = Arg("motion", "on") == "on";
         var game = Arg("game", "ygo");
         var quality = int.Parse(Arg("quality", "2"));
         Settings.Quality = quality;
         if (Arg("tilt", "") is { Length: > 0 } tilt) Settings.Tilt = N(tilt);
-        var arena = await ArenaView.Open(Parts.ElementAtOrDefault(0) ?? "lanternwick", false, quality);
+        var arena = await ArenaView.Open(Parts.ElementAtOrDefault(0) ?? "lanternwick", Arg("size", "") == "mini", quality);
         App.It.AddChild(arena);
         _table = new TableView(arena) { Back = Screens.Games.For(game).CardBack is { } b ? Content.Path(game, b) : "" };
         arena.World.AddChild(_table);
@@ -93,7 +93,7 @@ public partial class EffectsTry : Screen
 
         var at = Arg("at", "80,200,350,500,700,950");
         var outTo = Arg("out", "/tmp/fx-");
-        double spent = 0; var frames = 0;
+        double spent = 0; int frames = 0, draws = 0;
         foreach (var kind in Arg("fx", "summon").Split(','))
         {
             _table.Effects.Clear();
@@ -111,11 +111,12 @@ public partial class EffectsTry : Screen
                 var began = Godot.Time.GetTicksUsec();
                 for (var i = 0; i < 2; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 spent += (Godot.Time.GetTicksUsec() - began) / 2000.0; frames++;
+                draws = Math.Max(draws, (int)RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame));
                 GetViewport().GetTexture().GetImage().SavePng($"{outTo}{kind}-{n++:000}.png");
             }
             GD.Print(kind, " ", n, " pictures");
         }
-        GD.Print($"{spent / Math.Max(1, frames):0} ms a picture");
+        GD.Print($"{spent / Math.Max(1, frames):0} ms a picture, at most {draws} draw calls");
         GetTree().Quit();
     }
 
