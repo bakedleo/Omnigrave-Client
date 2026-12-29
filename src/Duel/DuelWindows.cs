@@ -161,10 +161,9 @@ public partial class DuelScreen
     Control LogWindow()
     {
         var lines = Ui.Col(2);
-        foreach (var e in Log) if (Rules.Line(e) is { } l) lines.AddChild(l.Turn ? Ui.Pad(Ui.Caps(l.Text, Look.Gold), 0, 5, 0, 1) : Ui.Lines(l.Text, Look.Muted, 12));
+        AddLines(lines, 0);
         var scroll = Ui.Scroll(Ui.Pad(lines, 12, 8));
-        var score = _state["bestOf"].IntOr(1) > 1 ? Ui.Text($"G{View["game"].Int} · {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Gold, 12, 600) : null;
-        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Title("Duel Log", 13), score, Ui.Space(), Ui.IconButton("x", "Close Log", () => { _logOpen = false; Change(); }, Step.Small, "Ghost"))), scroll.Grow(true)));
+        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Title("Duel Log", 13), Games(), Ui.Space(), Ui.IconButton("x", "Close Log", () => { _logOpen = false; Change(); }, Step.Small, "Ghost"))), scroll.Grow(true)));
         var r = Area();
         var phone = _form is "tall" or "low";
         var size = phone ? new Vector2(r.Size.X, r.Size.Y * .55f) : new(Math.Min(390, r.Size.X * .5f), r.Size.Y * .44f);
