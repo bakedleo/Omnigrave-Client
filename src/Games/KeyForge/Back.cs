@@ -23,7 +23,7 @@ static class Backs
         await Symbols.Load();
         if (_blank is not null) return;
         if (Art.Decode(await Content.Bytes(Catalog.Game, "data/deck-back.webp")) is { } image) _blank ??= ImageTexture.CreateFromImage(image);
-        try { _font ??= new FontFile { Data = await Content.Bytes(Catalog.Game, "data/fonts/selawik-bold.woff2") }; } catch (ApiError) { }
+        try { _font ??= new FontFile { Data = await Content.Bytes(Catalog.Game, "data/fonts/selawik-bold.woff2"), MultichannelSignedDistanceField = true, MsdfSize = 96, MsdfPixelRange = 24, Hinting = TextServer.Hinting.None }; } catch (ApiError) { }
     }
 
     static string Key(string name, string[] houses) => $"{name}\n{string.Join('+', houses)}";
