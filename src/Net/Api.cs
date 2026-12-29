@@ -37,6 +37,7 @@ public static class Api
     {
         using var ask = new HttpRequestMessage(new(method), Server + path);
         if (Token is not null) ask.Headers.Authorization = new("Bearer", Token);
+        ask.Headers.TryAddWithoutValidation("Omnigrave-Device", DeviceName);
         ask.Headers.UserAgent.ParseAdd("OmnigraveNext/" + App.Version);
         if (body is not null) ask.Content = body as HttpContent ?? new StringContent(J.Text(body), Encoding.UTF8, "application/json");
         HttpResponseMessage answer;
@@ -55,6 +56,9 @@ public static class Api
             throw new ApiError(no["code"].Or(status == 401 ? "sign_in" : "failed"), no["message"].Or(no["text"].Or(no["title"].Or($"The server answered {status}"))), status);
         }
     }
+
+    /// <summary>How Signed-In Devices calls this one: the computer's name, or iPhone and iPad. Plain letters only, as a header needs them.</summary>
+    static readonly string DeviceName = new string((OperatingSystem.IsIOS() ? OS.GetModelName().StartsWith("iPad") ? "iPad" : "iPhone" : System.Environment.MachineName).Where(c => c is >= ' ' and <= '~').ToArray()) is { Length: > 0 } name ? name : "Omnigrave";
 
     const string TokenFile = "user://session.json";
     public static void Recall() => Token = J.File(TokenFile) is { None: false } had && had["server"].Str == Server ? had["token"].Str : null;
