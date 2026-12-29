@@ -202,7 +202,7 @@ public partial class TableView
             Spot? to = over is not null && over != held && Drops?.GetValueOrDefault(held.Key)?.Any(s => s.On == over.Key) == true ? new Spot("", 0, over.Piece.Side, over.Key)
                 : aim is null ? null : aim.Zone == "table" ? Spot.Table : new Spot(aim.Zone, aim.Index, aim.Side == 0 ? 1 : aim.Side);
             held.FanAt = _hand.IndexOf(held);
-            if (to is { } spot && Dropped?.Invoke(held.Key, spot, p) == true) LayDown(held, aim);
+            if (to is { } spot && Dropped?.Invoke(held.Key, spot, p) == true) LayDown(held, aim, Eye.OnTable(p));
             else { held.From = held.Now; held.Start = Now; held.Time = 180; held.Arc = 0; }
             if (App.Touch) Hover(null);
             Lit();
@@ -228,12 +228,13 @@ public partial class TableView
     }
 
     /// <summary>The dropped card lies on its place until the next board takes it on.</summary>
-    void LayDown(CardNode c, Slot? on)
+    void LayDown(CardNode c, Slot? on, Vector3 at)
     {
         _laidDown = c;
-        if (on is null || on.Zone == "table") return;
-        c.Berth = new(on.X, on.Y, .02f, on.H, false, 0, on.Y);
-        c.Rest = new(new(on.X, on.Y, .02f), Quaternion.Identity, on.H);
+        // Where any place will do, it lies where it was let go.
+        var (x, y, high) = on is null || on.Zone == "table" ? (at.X, at.Y, Layout.Size) : (on.X, on.Y, on.H);
+        c.Berth = new(x, y, .02f, high, false, 0, y);
+        c.Rest = new(new(x, y, .02f), Quaternion.Identity, high);
         c.From = c.Now; c.Start = Now; c.Time = 160; c.Arc = .1f;
         _hand.Remove(c);
     }

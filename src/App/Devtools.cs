@@ -156,6 +156,7 @@ static class Devtools
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
                         if (duel.Prompt != p) continue;
+                        if (w.Length > 5 && w[5] == "drops" && duel.Table is { } mat2 && mat2.HandKeys.Any(k => mat2.Drops?.GetValueOrDefault(k) is { Count: > 0 })) break; // … SEED drops: as soon as a hand card can be dragged
                         asked++;
                         // The same question again and again is one the app can't answer, or shows wrongly.
                         var what = p.Kind + " " + string.Join(",", p.Options.Select(o => o.Kind + o.Label));
