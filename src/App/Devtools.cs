@@ -105,6 +105,7 @@ static class Devtools
                         await Wait(.25);
                         if (duel.Prompt != p) continue;
                         asked++;
+                        if (w.Length > 5 && asked > 12 && p.Kind == w[5]) break; // auto … SEED KIND: stops at a later question of this kind
                         if (windows.Add(p.Kind) || asked % (int)N(3) == 0) await Shot(p.Kind);
                         var can = p.Options.Where(o => o.Kind is not ("shuffle" or "surrender")).ToList();
                         if (can.Count == 0 || p.Many && p.Min == 0 && pick.Next(3) == 0) { duel.Send(); continue; }
@@ -114,7 +115,7 @@ static class Devtools
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }
                     break;
-                case "ready": // ready N: taps the Nth card of the table that can be used now
+                case "ready": // ready N [hold]: taps the Nth card of the table that can be used now; "hold" keeps the finger on it
                 case "drop": // drop N [hold]: drags the Nth hand card that can go somewhere to its first place; "hold" keeps it there
                     if ((Route.Now as Duel.DuelScreen)?.Table is not { } felt) break;
                     var nth = w.Length > 1 ? (int)N(1) : 0;
@@ -124,6 +125,7 @@ static class Devtools
                     void Point(Vector2 at, bool? down) { at *= App.Scale; Input.ParseInputEvent(down is { } d ? new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = d, ButtonMask = d ? MouseButtonMask.Left : 0 } : new InputEventMouseMotion { Position = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left }); }
                     var start = from2.GetCenter();
                     Point(start, null); await Wait(.1); Point(start, true); await Wait(.08);
+                    if (w[0] == "ready" && w.Length > 2) { await Wait(1); break; }
                     if (w[0] == "drop")
                     {
                         to2 = felt.WhereOnScreen(felt.Drops![keys[Math.Min(nth, keys.Count - 1)]][0]) ?? start;
