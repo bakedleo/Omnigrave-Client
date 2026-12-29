@@ -91,7 +91,13 @@ public sealed partial class FowMat : TableLayout
                 if (!_rest.TryGetValue(rail, out var r)) continue;
                 for (var i = 0; i < rest.Count; i++)
                     if (r.Room > 0) Put(rest[i], r.X + (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2) * Math.Min(r.Size * .5f, r.Room / 2 / Math.Max(1, rest.Count / 2)), r.Y, r.Size, .002f + i * .01f);
-                    else Put(rest[i], r.X, r.Y + i * r.Step, r.Size);
+                    else
+                    {
+                        // Many of them close up, so that none lies on the other player's side. The sub-ruler keeps its own place.
+                        int first = rest[0].Zone == "SUB-RULER" ? 1 : 0, more = rest.Count - 1 - first;
+                        float from = r.Y + first * r.Step, step = more > 0 ? Math.Min(r.Step, Math.Max(.08f, (-.52f - from) / more)) : r.Step;
+                        Put(rest[i], r.X, i < first ? r.Y : from + (i - first) * step, r.Size, .002f + (step < r.Step ? (rest.Count - i) * .01f : 0));
+                    }
             }
         }
         return at;
@@ -119,11 +125,15 @@ public sealed partial class FowMat : TableLayout
     void Pay(List<List<Piece>> groups, Piece? staged, Lay put)
     {
         const float Step = .28f, Base = 2.25f;
-        float stage = staged is null ? 0 : 1.65f, total = groups.Sum(g => Base + (g.Count - 1) * Step) + stage, scale = Math.Min(1, Math.Min(9.35f, _stoneWide + .9f) / Math.Max(total, .1f)), start = stage;
+        var wide = Math.Min(9.35f, _stoneWide + .9f);
+        // Where that is too much for the table, as on a phone, a pile takes no more room than its cards need: they stay large enough for a finger.
+        var tight = groups.Sum(g => Base + (g.Count - 1) * Step) + (staged is null ? 0 : 1.65f) > wide;
+        float Room(List<Piece> g) => (!tight ? Base : g.Any(c => c.Turned) ? g.All(c => c.Turned) ? 1.2f : 1.95f : .95f) + (g.Count - 1) * Step;
+        float stage = staged is null ? 0 : tight ? 1.15f : 1.65f, total = groups.Sum(Room) + stage, scale = Math.Min(tight ? 1.1f : 1, wide / Math.Max(total, .1f)), start = stage;
         if (staged is not null) put(staged, (stage / 2 - total / 2) * scale, _payY, _pay * scale);
         foreach (var g in groups)
         {
-            float span = Base + (g.Count - 1) * Step, middle = (start + span / 2 - total / 2) * scale;
+            float span = Room(g), middle = (start + span / 2 - total / 2) * scale;
             List<Piece> up = [.. g.Where(c => !c.Turned)], spent = [.. g.Where(c => c.Turned)];
             var n = 0;
             foreach (var row in new[] { up, spent })

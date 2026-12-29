@@ -249,7 +249,8 @@ public partial class CardPane : Container
     /// <summary>The game's card back for a card whose picture the server doesn't have.</summary>
     async void Missing(string key)
     {
-        if (await Art.Get(DeckArt.CardPath(_game, key, "full")) is not null || Games.For(_game).CardBack is not { } back) return;
+        if (await Art.Get(DeckArt.CardPath(_game, key, "full")) is not null) return;
+        if (Games.For(_game).CardBack is not { } back) { if (IsInstanceValid(this) && _key == key) { ZoomButton.Visible = _art.Visible = false; QueueSort(); } return; }
         var t = await Art.Get($"/content/games/{_game}/{Session.Game(_game)["version"].Str}/{back}");
         if (IsInstanceValid(this) && _key == key && _art.Texture is null) _art.Texture = t;
     }

@@ -96,7 +96,7 @@ static partial class Symbols
         return l;
     }
 
-    static Font Slanted() => new FontVariation { BaseFont = Look.Sans(500), VariationTransform = new Transform2D(1, 0, .2f, 1, 0, 0) };
+    static Font Slanted() => new FontVariation { BaseFont = Look.Sans(500), VariationTransform = new Transform2D(1, .2f, 0, 1, 0, 0) };
     [GeneratedRegex("\\{([a-z-]+)\\}")] private static partial Regex Code();
     [GeneratedRegex("([.!?])\\(")] private static partial Regex Glued();
 }

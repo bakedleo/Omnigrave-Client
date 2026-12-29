@@ -147,7 +147,7 @@ public partial class CardNode : Node3D
     {
         if (on && Piece.Name != "")
         {
-            _name ??= Word(.075f, Look.Far("inter", 700), Look.Text, .0f);
+            _name ??= Word(.075f, Look.Far("inter", 700), new("e6e9f0"), .0f);
             _name.Text = Piece.Name;
             _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -162,12 +162,12 @@ public partial class CardNode : Node3D
     void Light()
     {
         var p = Piece;
-        var (tint, power, beat) = p.Picked ? (Look.GoldHi, 1.25f, 0f)
-            : p.Attacking ? (Look.Red2, 1.1f, .6f)
-            : p.Defending ? (Look.Red2, .95f, 1f)
-            : p.Hint ? (Look.Violet, 1.1f, .6f)
-            : p.Ready ? (Look.Gold2, Over ? 1.15f : .85f, Over ? 0 : .5f)
-            : (Look.Gold, 0f, 0f);
+        var (tint, power, beat) = p.Picked ? (Look.Felt("gold-hi"), 1.25f, 0f)
+            : p.Attacking ? (Look.Felt("red2"), 1.1f, .6f)
+            : p.Defending ? (Look.Felt("red2"), .95f, 1f)
+            : p.Hint ? (Look.Felt("violet"), 1.1f, .6f)
+            : p.Ready ? (Look.Felt("gold2"), Over ? 1.15f : .85f, Over ? 0 : .5f)
+            : (Look.Felt("gold"), 0f, 0f);
         _glow.Visible = power > 0;
         if (power <= 0) return;
         _glow.SetInstanceShaderParameter("tint", tint);
@@ -191,11 +191,11 @@ public partial class CardNode : Node3D
         var cut = p.Engraved || _table.Layout.Zones.GetValueOrDefault(p.Zone)?.Pile == true;
         if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
         Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this, cut));
-        Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Red2.Lightened(.15f); return l; });
+        Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Felt("red2").Lightened(.15f); return l; });
         Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Far("inter", 700), Colors.White, .3f));
-        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.GoldHi, .34f));
+        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.Felt("gold-hi"), .34f));
         Say(ref _note, p.Note, () => Word(.15f, Look.Far("inter", 700), Colors.White, .34f));
-        if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Green.Lightened(.3f) : p.NoteTone < 0 ? Look.Red2.Lightened(.2f) : Colors.White;
+        if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Felt("green").Lightened(.3f) : p.NoteTone < 0 ? Look.Felt("red2").Lightened(.2f) : Colors.White;
     }
 
     static void Say(ref Label3D? l, string text, Func<Label3D> make)
