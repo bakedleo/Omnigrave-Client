@@ -10,6 +10,8 @@ public abstract partial class Screen : Control
     public virtual Behind Stage => Behind.Strip;
     /// <summary>False hides the title bar's tabs, for sign-in.</summary>
     public virtual bool Bar => true;
+    /// <summary>True takes the whole window: no title bar and no foot, for a duel on a phone.</summary>
+    public virtual bool Full => false;
     /// <summary>The parts of the path after the ones its line in <see cref="Route"/> names.</summary>
     public string[] Parts = [];
     /// <summary>The game of a path that starts with one, such as "ygo". Empty elsewhere.</summary>
