@@ -287,6 +287,7 @@ sealed class KeyForgeDuel : DuelGame
     }
 
     // ---- plates and phases ----
+    public override string Score => Duel.Board is null ? "" : $"{B.Sides[Me].Keys.Count}-{B.Sides[1 - Me].Keys.Count} Keys";
     readonly Dictionary<int, Plate> _plates = [];
     public override Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs)
     {

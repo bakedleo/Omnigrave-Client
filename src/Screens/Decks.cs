@@ -28,11 +28,12 @@ public partial class Decks : Screen
             DeckBuilder.Close(Game);
             DeckBook.Changed += List;
             TreeExiting += () => DeckBook.Changed -= List;
+            DeckSources.Start();
             Load();
             if (Parts is ["import", ..]) Import();
         }
         var phone = App.Phone;
-        var wide = App.It.Size.X >= 1180 * Math.Max(1, Look.Type);
+        var wide = Wide;
         var head = Ui.Row(8);
         _tally = Ui.Text("", Look.Muted, 15, 600);
         head.AddChild(Ui.Title("Decks", App.Upright ? 26 : 30));
@@ -54,7 +55,7 @@ public partial class Decks : Screen
         }
         _find = Ui.Search("Deck Name", s => { _words = s; List(); });
         _find.Text = _words;
-        if (App.It.Size.X >= 900) { _find.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _find.Wide(210); head.AddChild(_find); }
+        if (App.It.Size.X >= 900) { _find.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _find.Wide(210); _find.SizeFlagsVertical = SizeFlags.ShrinkCenter; head.AddChild(_find); }
         _shelf = new DeckShelf(Game, Fixed);
         _shelf.New += () => { if (Fixed) Import(); else Route.Go($"/{Game}/deck"); };
         _shelf.Open += d => Route.Go($"/{Game}/deck/{d["id"].Str}");
@@ -69,11 +70,21 @@ public partial class Decks : Screen
         List();
     }
 
+    /// <summary>Which of the buttons that need an answer first are here.</summary>
+    bool Wide => App.It.Size.X >= (1060 + (Balance.On(Game) ? 125 : 0) + (AiDecks.On(Game) ? 90 : 0) + (DeckSources.Found(Game) ? 95 : 0)) * Math.Max(1, Look.Type);
+    /// <summary>What the bar was built for.</summary>
+    string Offered => $"{Wide} {App.It.Size.X >= 900} {Balance.On(Game)} {AiDecks.On(Game)} {DeckSources.Found(Game)}";
+    string _offered = "";
+
     List<Control> Tools()
     {
+        _offered = Offered;
         List<Control> all = [];
         if (!Fixed) all.Add(LibrarySync.Button(game: Game, changed: Look_).Do(b => b.ThemeTypeVariation = "Glass"));
+        if (Balance.On(Game)) all.Add(Small("Balance Test", "scales", () => Route.Go($"/{Game}/balance")));
         if (AiDecks.On(Game) && !Fixed) all.Add(Small("Claude", "sparkle", () => AiDecks.Open(Game, "", _ => { })));
+        if (DeckSources.Found(Game) && Games.For(Game).Source is { } source)
+            all.Add(CardUi.Chip(source.Name, DeckSources.On(Game), on => DeckSources.Set(Game, on)).Do(b => { b.TooltipText = "Automatic Import"; b.AccessibilityName = "Automatic Import From " + source.Name; }));
         if (!Fixed)
         {
             Button export = null!;
@@ -102,7 +113,12 @@ public partial class Decks : Screen
     }
 
     /// <summary>What another device changed comes by itself.</summary>
-    public override void _Process(double delta) { if ((_asked += delta) < 60) return; _asked = 0; Look_(); }
+    public override void _Process(double delta)
+    {
+        // Not while a window is open or something is typed.
+        if (_built && IsInstanceValid(_find) && Offered != _offered && !App.Covered && !_find.HasFocus()) { Build(); return; }
+        if ((_asked += delta) < 60) return; _asked = 0; Look_();
+    }
     public override void _Notification(int what) { if (what == NotificationApplicationFocusIn && _built && IsInsideTree()) Look_(); }
     static async void Look_() { try { await DeckBook.Load(); } catch (ApiError) { } }
 
@@ -150,6 +166,7 @@ public partial class Decks : Screen
             side ? App.MenuItem("Side Deck", () => { if (DeckBook.Get(id) is { } m) LobbySide.Open(m); }, "swap") : null,
             DeckBook.Sided(d) is not null ? App.MenuItem("Restore Original", () => App.Try(() => DeckBook.Side(id, [])), "undo") : null,
             synced == "" ? App.MenuItem("History", () => DeckHistory.Open(Game, d), "clock") : null,
+            Balance.On(Game) ? App.MenuItem("Balance Test", () => Route.Go($"/{Game}/balance/{id}"), "scales") : null,
             Fixed ? null : App.MenuItem("Copy", () => App.Try(() => Copy(d)), "deck"),
             App.MenuItem("Delete", () => App.Ask($"Delete \"{d["name"].Str}\"?", "Delete", () => App.Try(async () => { await DeckBook.Remove(id); DeckBuilder.Forget(id); })), "x")), true, 210);
     }

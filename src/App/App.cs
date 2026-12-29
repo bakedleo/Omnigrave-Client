@@ -18,7 +18,7 @@ public partial class App : Control
     public Shell Shell { get; private set; } = null!;
     Control _over = null!;
     VBoxContainer _said = null!;
-    bool _phone;
+    (bool, bool, bool) _phone;
 
     public bool IsRunning() => true;
 
@@ -65,7 +65,7 @@ public partial class App : Control
     {
         if (Session.In == _wasIn) { Shell.Refresh(); return; }
         _wasIn = Session.In;
-        if (Session.In) Play.Start(); else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
+        if (Session.In) { Play.Start(); Screens.DeckSources.Start(); } else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
         Shell.Refresh();
     }
 
@@ -87,7 +87,7 @@ public partial class App : Control
         DisplayServer.WindowSetMinSize(new Vector2I((int)(900 * Scale), (int)(600 * Scale)));
     }
 
-    void Fit() { Shell.Fit(); if (Phone != _phone) { _phone = Phone; Rebuild(); } }
+    void Fit() { Shell.Fit(); if ((Phone, Upright, Touch && Size.X > Size.Y) is var now && now != _phone) { _phone = now; Rebuild(); } }
 
     /// <summary>Builds the whole surface again: another theme, or the phone was turned.</summary>
     public void Rebuild()

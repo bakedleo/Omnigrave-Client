@@ -41,7 +41,7 @@ public static class AiDecks
         var used = Ui.Muted("");
         var result = Ui.Col(8);
         var wrong = Ui.Lines("", Look.Red2);
-        var foot = Ui.Flow(8);
+        Container foot = App.It.Size.X < 860 ? Ui.Flow(8) : Ui.Row(8);
         void Used() => used.Text = $"Today {status["today"]["used"].Int} / {status["today"]["limit"].Int}";
         bool Spent() => status["today"]["used"].Int >= status["today"]["limit"].Int;
 
@@ -91,6 +91,7 @@ public static class AiDecks
         {
             foot.Clear();
             if (models.Count > 1) foot.AddChild(Ui.Choice(models, model, m => model = m));
+            if (foot is HBoxContainer) foot.AddChild(Ui.Space());
             Button B(string text, Action press, bool primary = false, bool off = false, string? icon = null) => Ui.Button(text, press, icon, primary).Do(b => b.Disabled = working || off);
             if (deck.None) foot.With(B("Surprise Me", () => Build(true), off: Spent()), B(working ? "Building" : "Build", () => Build(false), true, words.Text.Trim() == "" || Spent(), "sparkle"));
             else foot.With(B(working ? "Building" : "Again", () => Build(surprised == words.Text), off: Spent(), icon: "undo"), B("Open in Builder", () => Save(true)), B("Save Deck", () => Save(false), true));
@@ -112,7 +113,7 @@ public static class AiDecks
                 strip.AddChild(face);
             }
             var types = deck["cards"].GroupBy(c => c["type"].Str).Select(g => (g.Key, N: g.Sum(c => c["count"].Int))).OrderByDescending(g => g.N).Take(4).Select(g => $"{g.N} {g.Key}");
-            result.With(Ui.Line(), chips, Ui.Lines(deck["name"].Str, null, 15, 700), deck["idea"].Str == "" ? null : Ui.Lines(deck["idea"].Str, Look.Muted), strip, Ui.Muted(string.Join(" · ", types), 12));
+            result.With(Ui.Line(), chips, Ui.Lines(deck["name"].Str, null, 15, 700), deck["idea"].Str == "" ? null : Ui.Lines(deck["idea"].Str, Look.Muted), strip, Ui.Lines(string.Join(" · ", types), Look.Muted, 12));
         }
 
         words.TextChanged += () => { if (words.Text.Length > 600) words.Text = words.Text[..600]; Foot(); };

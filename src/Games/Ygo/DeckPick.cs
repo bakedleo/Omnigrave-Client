@@ -25,6 +25,14 @@ static class DeckPick
     static string Bare(string name) => System.Text.RegularExpressions.Regex.Replace(DeckBook.Cut(name.Trim(), 60).ToLowerInvariant(), @" \(\d+\)$", "");
     static bool Same(Zones a, Zones b) => new[] { "main", "extra", "side", "skill" }.All(p => (a.GetValueOrDefault(p) ?? []).Order().SequenceEqual((b.GetValueOrDefault(p) ?? []).Order()));
 
+    /// <summary>A deck that was read as one to save.</summary>
+    public static Deck Made(Catalog all, ReadDeck d, string line)
+    {
+        var formats = Session.Game(Catalog.Game)["formats"];
+        var first = all.Get(d.Cover) ?? d.Zones.GetValueOrDefault("extra")?.Concat(d.Zones["main"]).Select(all.Get).FirstOrDefault(c => c is not null);
+        return new() { Game = Catalog.Game, Name = d.Name, Format = formats.FirstOrDefault(f => f["id"].Str == "casual")["id"].Or(formats[0]["id"].Str), Zones = d.Zones, Line = line, Cover = first?.Image is { Length: > 0 } i ? i : null };
+    }
+
     public static void Show(Catalog all, List<ReadDeck> decks, Action done)
     {
         var mine = DeckBook.Of(Catalog.Game).Select(d => (Name: Bare(d["name"].Str), Zones: Zones.From(d["zones"]))).ToList();
@@ -48,7 +56,6 @@ static class DeckPick
             list.AddChild(Ui.Item(row, () => box.ButtonPressed = !box.ButtonPressed, false, App.Touch ? 44 : 36));
         }
         flip.Pressed += () => { var on = ticks.All(t => !t.Box.ButtonPressed); foreach (var (_, b) in ticks) b.ButtonPressed = on; };
-        var usual = Session.Game(Catalog.Game)["formats"].FirstOrDefault(f => f["id"].Str == "casual")["id"].Or(Session.Game(Catalog.Game)["formats"][0]["id"].Str);
         go.Pressed += () => App.Try(async () =>
         {
             go.Disabled = true; go.Text = "Importing";
@@ -57,8 +64,7 @@ static class DeckPick
                 await DecksFile.Keep(ticks.Where(t => t.Box.ButtonPressed).Select(t => t.Deck).Select(d =>
                 {
                     if (d.Saved is { } s) return s;
-                    var first = all.Get(d.Cover) ?? d.Zones.GetValueOrDefault("extra")?.Concat(d.Zones["main"]).Select(all.Get).FirstOrDefault(c => c is not null);
-                    return new Deck { Game = Catalog.Game, Name = d.Name, Format = usual, Zones = d.Zones, Line = d.From, Cover = first?.Image is { Length: > 0 } i ? i : null };
+                    return Made(all, d, d.From);
                 }).ToList(), kept => { foreach (var (d, b) in ticks) if (d.Name == kept.Name) b.SetPressedNoSignal(false); });
                 close(); done();
             }

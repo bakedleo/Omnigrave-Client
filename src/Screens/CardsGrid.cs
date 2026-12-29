@@ -62,7 +62,7 @@ public partial class CardGrid : ScrollContainer
     /// <summary>Fills the tiles in sight again: copies in the deck or the picked card changed.</summary>
     public void Again() { foreach (var (i, t) in _shown) Put(i, t); }
 
-    void Put(int i, CardTile t) { t.Begin(); _fill(i, t); t.Plus &= Add is not null; t.End(_names); }
+    void Put(int i, CardTile t) { t.Begin(); _fill(i, t); t.Adds = Add is not null; t.Plus &= t.Adds; t.End(_names); }
 
     void Lay()
     {
@@ -100,7 +100,7 @@ public partial class CardGrid : ScrollContainer
         for (var i = from; i < to_; i++)
         {
             if (_shown.ContainsKey(i)) continue;
-            if (!_spare.TryPop(out var t)) { t = new CardTile(_game); t.Pick += x => Pick?.Invoke(x.At); t.Add += x => Add?.Invoke(x.At); _sheet.AddChild(t); }
+            if (!_spare.TryPop(out var t)) { t = new CardTile(_game); t.Pick += x => Pick?.Invoke(x.At); t.Add += x => Add?.Invoke(x.At); t.Step += Step_; _sheet.AddChild(t); }
             _shown[i] = t;
             t.At = i;
             t.Position = new(side + i % cols * (wide + Gap), 2 + i / cols * row);
@@ -109,6 +109,16 @@ public partial class CardGrid : ScrollContainer
             t.Visible = true;
         }
         while (_spare.Count > 3 * cols) _spare.Pop().QueueFree();
+    }
+    /// <summary>An arrow key goes to a card beside or under this one and brings it into sight.</summary>
+    void Step_(CardTile t, Vector2I by)
+    {
+        var to = t.At + by.X + by.Y * _cols;
+        if (to < 0 || to >= _count) return;
+        var (y, bar) = (to / _cols * _row, GetVScrollBar());
+        if (y < bar.Value) bar.Value = y; else if (y + _row > bar.Value + Size.Y) bar.Value = y + _row - Size.Y;
+        Lay();
+        if (_shown.TryGetValue(to, out var next)) next.GrabFocus();
     }
     void Later(double to) => GetVScrollBar().Value = to;
 }
@@ -135,6 +145,7 @@ public partial class CardTile : Control
     /// <summary>A word on the picture, such as the version of the card.</summary>
     public string Badge = "";
     public bool Scripted = true, Picked, Plus;
+    internal bool Adds;
     /// <summary>The count at the lower right corner instead of the upper left one, for a game with a mark there.</summary>
     public bool CountRight;
     /// <summary>The game's own marks: draw on the control, whose size is that of the picture.</summary>
@@ -143,6 +154,10 @@ public partial class CardTile : Control
     public Action<Control, Vector2>? Blank;
 
     public event Action<CardTile>? Pick, Add;
+    /// <summary>An arrow key was pressed on it: right and down count up.</summary>
+    public event Action<CardTile, Vector2I>? Step;
+    /// <summary>Which way an arrow key goes, or zero.</summary>
+    public static Vector2I Way(InputEvent e) => e.IsActionPressed("ui_left", true, true) ? new(-1, 0) : e.IsActionPressed("ui_right", true, true) ? new(1, 0) : e.IsActionPressed("ui_up", true, true) ? new(0, -1) : e.IsActionPressed("ui_down", true, true) ? new(0, 1) : default;
 
     public CardTile() { }
     public CardTile(string game)
@@ -150,6 +165,8 @@ public partial class CardTile : Control
         _game = game;
         MouseFilter = MouseFilterEnum.Pass;
         MouseDefaultCursorShape = CursorShape.PointingHand;
+        FocusMode = FocusModeEnum.All;
+        FocusEntered += () => _over.QueueRedraw(); FocusExited += () => _over.QueueRedraw();
         _art.StretchMode = TextureRect.StretchModeEnum.Scale;
         _art.Material = CardShape.Of(game).Cut;
         _name.HorizontalAlignment = HorizontalAlignment.Center;
@@ -217,9 +234,10 @@ public partial class CardTile : Control
     {
         var f = Face;
         var font = Look.Sans(700);
-        if (Picked)
+        var here = HasFocus(true);
+        if (Picked || here)
         {
-            var ring = LookTheme.Flat(Colors.Transparent, Look.Gold);
+            var ring = LookTheme.Flat(Colors.Transparent, here ? Look.Bright : Look.Gold);
             ring.DrawCenter = false; ring.AntiAliasing = true;
             ring.BorderWidthBottom = ring.BorderWidthLeft = ring.BorderWidthRight = ring.BorderWidthTop = 2;
             ring.SetCornerRadiusAll((int)(CardShape.Of(_game).Round * f.X) + 1);
@@ -254,6 +272,13 @@ public partial class CardTile : Control
         {
             var on = Plus && PlusBox.HasPoint(move.Position);
             if (on != _onPlus) { _onPlus = on; _over.QueueRedraw(); }
+            return;
+        }
+        if (e is InputEventKey or InputEventJoypadButton)
+        {
+            // The first Enter shows the card, the next ones add it.
+            if (e.IsActionPressed("ui_accept")) { if (Picked && Adds) Add?.Invoke(this); else Pick?.Invoke(this); AcceptEvent(); }
+            else if (Way(e) is var way && way != default) { Step?.Invoke(this, way); AcceptEvent(); }
             return;
         }
         if (e is not InputEventMouseButton m) return;

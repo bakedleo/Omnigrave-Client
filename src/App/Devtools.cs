@@ -8,6 +8,9 @@ namespace Omnigrave;
 /// </summary>
 static class Devtools
 {
+    /// <summary>A run that plays a script or takes a picture.</summary>
+    public static readonly bool On = OS.GetCmdlineUserArgs().Any(a => a.StartsWith("--script=") || a.StartsWith("--shot="));
+
     public static async void Start(App app)
     {
         var args = OS.GetCmdlineUserArgs();
@@ -38,7 +41,7 @@ static class Devtools
             {
                 case "go": Route.Go(w[1]); break;
                 case "wait": await Wait(N(1)); break;
-                case "size": DisplayServer.WindowSetSize(new((int)N(1), (int)N(2))); await Wait(.3); break;
+                case "size": DisplayServer.WindowSetMinSize(default); app.GetTree().Root.MinSize = default; app.GetTree().Root.Mode = Window.ModeEnum.Windowed; app.GetTree().Root.Size = new((int)N(1), (int)N(2)); await Wait(.5); break;
                 case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
                 case "key": /* also ctrl+z */ if (w[1].StartsWith("ctrl+")) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Pressed = down, CtrlPressed = true, Keycode = OS.FindKeycodeFromString(w[1][5..]) }); break; } Input.ParseInputEvent(new InputEventKey { Pressed = true, Keycode = OS.FindKeycodeFromString(w[1]) }); Input.ParseInputEvent(new InputEventKey { Pressed = false, Keycode = OS.FindKeycodeFromString(w[1]) }); break;
                 case "tap":
@@ -138,6 +141,10 @@ static class Devtools
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
                 case "say": GD.Print(line[4..]); break;
+                case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
+                    GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
+                    GD.Print($"mem {line[3..]}: engine {OS.GetStaticMemoryUsage() >> 20} MB, C# {GC.GetTotalMemory(true) >> 20} MB, pictures {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) >> 20} MB, buffers {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed) >> 20} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
+                    break;
                 case "quit": app.GetTree().Quit(); return;
             }
         }
