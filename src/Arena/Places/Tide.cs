@@ -88,7 +88,7 @@ static class Tide
 
     /// <summary>The first part of the data with this name.</summary>
     public static J Part(ArenaView v, string name, int skip = 0) => v.Data.Info["parts"].Where(p => p["name"].Str == name).Skip(skip).First();
-    public static MeshData Shape(ArenaView v, string name, int skip = 0) => v.Data.Meshes[Part(v, name, skip)["mesh"].Int];
+    public static MeshData Shape(ArenaView v, string name, int skip = 0) { var p = Part(v, name, skip); return v.Data.Meshes[p[v.Quality < 2 && p.Has("low") ? "low" : "mesh"].Int]; }
 
     public static ArrayMesh Mesh(MeshData g, Color[]? tint = null) => Mesh(g.At, g.Way, g.Index, g.On, tint: tint);
 
