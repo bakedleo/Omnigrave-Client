@@ -146,12 +146,14 @@ static class Devtools
                     int asked = 0, taken = 0;
                     var windows = new HashSet<string>();
                     async Task Shot(string name) { await Draw(3); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{++taken:00}.png"); GD.Print("shot ", taken, " ", name); }
-                    ulong quiet = Time.GetTicksMsec(); var (last_, same) = ("", 0); var ended = false;
+                    ulong quiet = Time.GetTicksMsec(), drew = 0; var (last_, same) = ("", 0); var ended = false;
                     while (Time.GetTicksMsec() < until && Route.Now is Duel.DuelScreen duel)
                     {
                         await Wait(.12);
                         if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
-                        else if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
+                        // Some pictures, as KeyForge's card backs, are drawn by the app itself and wait for a frame.
+                        else if (Time.GetTicksMsec() - quiet > 3000 && Time.GetTicksMsec() - drew > 5000) { drew = Time.GetTicksMsec(); await Draw(2); }
+                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
                         if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
