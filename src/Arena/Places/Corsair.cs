@@ -87,6 +87,8 @@ public sealed class Corsair : Place
         new Reach().Rigging(-3, 5.6f, 0x6b4a22, 8.5f)
             .Motes(22, "float s = r.z < .5 ? -1. : 1., w = smoothstep(.2, .9, sin(arena_time * .55 + s * 1.5)); k *= w; q = vec3(s * (10.6 - f * (1.6 + r.y)), 1. + 5. * fract(r.x * 5.7) - .6 * f, -.2 + 3.4 * f * (1. - f) * (.5 + r.y));", .3f, 0x6f9fb4, 0xe4f6fb, .9f)
             .Show(v);
+        // The cabin lies far aft, and is dark only if the sun's shadows reach it.
+        if (q == 1 && !mini) foreach (var sun in bay.GetParent().GetChildren().OfType<DirectionalLight3D>()) sun.DirectionalShadowMaxDistance = 115;
         Tick(v.Time);
     }
 
