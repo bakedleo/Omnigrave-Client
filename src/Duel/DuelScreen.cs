@@ -90,6 +90,8 @@ public partial class DuelScreen : Screen
         try
         {
             await Task.WhenAll(rules.Load(), OpenArena());
+            // The backs are what is seen first.
+            if (rules.Back != "") await Art.Get(rules.Back);
             if (!IsInstanceValid(this)) return;
             _ready = true;
             if (Kept) await Opened();
@@ -289,6 +291,7 @@ public partial class DuelScreen : Screen
             Dress(laid);
             DuelSounds.Heard(Game, news, Me, k => Table.Across(k), laid.Blows.Count > 0);
             Table.Lay(laid);
+            First();
             _marked = true;
         }
         Laid = null;
@@ -347,8 +350,18 @@ public partial class DuelScreen : Screen
         var body = new Body { ["roomId"] = Room, ["promptId"] = p.Id, ["picks"] = Picks.ToList(), ["auto"] = auto ? true : null, ["revision"] = p.Body.Has("revision") ? p.Body["revision"].Int : null };
         _prompt = null; Focus = null; Pile = null;
         Change();
+        var seen = View.Raw;
         try { await Omnigrave.Play.Ask("duel.answer", body); }
-        catch (ApiError e) { if (!IsInstanceValid(this)) return; Laid = null; Table?.PutBack(); if (e.Message.Contains(' ')) App.Say(e.Message, true); /* else a code: the question had changed */ }
+        catch (ApiError e)
+        {
+            if (!IsInstanceValid(this)) return;
+            Laid = null; Table?.PutBack();
+            if (e.Message.Contains(' ')) App.Say(e.Message, true); // else a code: the question had changed
+            // Taken over by another device of the player, say: the seat is taken back, and the question comes again.
+            await ToSignal(GetTree().CreateTimer(1), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || _prompt is not null || Offline || Over is not null || View.Raw != seen) return;
+            try { await Join(); } catch (ApiError) { }
+        }
     }
 
     /// <summary>Asks first when the player wants that, then answers, unless the question has changed meanwhile.</summary>
@@ -401,9 +414,11 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
-        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
+        First();
     }
     bool _seen;
+    // The first board of all: the camera comes down to it.
+    void First() { if (_seen) return; _seen = true; if (!Kept) Table!.Opening(); }
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)

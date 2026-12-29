@@ -15,6 +15,10 @@ public abstract class Place
     /// The ground the cards lie on is ["cloth"]; `sight` is where the eye is, from there. With #define BENDS the file also gives vec2 bend(vec2 p), a shift of the picture.
     /// </summary>
     public virtual Dictionary<string, string> Surfaces => [];
+    /// <summary>The many crowns of a wood throw shadows too. Costly: every leaf is cut out of its picture once more.</summary>
+    public virtual bool CrownsCast => true;
+    /// <summary>Leaves close by throw the shadow of the whole picture instead of cutting every leaf out once more.</summary>
+    public virtual bool WholeShade => false;
     /// <summary>Parts of the data, by name, that this class draws in its own way instead.</summary>
     public virtual HashSet<string> Leaves => [];
     /// <summary>Adds nodes to the arena after its data was built. Runs again when the quality changes.</summary>

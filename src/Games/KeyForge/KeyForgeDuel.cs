@@ -154,7 +154,7 @@ sealed class KeyForgeDuel : DuelGame
                     break;
                 case "move" when p["reason"].Str == "draw": yield return new("draw", null, null, SideOf(p["seat"]), 1); break;
                 case "action" or "trigger" or "flip" or "prophecy": yield return new("activate", key, null, Whose(key), Tint: Ink(In(key))); break;
-                case "reap": yield return new("gain", key, null, Whose(key), Tint: Look.Gold2); break;
+                case "reap": yield return new("gain", key, null, Whose(key), Tint: Look.Felt("gold2")); break;
                 case "fight": yield return new("attack", p["from"].Str, p["to"].Str, Whose(p["from"].Str), Tint: Ink(In(p["from"].Str))); break;
                 case "stun" or "enrage": yield return new("stun", key, null, Whose(key)); break;
                 case "ward": yield return new("ward", key, null, Whose(key)); break;
@@ -221,7 +221,7 @@ sealed class KeyForgeDuel : DuelGame
     public override void Question(VBoxContainer box)
     {
         Sort();
-        box.AddChild(new Question(B, _ask!, Duel.Picks, About, Duel.Form == "low", Choose, () => Duel.Send()));
+        box.AddChild(new Question(B, _ask!, Duel.Picks, About, Duel.Form, Choose, () => Duel.Send()));
         // One card or none, and nothing that says so.
         if (_ask is { Max: 1, Min: 0 } && _ask.Buttons.All(o => o.Kind is not ("cancel" or "done" or "none"))) box.AddChild(Ui.Button("Cancel", () => Duel.Send()));
     }
@@ -295,7 +295,7 @@ sealed class KeyForgeDuel : DuelGame
         if (Duel.Board is null) return null;
         if (!_plates.TryGetValue(seat, out var plate) || !GodotObject.IsInstanceValid(plate) || !plate.IsInsideTree())
         {
-            _plates[seat] = plate = new Plate(flat, Duel.Form == "tall");
+            _plates[seat] = plate = new Plate(flat, Duel.Form == "tall", Duel.Form == "tall" && App.Clear.Size.X >= 600);
             plate.Looked += id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id));
         }
         plate.Show(B.Sides[seat], B, Duel.SeatName(seat), away, time, runs, Duel.TurnSeat == seat, Duel.TurnSeat == seat ? B.House : "", Settings.Motion ? AemberFlight.Landing(S.Gems, seat) : 0);
@@ -346,7 +346,7 @@ sealed class KeyForgeDuel : DuelGame
         if (PreviewImage(look) is { Length: > 0 } image)
         {
             var tall = Math.Min(Math.Clamp(App.It.Size.Y * .34f, 150, 520), (Duel.RailWide - 32) * 1.4f);
-            box.AddChild(new CardArt(image) { CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
+            box.AddChild(new CardArt(image) { Bare = true, CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
         }
         foreach (var part in InPlay.About(c, _cards, Turned(look), DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(part);
     }

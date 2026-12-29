@@ -22,7 +22,7 @@ public static class Api
     static CancellationTokenSource _awake = new();
     static DateTime _back;
     /// <summary>After a sleep: kept connections are dead and what was asked over them gets no answer any more. Asks that change nothing are sent again.</summary>
-    public static void Fresh() { _back = DateTime.UtcNow; Http = Client(); var old = _awake; _awake = new(); old.Cancel(); }
+    public static void Fresh() { Gate.Open(); _back = DateTime.UtcNow; Http = Client(); var old = _awake; _awake = new(); old.Cancel(); }
     public static string? Token { get; private set; }
 
     /// <summary>GET /api/v1 + path. Throws <see cref="ApiError"/>.</summary>
@@ -40,6 +40,16 @@ public static class Api
     /// <summary>Bytes of anything on the server, such as a file under /content.</summary>
     public static async Task<(byte[] Bytes, HttpContentHeaders Head)> Raw(string method, string path, object? body = null, CancellationToken stop = default)
     {
+        // Signing in is always a person's own doing.
+        if (path.Contains("/auth/")) return await Ask(method, path, body, stop);
+        var key = $"{method} {path} {(body is null or HttpContent ? "" : J.Text(body).GetHashCode())}";
+        await Gate.Pass(key, path.StartsWith("/content/"));
+        try { var got = await Ask(method, path, body, stop); Gate.Worked(key); return got; }
+        catch (ApiError e) { if (e.Status != 401) Gate.Refused(key, e, method == "GET" || path.EndsWith("/preview") || path.EndsWith("/table-decks")); throw; }
+    }
+
+    static async Task<(byte[] Bytes, HttpContentHeaders Head)> Ask(string method, string path, object? body, CancellationToken stop)
+    {
         using var ask = new HttpRequestMessage(new(method), Server + path);
         if (Token is not null) ask.Headers.Authorization = new("Bearer", Token);
         ask.Headers.TryAddWithoutValidation("Omnigrave-Device", DeviceName);
@@ -50,9 +60,9 @@ public static class Api
         var awake = _awake.Token;
         using var both = CancellationTokenSource.CreateLinkedTokenSource(stop, awake);
         try { answer = await Http.SendAsync(ask, both.Token); bytes = await answer.Content.ReadAsByteArrayAsync(both.Token); }
-        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && awake.IsCancellationRequested && !stop.IsCancellationRequested && (method == "GET" || path.EndsWith("/auth/sign-in"))) { return await Raw(method, path, body, stop); }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException && awake.IsCancellationRequested && !stop.IsCancellationRequested && (method == "GET" || path.EndsWith("/auth/sign-in"))) { return await Ask(method, path, body, stop); }
         // A phone that wakes up needs a moment to find its network.
-        catch (HttpRequestException) when (DateTime.UtcNow - _back < TimeSpan.FromSeconds(12) && (method == "GET" || path.EndsWith("/auth/sign-in"))) { await Task.Delay(400, stop); return await Raw(method, path, body, stop); }
+        catch (HttpRequestException) when (DateTime.UtcNow - _back < TimeSpan.FromSeconds(12) && (method == "GET" || path.EndsWith("/auth/sign-in"))) { await Task.Delay(400, stop); return await Ask(method, path, body, stop); }
         catch (HttpRequestException e) { Noted(method, path, $"{e.Message} {e.InnerException?.Message}"); throw new ApiError("offline", "The server can't be reached", 0); }
         catch (TaskCanceledException) when (!stop.IsCancellationRequested) { Noted(method, path, "no answer in time"); throw new ApiError("offline", "The server did not answer", 0); }
         using (answer)
@@ -78,7 +88,7 @@ public static class Api
     public static void Recall() => Token = J.File(TokenFile) is { None: false } had && had["server"].Str == Server ? had["token"].Str : null;
     public static void Keep(string? token)
     {
-        Token = token;
+        Token = token; Gate.Open();
         if (token is null) { DirAccess.RemoveAbsolute(TokenFile); return; }
         using var f = FileAccess.Open(TokenFile, FileAccess.ModeFlags.Write);
         f?.StoreString(J.Text(new Body { ["server"] = Server, ["token"] = token }));

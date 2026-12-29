@@ -14,9 +14,11 @@ namespace Omnigrave;
 public static class Pressed
 {
     static bool? _bc, _astc;
-    // Where the processor draws, as on a machine for trying, unpacking them for every point takes ten times as long.
-    static bool Bc => _bc ??= RenderingServer.HasOsFeature("bptc") && RenderingServer.GetVideoAdapterType() != RenderingDevice.DeviceType.Cpu;
-    static bool Astc => _astc ??= RenderingServer.HasOsFeature("astc") && RenderingServer.GetVideoAdapterType() != RenderingDevice.DeviceType.Cpu;
+    /// <summary>`--pressed` does it all the same, to measure memory without a graphics card.</summary>
+    static bool Able => !Settings.Weak || OS.GetCmdlineUserArgs().Contains("--pressed");
+    // A processor that draws in place of a graphics chip would unpack every point again and again.
+    static bool Bc => _bc ??= Able && RenderingServer.HasOsFeature("bptc");
+    static bool Astc => _astc ??= Able && RenderingServer.HasOsFeature("astc");
 
     /// <summary>The picture as a texture, pressed where the device can. Works off the main thread; the picture may be thrown away afterwards.</summary>
     public static ImageTexture Texture(Image from)

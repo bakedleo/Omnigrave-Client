@@ -79,7 +79,8 @@ public partial class TableView
         if (_moment == Moment.None && _on == 0) return;
         if (_moment is Moment.Open or Moment.Rise or Moment.Back)
         {
-            _age += delta;
+            // The coin that says who begins lies over the table: the ride down waits for it.
+            if (_moment == Moment.Open && Screens.CoinFlip.Open) _age = 0; else _age += Math.Min(delta, .1f);
             var end = _moment switch { Moment.Open => OpenTime, Moment.Rise => RiseTime, _ => BackTime };
             if (_age >= end) { _moment = Moment.None; _on = _haste = _up = 0; }
             else if (_age >= 0)

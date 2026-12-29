@@ -231,7 +231,7 @@ public partial class TableView : Node3D
         Strikes(before, next, still);
         // Numbers beside each other in one line share the room between their cards.
         var numbered = _cards.Values.Where(c => c.Berth is not null && c.Piece.Title.Contains(" / ") || c.Berth is not null && c.Piece.Hurt != "").Select(c => (Card: c, B: c.Berth!, Y: c.Berth!.Y - c.Piece.Side * c.Berth!.Size * (c.Piece.Turned ? Layout.Aspect : 1) / 2)).ToList();
-        foreach (var (c, b, y) in numbered) c.Fit = Math.Clamp(numbered.Where(o => o.Card != c && Math.Abs(o.Y - y) < .2f).Select(o => Math.Abs(o.B.X - b.X) * 1.9f / (o.Card.Breadth + c.Breadth + .001f)).DefaultIfEmpty(1).Min(), .55f, 1);
+        foreach (var (c, b, y) in numbered) c.Fit = Math.Clamp(numbered.Where(o => o.Card != c && Math.Abs(o.Y - y) < .2f).Select(o => Math.Abs(o.B.X - b.X) * 1.7f / (o.Card.Breadth + c.Breadth + .001f)).DefaultIfEmpty(1).Min(), .55f, 1);
         Names(next);
         Mats(next);
         Lines(next);

@@ -147,7 +147,7 @@ public partial class CardNode : Node3D
     {
         if (on && Piece.Name != "")
         {
-            _name ??= Word(.075f, Look.Far("inter", 700), Look.Text, .0f);
+            _name ??= Word(.075f, Look.Far("inter", 700), new("e6e9f0"), .0f);
             _name.Text = Piece.Name;
             _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -162,12 +162,12 @@ public partial class CardNode : Node3D
     void Light()
     {
         var p = Piece;
-        var (tint, power, beat) = p.Picked ? (Look.GoldHi, 1.25f, 0f)
-            : p.Attacking ? (Look.Red2, 1.1f, .6f)
-            : p.Defending ? (Look.Red2, .95f, 1f)
-            : p.Hint ? (Look.Violet, 1.1f, .6f)
-            : p.Ready ? (Look.Gold2, Over ? 1.15f : .85f, Over ? 0 : .5f)
-            : (Look.Gold, 0f, 0f);
+        var (tint, power, beat) = p.Picked ? (Look.Felt("gold-hi"), 1.25f, 0f)
+            : p.Attacking ? (Look.Felt("red2"), 1.1f, .6f)
+            : p.Defending ? (Look.Felt("red2"), .95f, 1f)
+            : p.Hint ? (Look.Felt("violet"), 1.1f, .6f)
+            : p.Ready ? (Look.Felt("gold2"), Over ? 1.15f : .85f, Over ? 0 : .5f)
+            : (Look.Felt("gold"), 0f, 0f);
         _glow.Visible = power > 0;
         if (power <= 0) return;
         _glow.SetInstanceShaderParameter("tint", tint);
@@ -191,11 +191,11 @@ public partial class CardNode : Node3D
         var cut = p.Engraved || _table.Layout.Zones.GetValueOrDefault(p.Zone)?.Pile == true;
         if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
         Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this, cut));
-        Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Red2.Lightened(.15f); return l; });
+        Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Felt("red2").Lightened(.15f); return l; });
         Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Far("inter", 700), Colors.White, .3f));
-        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.GoldHi, .34f));
+        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.Felt("gold-hi"), .34f));
         Say(ref _note, p.Note, () => Word(.15f, Look.Far("inter", 700), Colors.White, .34f));
-        if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Green.Lightened(.3f) : p.NoteTone < 0 ? Look.Red2.Lightened(.2f) : Colors.White;
+        if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Felt("green").Lightened(.3f) : p.NoteTone < 0 ? Look.Felt("red2").Lightened(.2f) : Colors.White;
     }
 
     static void Say(ref Label3D? l, string text, Func<Label3D> make)
@@ -240,8 +240,8 @@ public partial class CardNode : Node3D
         }
         var top = Thick * Now.Size + .02f;
         Upright(_steps, default, top + .03f);
-        if (_note is { Visible: true }) Flat(_note, Now.At + Push + new Vector3(0, b.Size * .12f, top + .03f), Within(_note, b.Near));
-        if (_marks is { Visible: true }) Flat(_marks, Now.At + Push + new Vector3(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, top + .02f), Within(_marks, b.Near));
+        if (_note is { Visible: true }) Flat(_note, Now.At + Push + new Vector3(0, b.Size * .12f, top + .03f), Within(_note, b));
+        if (_marks is { Visible: true }) Flat(_marks, Now.At + Push + new Vector3(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, top + .02f), Within(_marks, b));
     }
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
@@ -251,12 +251,11 @@ public partial class CardNode : Node3D
     public float Fit = 1;
     /// <summary>How wide they are at their full size.</summary>
     public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt));
-    /// <summary>Smaller when the words on the card would run into those on the next one.</summary>
-    static float Within(Label3D l, float near)
+    /// <summary>Smaller when the words on the card would run over its edge or into those on the next one.</summary>
+    float Within(Label3D l, Berth b)
     {
-        if (near > 9) return 1;
-        var wide = l.Text.Split('\n').Max(t => l.Font.GetStringSize(t, fontSize: l.FontSize).X) * l.PixelSize;
-        return Math.Clamp((near - .06f) / Math.Max(wide, .01f), .4f, 1);
+        var (room, wide) = (Math.Min(b.Near, b.Size * (Piece.Turned ? 1 : _table.Layout.Aspect)) * .92f, l.Text.Split('\n').Max(t => l.Font.GetStringSize(t, fontSize: l.FontSize).X) * l.PixelSize);
+        return Math.Clamp(room / Math.Max(wide, .01f), .4f, 1);
     }
     static float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
     void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }

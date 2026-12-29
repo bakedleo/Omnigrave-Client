@@ -9,13 +9,13 @@ public partial class Balance : Screen
     sealed class Kept { public J[] Decks = [default, default]; public string Run = ""; }
     static readonly Dictionary<string, Kept> All = [];
     static readonly Dictionary<string, J> Status = [];
-    static readonly HashSet<string> Asked = [];
+    static readonly Once Asked = new();
 
     /// <summary>Whether to offer it. The first call asks the server and the answer counts from the next screen on.</summary>
-    public static bool On(string game) { if (Asked.Add(game)) _ = Ask(game); return Status.TryGetValue(game, out var s) && s["on"].Bool && s["bot"].Str != ""; }
+    public static bool On(string game) { if (Asked.Due(game)) _ = Ask(game); return Status.TryGetValue(game, out var s) && s["on"].Bool && s["bot"].Str != ""; }
     public static async Task Ask(string game)
     {
-        try { Status[game] = await Api.Get("/me/balance?game=" + Uri.EscapeDataString(game)); } catch (ApiError) { Asked.Remove(game); }
+        try { Status[game] = await Api.Get("/me/balance?game=" + Uri.EscapeDataString(game)); } catch (ApiError) { Asked.Failed(game); }
     }
 
     static int Duels { get => int.TryParse(Settings.More.GetValueOrDefault("balance.duels"), out var n) ? n : 100; set { Settings.More["balance.duels"] = value.ToString(); Settings.Save(); } }

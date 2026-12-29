@@ -8,7 +8,7 @@ partial class DeckPage : Control
 {
     readonly string _id = "";
     readonly Action _back = () => { };
-    readonly CardPane _pane = new(Catalog.Game);
+    readonly CardPane _pane = new(Catalog.Game) { Most = App.Touch ? .52f : .46f };
     // Where the card doesn't stand beside the deck it opens over it.
     readonly bool _wide = !App.Phone && App.It.Size.X >= (App.Touch ? 1100 : 720);
     CardLarge? _large;
@@ -78,8 +78,8 @@ partial class DeckPage : Control
         whole.AddChild(Ui.Col(0, bar, Ui.Scroll(Ui.Pad(Ui.Col(8, list, App.Upright ? Credit("Deck data from Decks of KeyForge") : null), 12, 10, 12, 12))));
         var side = Ui.Panel("Card", Ui.Pad(_pane.Grow(true), 14, 4, 14, 14), _pane.ZoomButton, _wide ? null : Ui.IconButton("x", "Close", () => _large!.Close(), Step.Small, "Ghost"));
         if (!_wide) { _large = new CardLarge(side); App.It.AddChild(_large); App.It.MoveChild(_large, App.It.Shell.GetIndex() + 1); }
-        var (x, y) = App.Phone ? (App.Upright ? 0 : 8, App.Upright ? 0 : 8) : (16, 16);
-        AddChild(Ui.Pad(new CardPanels("keyforge.layout.fixed", ("deck", whole, 3), ("card", _wide ? side : null, 1)), x, 6, x, y).Fill());
+        var (x, y, below) = CardFrame.Margins(_wide);
+        AddChild(Ui.Pad(new CardPanels("keyforge.layout.fixed", ("deck", whole, 3), ("card", _wide ? side : null, 1)), x, y, x, below).Fill());
         if (first is not null) CardParts.Show(_pane, first);
     }
     public override void _ExitTree() => _large?.QueueFree();

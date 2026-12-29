@@ -16,6 +16,8 @@ public static class Look
     public static Color Bg0, Bg1, Bg2, Pn, Pn2, Head, Line, Line2, Text, Muted, Dim, Gold, Gold2, GoldHi, GoldLo, OnGold, Blue, Red, Red2, Green, Violet, Bright, PlateHi, PlateLo, Metal1, Metal2;
     public static Color Wash, Edge, Shade;
     public static bool Light => Theme == "ivory";
+    /// <summary>A bright colour for the table, which stays dark in a light theme as well.</summary>
+    public static Color Felt(string name) => new(Themes[Light ? "midnight" : Theme][name].Str);
     /// <summary>What the player's Text Size makes of every font size.</summary>
     public static float Type { get; private set; } = 1;
     public static readonly (string Name, float Type)[] TextSizes = [("S", .9f), ("M", 1), ("L", 1.15f), ("XL", 1.3f)];

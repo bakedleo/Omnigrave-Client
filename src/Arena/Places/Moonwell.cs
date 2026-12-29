@@ -8,6 +8,9 @@ public sealed class Moonwell : Place
     public override Dictionary<string, string> Surfaces => new() { ["cloth"] = "arenas/moonwell_mat", ["fern-frond"] = "arenas/moonwell_fern", ["rock0-rock"] = Rock, ["rock1-rock"] = Rock, ["rock2-rock"] = Rock, ["rock3-rock"] = Rock, ["rock4-rock"] = Rock };
     const string Rock = "arenas/moonwell_rock";
     public override HashSet<string> Leaves => ["fireflies"];
+    // They took five sixths of every picture; the trunks and the crowns close by still throw theirs, and it looks the same.
+    public override bool CrownsCast => false;
+    public override bool WholeShade => true;
 
     public override void Build(ArenaView v)
     {
