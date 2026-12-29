@@ -26,7 +26,7 @@ public partial class DuelScreen
         int _at = -1;
         float _speed = 1;
         bool _playing;
-        double _next;
+        double _due;
         string _missing = "";
 
         VBoxContainer? _log;
@@ -79,7 +79,7 @@ public partial class DuelScreen
             if (!follows || _queue.Count > 0) { _queue.Clear(); _coming.Clear(); _arrived.Clear(); _latest = default; View = default; }
             else _arrived.AddRange(_events.Where(e => e["seq"].Long > before && e["seq"].Long <= now["lastSeq"].Long));
             Arrive(now);
-            _next = Time.GetTicksMsec() + 1000 / _speed;
+            _due = Time.GetTicksMsec() + 1000 / _speed;
             Change();
         }
         void Jump(int to) { if (Filming) return; _playing = false; Go(to); Change(); }
@@ -95,7 +95,7 @@ public partial class DuelScreen
             if (Filming) return;
             _playing = !_playing && _frames.Count > 0;
             if (_playing && _at >= _frames.Count - 1) Go(0);
-            _next = Time.GetTicksMsec() + 300 / _speed;
+            _due = Time.GetTicksMsec() + 300 / _speed;
             Change();
         }
         void ToLine(long seq) { var i = _frames.FindIndex(f => f["lastSeq"].Long >= seq); Jump(i < 0 ? _frames.Count - 1 : i); }
@@ -106,8 +106,8 @@ public partial class DuelScreen
             if (!_playing || App.Covered) return;
             var now = Time.GetTicksMsec();
             // The table finishes what it shows, then a moment to look at it.
-            if (_queue.Count > 0 || now < _held) { _next = Math.Max(_next, now + 350 / _speed); return; }
-            if (now < _next) return;
+            if (_queue.Count > 0 || now < _held) { _due = Math.Max(_due, now + 350 / _speed); return; }
+            if (now < _due) return;
             if (_at >= _frames.Count - 1) { _playing = false; Change(); } else Go(_at + 1);
         }
 
@@ -182,7 +182,7 @@ public partial class DuelScreen
 
         Button _play = null!;
         Label _count = null!;
-        VBoxContainer _said = null!;
+        VBoxContainer? _said;
         /// <summary>Holds "Why?" on an upright phone, so that the table keeps its size while it plays.</summary>
         HBoxContainer? _ask;
         void Controls(bool phone)
@@ -197,8 +197,8 @@ public partial class DuelScreen
             Button Word(bool next) => Ui.Button("Turn", () => Turn(next ? 1 : -1), next ? "next" : "prev").Do(b => { b.CustomMinimumSize = new(0, high); if (next) b.IconAlignment = HorizontalAlignment.Right; if (phone) b.Grow(); });
             _play = Icon("play", "Play", Toggle, true);
             _count = Ui.Text("", Look.Muted, 12, 600);
-            _said = Ui.Col(0);
-            _controls.With(phone ? _said : null, _bar);
+            _said = phone ? Ui.Col(0) : null;
+            _controls.With(_said, _bar);
             if (low)
             {
                 _count.HorizontalAlignment = HorizontalAlignment.Center;
@@ -273,8 +273,8 @@ public partial class DuelScreen
             {
                 // A phone has no log: the reason of the move that is shown.
                 var from = _at > 0 ? _frames[_at - 1]["lastSeq"].Long : -1;
-                _said.Clear(); _ask?.Clear();
-                if (_lines.Where(l => l.Seq > from && l.Seq <= last && _why.ContainsKey(l.Seq)).Select(l => _why[l.Seq]).FirstOrDefault() is { None: false } r) _said.AddChild(Why(r, -1, _ask));
+                _said?.Clear(); _ask?.Clear();
+                if (_lines.Where(l => l.Seq > from && l.Seq <= last && _why.ContainsKey(l.Seq)).Select(l => _why[l.Seq]).FirstOrDefault() is { None: false } r) _said?.AddChild(Why(r, -1, _ask));
                 return;
             }
             foreach (var row in _log.GetChildren().OfType<Line_>()) if (row.Mark(row.Seq == shown, row.Seq > shown)) Callable.From(() => { if (IsInstanceValid(row)) _logBox?.EnsureControlVisible(row); }).CallDeferred();
