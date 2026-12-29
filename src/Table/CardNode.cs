@@ -149,7 +149,10 @@ public partial class CardNode : Node3D
         {
             _name ??= Word(.075f, Look.Far("inter", 700), new("e6e9f0"), .0f);
             _name.Text = Piece.Name;
-            _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
+            // A long word gets smaller letters instead of a break.
+            var (room, most) = (_table.Layout.Aspect * .86f, Piece.Name.Split(' ', '-').Max(w => _name.Font.GetStringSize(w + "-", fontSize: _name.FontSize).X));
+            _name.PixelSize = Math.Min(.075f / _name.FontSize * 1.36f, room / most);
+            _name.Width = room / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _name.Position = new(0, 0, Thick + .003f);
             _name.Visible = true;

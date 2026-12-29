@@ -338,7 +338,8 @@ public partial class DuelScreen
         if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
         if (over["stats"]["counts"] is { IsList: true } stats)
         {
-            var grid = new GridContainer { Columns = 3 }.Grow();
+            var grid = new GridContainer { Columns = 3 };
+            if (_form == "tall" && App.It.Size.X >= 600) grid.Wide(340); else grid.Grow();
             grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
             static Label Right(Label l) { l.HorizontalAlignment = HorizontalAlignment.Right; l.SizeFlagsHorizontal = SizeFlags.Fill; return l; }
             var played = TimeSpan.FromSeconds(over["stats"]["seconds"].Num);
