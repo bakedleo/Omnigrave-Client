@@ -17,8 +17,8 @@ public partial class Lobby : Screen
     bool _busy, _settings, _built, _seated;
     string _error = "", _botDeck = "", _friend = "";
 
-    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Look_; FriendsLine.Changed += People; }
-    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Look_; FriendsLine.Changed -= People; }
+    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Look_; Play.Online += Line_; FriendsLine.Changed += People; }
+    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Look_; Play.Online -= Line_; FriendsLine.Changed -= People; }
     public override void _Ready() => Resized += () => { if (_built && Now_ != _shape) Callable.From(() => { this.Clear(); Build(); }).CallDeferred(); };
 
     Shape Now_ => Size.Y < 440 && Size.X >= 600 ? Shape.Low : Size.X <= 850 ? Shape.Tall : Size.X <= 1100 ? Shape.Middle : Shape.Wide;
@@ -70,6 +70,8 @@ public partial class Lobby : Screen
     string? _chosen;
 
     /// <summary>The list of the server says whether this player is still here.</summary>
+    void Line_(bool on) { if (_built) Foot(); }
+
     async void Look_()
     {
         try
@@ -296,6 +298,7 @@ public partial class Lobby : Screen
             first = deck?.Name ?? "Choose a Deck";
             if (!Bot.None && Host) second = !BotReady ? "No bot decks" : "Bot Deck · " + (_botDeck == "" ? "Random Deck" : BotPool[0].Name);
         }
+        if (!Play.Open) second = "Reconnecting";
         var words = Ui.Col(2, _error != "" ? Ui.Lines(_error, Look.Red2) : Ui.Text(first, null, 13, 700, true), _error == "" && second != "" ? Ui.Text(second, Look.Muted, 12, 500, true) : null).Grow().Middle();
         var row = Ui.Row(10, words);
         var small = _shape is Shape.Tall or Shape.Low;
@@ -306,7 +309,7 @@ public partial class Lobby : Screen
             var on = seat["ready"].Bool;
             var go = Ui.Button(on ? "Unready" : "Ready Up", Confirm, "check", !on, small ? Step.Normal : Step.Large);
             go.CustomMinimumSize = new(small ? 112 : 165, go.CustomMinimumSize.Y);
-            go.Disabled = !on && (deck is null || _decks is null || !_decks.Fits(deck) || !Bot.None && !BotReady);
+            go.Disabled = !Play.Open || !on && (deck is null || _decks is null || !_decks.Fits(deck) || !Bot.None && !BotReady);
             row.AddChild(go);
         }
         _foot.AddChild(Ui.Pad(row, 16, _shape == Shape.Low ? 5 : 11));
