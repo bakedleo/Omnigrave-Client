@@ -139,9 +139,9 @@ partial class Plate : BoxContainer
         var l = Ui.Text(by > 0 ? "+" + by : by.ToString(), by > 0 ? Look.Green : Look.Red2, 14, 800);
         _rise = l;
         l.MouseFilter = MouseFilterEnum.Ignore;
-        // It hangs on the count and moves along when the panel does. Small plates have room before it, large ones over the cost.
+        // It hangs on the count and moves along when the panel does. There is room under it on an upright phone, after the cost on one held sideways, over the cost elsewhere.
         _pool.AddChild(l);
-        var at = _flat ? new Vector2(-52, 5) : new Vector2(_pool.Size.X + 4, -5);
+        var at = _tokenAbove ? new Vector2(_pool.Size.X + _cost.Size.X + 12, 5) : _flat ? new Vector2(-1, 23) : new Vector2(_pool.Size.X + 4, -5);
         l.Position = at + new Vector2(0, 6);
         var t = l.CreateTween();
         t.TweenProperty(l, "position", at, .18);

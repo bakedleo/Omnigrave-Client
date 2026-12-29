@@ -58,12 +58,11 @@ public partial class Library : Screen
         var decks = DeckBook.Of(_of);
         var duels = HomeData.Duels(_of);
         var week = new DuelWeek(duels ?? []);
-        var col = Ui.Col(14, Summary(decks, duels, week), Games(), Shelf(decks));
+        var col = Ui.Col(14, Summary(decks, duels, week), App.Upright ? Ui.Col(8, Games(), Version().Do(v => v.SizeFlagsHorizontal = SizeFlags.ShrinkEnd)) : Games(), Shelf(decks));
         var stacked = App.It.Size.X < 1000;
         Control recent = Recent(duels), stats = Week(duels, week);
         recent.SizeFlagsVertical = stats.SizeFlagsVertical = SizeFlags.Fill;
         if (stacked) col.With(recent, stats); else col.AddChild(Ui.Row(14, recent.Grow(share: 1.5f), stats.Grow()));
-        if (App.Upright) col.AddChild(Version().Do(v => v.SizeFlagsHorizontal = SizeFlags.ShrinkCenter));
         var most = Math.Max(0, (App.It.Size.X - 1800) / 2);
         AddChild(_page = Ui.Scroll(Ui.Pad(col, Side + most, 0, Side + most, 20)).Fill());
         _page.Through();
@@ -97,15 +96,15 @@ public partial class Library : Screen
         if (pairs) numbers.AddThemeConstantOverride("v_separation", 6);
         void Number(string label, string value, Color? ink = null)
         {
-            if (numbers.GetChildCount() > 0 && !App.Upright) numbers.AddChild(new ColorRect { Color = Look.Gold.A(.35f), CustomMinimumSize = new(1, 0), MouseFilter = MouseFilterEnum.Ignore });
-            numbers.AddChild(Ui.Pad(Ui.Col(0, Ui.Text(label, Look.Text.A(.9f), App.Upright ? 11 : 13).Lit(), Ui.Text(value, ink, App.Upright ? 20 : 24, 700).Lit()), App.Upright ? 8 : 18, 0).Grow());
+            if (numbers.GetChildCount() > 0 && !Narrow) numbers.AddChild(new ColorRect { Color = Look.Gold.A(.35f), CustomMinimumSize = new(1, 0), MouseFilter = MouseFilterEnum.Ignore });
+            numbers.AddChild(Ui.Pad(Ui.Col(0, Ui.Text(label, Look.Text.A(.9f), App.Upright ? 11 : 13).Lit(), Ui.Text(value, ink, App.Upright ? 20 : 24, 700).Lit()), App.Upright ? 8 : Narrow ? 12 : 18, 0).Grow());
         }
         Number("Cards", HomeData.Number(_game["cards"].Int));
         Number("Decks", DeckBook.Known ? HomeData.Number(decks.Count) : "–");
         Number("Duels This Week", duels is null ? "–" : HomeData.Number(week.Duels.Count));
         Number("Weekly Win Rate", week.All.Percent, week.All.Rate >= 50 ? Look.Green : null);
-        var plate = HomeParts.Plate(numbers, 0, 8);
-        if (App.Upright) plate.Grow();
+        var plate = HomeParts.Plate(numbers, 0, App.Upright ? 11 : 8);
+        if (Narrow) plate.Grow();
 
         var top = Ui.Row(20, mark, words);
         var all = Ui.Col(14, top, open, plate);
