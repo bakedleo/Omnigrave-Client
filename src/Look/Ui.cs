@@ -43,7 +43,9 @@ public static class Ui
     {
         inside.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         if (sideways) inside.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        return new ScrollContainer { HorizontalScrollMode = sideways ? ScrollContainer.ScrollMode.Auto : ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = sideways ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto,
+        // A finger moves the page itself: no bar takes room beside it.
+        var on = App.Touch ? ScrollContainer.ScrollMode.ShowNever : ScrollContainer.ScrollMode.Auto;
+        return new ScrollContainer { HorizontalScrollMode = sideways ? on : ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = sideways ? ScrollContainer.ScrollMode.Disabled : on,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollDeadzone = 8 }.With(inside);
     }
     public static Control Line() => new ColorRect { Color = Look.Line.A(.6f), CustomMinimumSize = new(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
