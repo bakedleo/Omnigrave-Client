@@ -143,6 +143,8 @@ public partial class TableView : Node3D
     /// <summary>Lays a board. Cards that moved fly, the rest closes up.</summary>
     public void Lay(Laid next)
     {
+        // Once the game is over nobody attacks any more.
+        if (Over && next.Pieces.Any(p => p.Attacking || p.Defending)) next.Pieces = [.. next.Pieces.Select(p => p with { Attacking = false, Defending = false })];
         var before = _laid;
         _laid = next;
         var berths = Layout.Place(next.Pieces, next.Open);
@@ -306,7 +308,8 @@ public partial class TableView : Node3D
             var (way, _, waits) = Course(a, target is null ? null : _cards[target.Key]);
             Shove(a, way * waits + new Vector3(0, 0, .12f), PushTime);
         }
-        foreach (var c in _cards.Values) if (!c.Piece.Attacking && c.Push != default && c.PushStart < 0) Shove(c, default, 400);
+        // Also one still on its way to where it would have waited.
+        foreach (var c in _cards.Values) if (!c.Piece.Attacking && (c.PushStart < 0 ? c.Push : c.PushThen is null ? c.PushTo : default) != default) Shove(c, default, 400);
     }
     /// <summary>How far left or right a card lies, for its sounds.</summary>
     public float Across(string key) => Find(key)?.Now.At.X ?? 0;
