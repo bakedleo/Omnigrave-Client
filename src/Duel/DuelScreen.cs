@@ -45,6 +45,8 @@ public partial class DuelScreen : Screen
     public List<J> Log { get; private set; } = [];
     readonly List<(string Name, string Text)> _chat = [];
     J? _undo;
+    /// <summary>An undo is asked, by this player or the other.</summary>
+    public bool Undoing => _undo is not null;
     bool _undoAsked, _undoRefused, _next;
     /// <summary>Before a sided game: this player's deck.</summary>
     public J FirstDeck { get; private set; }
@@ -375,6 +377,7 @@ public partial class DuelScreen : Screen
         if (!_dirty) return;
         _dirty = false;
         if (Rules is null) return;
+        Rules.Changed();
         if (!_marked) Put(false);
         _marked = false;
         Paint();

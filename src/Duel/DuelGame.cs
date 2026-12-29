@@ -70,6 +70,8 @@ public abstract class DuelGame
     /// <summary>A question is open. True: the game has answered it already.</summary>
     public virtual bool Asked(Prompt prompt) => false;
     public virtual void Sent() { }
+    /// <summary>Something that shows has changed, such as a menu that closed or an undo that was asked: called before all is drawn anew.</summary>
+    public virtual void Changed() { }
     /// <summary>The connection is gone, or another duel begins: forget plans.</summary>
     public virtual void Lost() { }
 
@@ -139,6 +141,7 @@ public static class DuelGames
     static readonly Dictionary<string, Func<DuelGame>> Lines = new()
     {
         ["ygo"] = () => new Games.Ygo.YgoDuel(),
+        ["fow"] = () => new Games.Fow.FowRules(),
     };
     public static DuelGame? For(string game) => Lines.TryGetValue(game, out var make) ? make() : null;
 }
