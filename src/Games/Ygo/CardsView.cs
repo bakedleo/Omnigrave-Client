@@ -101,7 +101,7 @@ sealed class Library : ILibraryPart
     Card? _picked;
     CardLibrary? _frame;
 
-    public async Task Load() => _all = await Catalog.Load();
+    public async Task Load() { _all = await Catalog.Load(); if (_picked is { } p) _picked = _all.Get(p.Id); }
 
     public void Fill(CardLibrary frame)
     {

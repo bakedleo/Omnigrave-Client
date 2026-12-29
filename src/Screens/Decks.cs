@@ -27,7 +27,8 @@ public partial class Decks : Screen
             if (!_here) _words = "";
             DeckBuilder.Close(Game);
             DeckBook.Changed += List;
-            TreeExiting += () => DeckBook.Changed -= List;
+            Live.Updated += News;
+            TreeExiting += () => { DeckBook.Changed -= List; Live.Updated -= News; };
             DeckSources.Start();
             Load();
             if (Parts is ["import", ..]) Import();
@@ -110,6 +111,9 @@ public partial class Decks : Screen
             if (_shelf.GetParent().FindChild("Again", false, false) is null) { var b = Ui.Button("Try Again", () => { }).Named("Again"); b.SizeFlagsHorizontal = SizeFlags.ShrinkCenter; b.Pressed += () => { b.QueueFree(); _none.Text = "Loading"; Load(); }; _none.AddSibling(b); }
         }
     }
+
+    /// <summary>The game has new pictures: the shelf shows them.</summary>
+    void News(string game, bool data, bool art) { if (game == Game) List(); }
 
     /// <summary>What another device changed comes by itself.</summary>
     public override void _Process(double delta)
