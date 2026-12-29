@@ -52,14 +52,14 @@ public sealed class Candlemere : Place
         for (var i = 0; i < 6; i++)
         {
             // From the far mist round the star tower to the landing below the walls.
-            var u = (t / 260 + i * .075f) % 1;
+            var u = (t / 240 + i * .075f) % 1;
             Vector2 p = Way(u), q = Way(u + .002f) - p;
             boats[i] = new(p.X, p.Y, MathF.Atan2(q.Y, q.X), Math.Clamp(MathF.Min(u, 1 - u) * 25, 0, 1));
         }
         foreach (var m in _fleet) m.SetShaderParameter("boats", boats);
     }
 
-    static readonly Vector2[] Stops = [new(-520, 760), new(-230, 560), new(40, 470), new(230, 400), new(330, 230), new(318, 60), new(282, -26)];
+    static readonly Vector2[] Stops = [new(-420, 690), new(-230, 560), new(40, 470), new(230, 400), new(330, 230), new(318, 60), new(282, -26)];
     static Vector2 Way(float u)
     {
         var x = Math.Clamp(u, 0, .9999f) * (Stops.Length - 1);
@@ -268,6 +268,10 @@ public sealed class Candlemere : Place
         site.Specks(Magic("DUST", "bcd2ff", true, .8f), dust, 4);
     }
 
+    // Where they fly: each round was searched so that a whole wing's width stays free on every side.
+    static readonly Vector3[] Papers = [new(18, 0.5f, 15.2f), new(15.2f, 10.4f, 12), new(10.4f, 19.9f, 11.2f), new(0.1f, 21.3f, 13), new(-9.1f, 15.9f, 14.8f), new(-19.4f, 15.8f, 17.9f), new(-29.6f, 13.6f, 18.3f), new(-33.3f, 4, 17.1f), new(-27.4f, -5.1f, 15.5f), new(-18.2f, -10.5f, 12.6f), new(-8.6f, -15.6f, 11.1f), new(1.2f, -20, 12.1f), new(11.3f, -19.1f, 15.6f), new(16.5f, -10, 18.3f)];
+    static readonly Vector3[] Owls = [new(364, -39, 98), new(320, 113, 75), new(205, 225, 68), new(46, 246, 52), new(-106, 245, 107), new(-271, 256, 108), new(-421, 193, 102), new(-476, 52, 106), new(-401, -86, 102), new(-265, -173, 113), new(-146, -271, 68), new(10, -312, 62), new(165, -271, 71), new(301, -187, 102)];
+
     /// <summary>Birds folded from paper that somebody taught to fly; over the castle, owls with the post.</summary>
     void Birds(Site site)
     {
@@ -292,8 +296,8 @@ public sealed class Candlemere : Place
         var sparks = Magic("SPARK", mini ? "9fc4ff" : "ffcf6a", true, 1);
         foreach (var x in (ReadOnlySpan<ShaderMaterial>)[m, sparks])
         {
-            x.SetShaderParameter("ring_", mini ? new Vector4(235, 215, 62, 26) : new Vector4(23, 19.5f, 14.5f, 3.6f));
-            x.SetShaderParameter("speed_", mini ? .11f : .17f);
+            x.SetShaderParameter("stops_", mini ? Owls : Papers);
+            x.SetShaderParameter("round_", mini ? 120f : 50f);
             x.SetShaderParameter("wing_", mini ? 9f : .95f);
         }
         if (mini) { m.SetShaderParameter("lit_", new Color(.86f, .9f, 1)); m.SetShaderParameter("dim_", new Color(.42f, .46f, .68f)); m.SetShaderParameter("beat", 4f); }
