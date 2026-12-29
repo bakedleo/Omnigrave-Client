@@ -80,14 +80,14 @@ public partial class DeckFace : Control
 
     public DeckFace() { }
     /// <summary>`sheets` is how many cards show under the cover.</summary>
-    public DeckFace(string game, J deck, int sheets = 1, string size = "full")
+    public DeckFace(string game, MyDeck deck, int sheets = 1, string size = "full")
     {
         _sheets = sheets;
         MouseFilter = MouseFilterEnum.Ignore;
         _cut ??= new Shader { Code = "shader_type canvas_item; uniform float corner; uniform float tall = 1.4; void fragment() { vec2 p = vec2(UV.x, UV.y * tall), half_ = vec2(.5, tall * .5); vec2 q = abs(p - half_) - half_ + corner; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - corner; COLOR.a *= clamp(.5 - d / fwidth(p.x), 0., 1.); }" };
         _art.Material = new ShaderMaterial { Shader = _cut };
         AddChild(_art);
-        _art.Show(deck["cover"].Str == "" ? "" : $"/content/art/{game}/{size}/{Api.Part(deck["cover"].Str)}");
+        _art.Show(deck.Cover == "" ? "" : $"/content/art/{game}/{size}/{Api.Part(deck.Cover)}");
         _art.Draw += QueueRedraw;
         Resized += Fit;
     }
@@ -128,7 +128,7 @@ public partial class DeckTile : BaseButton
 {
     /// <summary>What stands under the cover takes this much.</summary>
     public const float Words = 62;
-    public readonly J Deck;
+    public readonly MyDeck Deck = null!;
     readonly DeckFace _face = null!;
     readonly Label _name = null!, _format = null!, _record = null!;
     readonly float _shape;
@@ -137,15 +137,15 @@ public partial class DeckTile : BaseButton
 
     public DeckTile() { }
     /// <summary>`shape` is the ratio and the round corner of the game's cards.</summary>
-    public DeckTile(string game, J deck, (float Ratio, float Round) shape, Tally? record, bool dash = false)
+    public DeckTile(string game, MyDeck deck, (float Ratio, float Round) shape, Tally? record, bool dash = false)
     {
         Deck = deck; _shape = shape.Ratio;
-        MouseDefaultCursorShape = CursorShape.PointingHand; FocusMode = FocusModeEnum.All; TooltipText = deck["name"].Str; AccessibilityName = deck["name"].Str;
+        MouseDefaultCursorShape = CursorShape.PointingHand; FocusMode = FocusModeEnum.All; TooltipText = deck.Name; AccessibilityName = deck.Name;
         _face = new DeckFace(game, deck) { Round = shape.Round };
-        _name = Ui.Lines(deck["name"].Str, null, 13, 700);
+        _name = Ui.Lines(deck.Name, null, 13, 700);
         _name.AutowrapMode = TextServer.AutowrapMode.WordSmart; _name.MaxLinesVisible = 2; _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _name.VerticalAlignment = VerticalAlignment.Top;
         _name.AddThemeConstantOverride("line_spacing", 0);
-        _format = Ui.Text(HomeData.Format(game, deck["format"].Str), Look.Muted, 12, 500, cut: true);
+        _format = Ui.Text(HomeData.Format(game, deck.Format), Look.Muted, 12, 500, cut: true);
         _record = Ui.Text(record?.ToString() ?? (dash ? "–" : ""), Look.Muted, 12);
         this.With(_face, _name, _format, _record);
         Resized += Fit;
@@ -245,8 +245,8 @@ public partial class DeckStrip : Container
         }
     }
 
-    static bool Same(DeckTile a, DeckTile b) => a.Deck["syncedFrom"].None == b.Deck["syncedFrom"].None;
-    List<string> Ids() => Decks.Select(d => d.Deck["id"].Str).ToList();
+    static bool Same(DeckTile a, DeckTile b) => a.Deck.Source == "" == (b.Deck.Source == "");
+    List<string> Ids() => Decks.Select(d => d.Deck.Id).ToList();
     void Shift(DeckTile t, DeckTile onto) { var at = _tiles.IndexOf(onto); _tiles.Remove(t); _tiles.Insert(at, t); QueueSort(); }
 
     void Begin()

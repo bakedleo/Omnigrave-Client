@@ -50,7 +50,7 @@ public partial class Library : Screen
         var at = _page is not null && IsInstanceValid(_page) ? _page.ScrollVertical : 0;
         this.Clear();
         if (_game.None) { AddChild(new CenterContainer().Fill().With(Ui.Muted("No games on the server yet"))); return; }
-        var decks = HomeBook.Of(_of);
+        var decks = MyDecks.Of(_of);
         var duels = HomeData.Duels(_of);
         var week = new DuelWeek(duels ?? []);
         var col = Ui.Col(14, Summary(decks, duels, week), Games(), Shelf(decks));
@@ -69,7 +69,7 @@ public partial class Library : Screen
     static Control Version() => HomeParts.Plate(Ui.Text("App " + App.Version, null, 12), 8, 2, .7f);
 
     // ---- the picked game ----
-    Control Summary(List<J> decks, List<DuelRecord>? duels, DuelWeek week)
+    Control Summary(List<MyDeck> decks, List<DuelRecord>? duels, DuelWeek week)
     {
         var size = App.Upright ? 34 : (int)Mathf.Clamp(App.It.Size.X * .043f, 40, 68);
         if (App.It.Size.Y < 500) size = 34;
@@ -89,7 +89,7 @@ public partial class Library : Screen
             numbers.AddChild(Ui.Pad(Ui.Col(0, Ui.Text(label, Look.Text.A(.9f), App.Upright ? 11 : 13).Lit(), Ui.Text(value, ink, App.Upright ? 20 : 24, 700).Lit()), App.Upright ? 8 : 18, 0).Grow());
         }
         Number("Cards", HomeData.Number(_game["cards"].Int));
-        Number("Decks", HomeBook.Loaded ? HomeData.Number(decks.Count) : "–");
+        Number("Decks", MyDecks.Loaded ? HomeData.Number(decks.Count) : "–");
         Number("Duels This Week", duels is null ? "–" : HomeData.Number(week.Duels.Count));
         Number("Weekly Win Rate", week.All.Percent, week.All.Rate >= 50 ? Look.Green : null);
         var plate = HomeParts.Plate(numbers, 0, 8);
@@ -118,10 +118,10 @@ public partial class Library : Screen
     }
 
     // ---- decks and duels ----
-    Control Shelf(List<J> decks)
+    Control Shelf(List<MyDeck> decks)
     {
         Control body;
-        if (decks.Count == 0) body = HomeParts.None(_noDecks ? "Decks unavailable" : HomeBook.Loaded ? "No decks yet" : "Loading");
+        if (decks.Count == 0) body = HomeParts.None(_noDecks ? "Decks unavailable" : MyDecks.Loaded ? "No decks yet" : "Loading");
         else
         {
             var h = App.It.Size.Y;
@@ -130,7 +130,7 @@ public partial class Library : Screen
             foreach (var d in decks.Take(12))
             {
                 var t = new DeckTile(_of, d, _shape, HomeData.Of(_of, d), dash: true).Drags();
-                t.Pressed += () => Route.Go($"/{_of}/deck/{d["id"].Str}");
+                t.Pressed += () => Route.Go($"/{_of}/deck/{d.Id}");
                 shelf.AddChild(t);
             }
             body = Ui.Pad(shelf, App.Upright ? 12 : 16, 10);

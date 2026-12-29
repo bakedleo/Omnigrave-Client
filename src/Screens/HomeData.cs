@@ -82,9 +82,9 @@ public static class HomeData
     }
 
     /// <summary>The record of one deck over all loaded duels. Null when it was never played.</summary>
-    public static Tally? Of(string game, J deck)
+    public static Tally? Of(string game, MyDeck deck)
     {
-        string id = deck["id"].Str, name = deck["name"].Str;
+        string id = deck.Id, name = deck.Name;
         var list = Duels(game)?.Where(r => r.DeckId != "" ? r.DeckId == id : r.Deck == name).ToList();
         return list is { Count: > 0 } ? new Tally(list) : null;
     }
@@ -115,18 +115,12 @@ public static class HomeData
     }
 }
 
-/// <summary>The player's decks, until the Decks screen's own store is there.</summary>
+/// <summary>What the first pages need of the player's decks beyond the shared store.</summary>
 static class HomeBook
 {
-    static J _all;
-    static string _of = "";
-    public static bool Loaded => _of == Session.Name && !_all.None;
-    public static async Task<bool> Load() { var got = await Api.Get("/decks"); var news = _of != Session.Name || got.Raw != _all.Raw; _of = Session.Name; _all = got; return news; }
-    public static List<J> Of(string game)
-    {
-        if (!Loaded) return [];
-        var order = _all["orders"].FirstOrDefault(o => o["game"].Str == game)["ids"].Strings;
-        return _all["decks"].Where(d => d["game"].Str == game && !d["deleted"].Bool).OrderBy(d => d["syncedFrom"].None ? 0 : 1).ThenBy(d => order.IndexOf(d["id"].Str)).ThenByDescending(d => d["changedAt"].Str, StringComparer.Ordinal).ToList();
-    }
-    public static async Task Arrange(string game, List<string> ids) { await Api.Put("/decks/order/" + Api.Part(game), new Body { ["ids"] = ids }); await Load(); }
+    static int _seen;
+    static HomeBook() => MyDecks.Changed += () => _seen++;
+    /// <summary>Looks for changes. True when something is new.</summary>
+    public static async Task<bool> Load() { var was = _seen; await MyDecks.Load(); return was != _seen; }
+    public static async Task Arrange(string game, List<string> ids) { await Api.Put("/decks/order/" + Api.Part(game), new Body { ["ids"] = ids }); await MyDecks.Load(); }
 }
