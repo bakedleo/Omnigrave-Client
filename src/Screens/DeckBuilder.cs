@@ -2,8 +2,72 @@ using Godot;
 
 namespace Omnigrave.Screens;
 
-/// <summary>Card, library and deck side by side. Parts[0] is the deck's id, or new.</summary>
+/// <summary>Card, library and deck side by side. Parts[0] is the deck's id; without one a new deck starts, which is saved with its first change.</summary>
 public partial class DeckBuilder : Screen
 {
-    public override void Build() => AddChild(Ui.Pad(Ui.Panel("Deck", new Control()), 16, 6, 16, 16).Fill());
+    /// <summary>An open deck with the game's part: it outlives the screen, so that the player finds it as they left it.</summary>
+    sealed class Desk(DeckEditor editor, IBuilderPart part) { public DeckEditor Editor => editor; public IBuilderPart Part => part; public double Place; public bool Ready; }
+    static readonly Dictionary<string, Desk> Desks = [];
+    Desk? _desk;
+    bool _built;
+
+    /// <summary>The deck to come back to when the player returns to Decks from elsewhere. Empty: the list.</summary>
+    public static string Resting(string game) => Desks.TryGetValue(game, out var d) ? d.Editor.Deck.Id : "";
+    /// <summary>The player went back to the list of decks.</summary>
+    public static void Close(string game) => Desks.Remove(game);
+    /// <summary>Lets go of a deck that was deleted, or changed by another window.</summary>
+    internal static void Forget(string deck) { foreach (var (g, d) in Desks.ToList()) if (d.Editor.Deck.Id == deck) Desks.Remove(g); }
+
+    public override void Build()
+    {
+        if (!_built)
+        {
+            _built = true;
+            var id = Parts.Length > 0 && Parts[0] != "new" ? Parts[0] : "";
+            if (Desks.TryGetValue(Game, out var had) && id != "" && had.Editor.Deck.Id == id && had.Ready && (had.Editor.Waits || had.Editor.Knows(DeckBook.Get(id)["rev"].Long))) _desk = had;
+            else { Desks.Remove(Game); Load(id); return; }
+        }
+        if (_desk is { Ready: true }) Show(_desk); else Say("Loading Cards");
+    }
+
+    void Say(string text, Action? again = null) => this.Clear().AddChild(CardLoad.Panel("Deck", text, again));
+
+    async void Load(string id)
+    {
+        Say("Loading Cards");
+        try
+        {
+            await Task.WhenAll(DeckBook.Load(), CardShape.Load(Game));
+            // Still on its way to the server from the last time: go on with that one.
+            var editor = Drafts.Of(id) ?? new DeckEditor(Game);
+            if (Games.For(Game).Builder(editor) is not { } part) { Say("No Deck Builder"); return; }
+            await part.Load();
+            if (!IsInstanceValid(this)) return;
+            editor.Face = part.Face; editor.Opening = part.Open;
+            if (id != "" && editor.Deck.Id != id && !editor.Open(id)) { App.Say("This deck is gone", true); Route.Go($"/{Game}/decks"); return; }
+            part.Opened();
+            _desk = Desks[Game] = new(editor, part) { Ready = true };
+            Show(_desk);
+        }
+        catch (ApiError e) { if (IsInstanceValid(this)) Say(e.Message, () => Load(id)); }
+    }
+
+    void Show(Desk desk)
+    {
+        var frame = new DeckFrame(desk.Editor, desk.Part);
+        this.Clear().AddChild(frame);
+        frame.Grid.Place = desk.Place;
+        frame.TreeExiting += () => desk.Place = frame.Grid.Place;
+        desk.Part.Fill(frame);
+    }
+
+    public override bool Leave() { _desk?.Editor.Flush(); return true; }
+    public override void _Notification(int what) { if (what == NotificationWMCloseRequest || what == NotificationApplicationPaused) _desk?.Editor.Flush(); }
+}
+
+/// <summary>What a card screen shows while its data is on the way, or when it could not be had.</summary>
+static class CardLoad
+{
+    public static Control Panel(string title, string text, Action? again) => Ui.Pad(Ui.Panel(title, new CenterContainer().With(Ui.Col(12, Ui.Muted(text, 14), again is null ? null : Ui.Button("Try Again", again).Do(b => b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter)))),
+        App.Upright ? 0 : 16, 6, App.Upright ? 0 : 16, App.Upright ? 0 : 16).Fill();
 }
