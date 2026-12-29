@@ -140,16 +140,18 @@ static class DeckBack
         var save = Ui.Button("Save", null, primary: true);
         save.Disabled = true;
         Action close = () => { };
+        var standard = DeckBook.BackOf(id) is null ? null : Ui.Button("Standard Back", null, "undo");
 
         float Fit() => Math.Max(size.X / picture!.GetWidth(), size.Y / picture.GetHeight());
         void Lay() { if (picture is null) return; held.Size = new Vector2(picture.GetWidth(), picture.GetHeight()) * Fit(); held.Position = (size - held.Size) * spot; }
         void Take(byte[] bytes)
         {
-            var got = bytes.Length > 30_000_000 ? null : Art.Decode(bytes);
+            var got = bytes.Length > 30_000_000 ? null : AccountFiles.Upright(bytes);
             if (got is null) { App.Say("This picture can't be opened", true); return; }
             (picture, spot) = (got, new(.5f, .5f));
             held.Texture = ImageTexture.CreateFromImage(got);
             art.Visible = false; frame.Visible = true; save.Disabled = false;
+            standard?.Hide();
             Lay();
         }
         // Dragging moves the part of the picture that shows.
@@ -180,9 +182,9 @@ static class DeckBack
         void Send(byte[]? jpeg, string said) => App.Try(async () => { save.Disabled = true; try { await DeckBook.SetBack(id, jpeg); App.Say(said); close(); } finally { if (GodotObject.IsInstanceValid(save)) save.Disabled = picture is null; } });
         save.Pressed += () => { if (Cut() is { } b) Send(b, "Card back saved"); else App.Say("This picture can't be saved", true); };
         var picks = Ui.Flow(6);
-        foreach (var (name, path) in g.MoreBacks) picks.AddChild(Ui.Button(name, () => App.Try(async () => Take((await Api.Raw("GET", File_(path))).Bytes))));
-        if (CardFiles.Can) picks.AddChild(Ui.Button("Choose Picture", () => CardFiles.Open([".png", ".jpg", ".jpeg", ".webp"], false, f => Take(f[0].Bytes)), "up"));
-        if (DeckBook.BackOf(id) is not null) picks.AddChild(Ui.Button("Standard Back", () => Send(null, "Card back removed"), "undo"));
+        foreach (var (name, path) in g.MoreBacks) picks.AddChild(Ui.Button(name, () => App.Try(async () => { var b = (await Api.Raw("GET", File_(path))).Bytes; if (GodotObject.IsInstanceValid(save)) Take(b); })));
+        if (CardFiles.Can) picks.AddChild(Ui.Button("Choose Picture", () => App.Try(async () => { if (await AccountFiles.Picture() is { } b && GodotObject.IsInstanceValid(save)) Take(b); }), "up"));
+        if (standard is not null) { standard.Pressed += () => Send(null, "Card back removed"); picks.AddChild(standard); }
         close = App.Dialog($"Card Back · {DeckBook.Cut(deck["name"].Str, 20)}", Ui.Pad(Ui.Col(14, new CenterContainer().With(art, frame), picks, Ui.Row(Ui.Space(), save)), 16, 14, 16, 16), 420);
     }
 }
