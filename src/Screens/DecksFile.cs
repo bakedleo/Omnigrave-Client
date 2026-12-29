@@ -37,4 +37,23 @@ public static class DecksFile
         foreach (var d in decks) { d.Name = DeckBook.FreeName(d.Game, d.Name); await DeckBook.Create(d); n++; kept?.Invoke(d); }
         if (n > 0) App.Say(n == 1 ? "1 deck imported" : $"{n} decks imported");
     }
+
+    /// <summary>One file for each deck, in a zip. Names that would clash get a number.</summary>
+    public static byte[] Zip(IEnumerable<(string Name, string Text)> files, string ending)
+    {
+        using var to = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(to, System.IO.Compression.ZipArchiveMode.Create, true))
+        {
+            var taken = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (name, text) in files)
+            {
+                var clean = CardFiles.Clean(name);
+                var free = clean;
+                for (var i = 2; !taken.Add(free); i++) free = $"{clean} ({i})";
+                using var one = zip.CreateEntry(free + ending).Open();
+                one.Write(System.Text.Encoding.UTF8.GetBytes(text));
+            }
+        }
+        return to.ToArray();
+    }
 }

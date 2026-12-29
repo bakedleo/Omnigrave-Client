@@ -157,13 +157,23 @@ public partial class CardFilters : VBoxContainer
             _open.SetPressedNoSignal(Opened.Contains(key));
             _open.Toggled += on => { if (on) Opened.Add(key); else Opened.Remove(key); Fold(); };
         }
-        var first = Ui.Row(6, Search, sort);
-        if (tight)
+        var low = App.It.Size.Y < 500 && _open is not null;
+        var first = low ? null! : Ui.Row(6, Search, sort);
+        if (low)
+        {
+            // A phone on its side: one row, and the rest behind Filters.
+            var kinds = quick is null ? null : Sideways(quick).Do(s => s.SizeFlagsStretchRatio = 3);
+            AddChild(Ui.Row(6, Search, kinds, _open));
+            var second = Ui.Flow(6, sort, names, style, size);
+            _hides.Add(second);
+            AddChild(second);
+        }
+        else if (tight)
         {
             AddChild(first);
             var second = Ui.Flow(6, names, style, size);
             _hides.Add(second);
-            var filters = quick is null ? null : Ui.Row(6, Ui.Scroll(quick, true).Do(s => { s.VerticalScrollMode = ScrollContainer.ScrollMode.Disabled; s.HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever; s.SizeFlagsVertical = SizeFlags.ShrinkCenter; }), _open);
+            var filters = quick is null ? null : Ui.Row(6, Sideways(quick), _open);
             if (filters is not null) AddChild(filters); else if (_open is not null) first.AddChild(_open);
             AddChild(second);
         }
@@ -180,6 +190,8 @@ public partial class CardFilters : VBoxContainer
         }
         Fold();
     }
+
+    static ScrollContainer Sideways(Control row) => Ui.Scroll(row, true).Do(s => { s.VerticalScrollMode = ScrollContainer.ScrollMode.Disabled; s.HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever; s.SizeFlagsVertical = SizeFlags.ShrinkCenter; });
 
     void Fold() { var on = _open is null || _open.ButtonPressed; foreach (var c in _hides) c.Visible = on; }
 
@@ -226,10 +238,19 @@ public partial class CardPane : Container
         _art.Show(_key == "" ? "" : DeckArt.CardPath(_game, _key, "full"));
         // The small picture stands in until the large one is here.
         if (_art.Texture is null && _key != "") _art.Texture = Art.Had(DeckArt.CardPath(_game, _key, "small"));
+        if (_art.Texture is null && _key != "") Missing(_key);
         _below.Clear();
         foreach (var c in below) if (c is not null) _below.AddChild(c);
         if (other) _scroll.ScrollVertical = 0;
         QueueSort();
+    }
+
+    /// <summary>The game's card back for a card whose picture the server doesn't have.</summary>
+    async void Missing(string key)
+    {
+        if (await Art.Get(DeckArt.CardPath(_game, key, "full")) is not null || Games.For(_game).CardBack is not { } back) return;
+        var t = await Art.Get($"/content/games/{_game}/{Session.Game(_game)["version"].Str}/{back}");
+        if (IsInstanceValid(this) && _key == key && _art.Texture is null) _art.Texture = t;
     }
 
     public override void _Notification(int what)

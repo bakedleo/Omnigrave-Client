@@ -54,6 +54,10 @@ public interface IBuilderPart
     /// <summary>Changes the parts of a deck that is opened, such as one saved before the game had all of them.</summary>
     Zones Open(Zones zones) => zones;
     void Fill(DeckFrame frame);
+    /// <summary>The first widths of the three panels, as shares.</summary>
+    (float Card, float Cards, float Deck) Widths => (1, 2, 2);
+    /// <summary>One thing the rules say against the deck, for a game whose texts hold symbols.</summary>
+    Control Problem(string text) => Ui.Lines(text, Look.Red2, 12, 600);
     /// <summary>What the import window says it takes, and the endings of the files it opens.</summary>
     string Placeholder => "Deck List";
     string[] Endings => [".txt"];

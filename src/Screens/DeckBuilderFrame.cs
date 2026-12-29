@@ -23,8 +23,11 @@ public partial class DeckFrame : CardFrame
     Action<string> _showFormat = _ => { };
     static readonly Dictionary<string, string> Shown = [];
 
+    /// <summary>A phone on its side: everything around the cards goes into one row above them.</summary>
+    static bool Low => App.Phone && !App.Upright;
+
     public DeckFrame() { }
-    public DeckFrame(DeckEditor editor, IBuilderPart part) : base(editor.Game)
+    public DeckFrame(DeckEditor editor, IBuilderPart part) : base(editor.Game, Low)
     {
         (Editor, _part) = (editor, part);
         var small = App.Phone;
@@ -40,22 +43,25 @@ public partial class DeckFrame : CardFrame
         _saved.HorizontalAlignment = HorizontalAlignment.Right;
         _saved.Grow();
         var foot = Ui.Flow(6, Ui.Row(2, Ui.Button("Import", () => DeckText.Import(_part.Placeholder, _part.Endings, _part.Read, _part.Read), size: size), Ui.Button("Export", () => DeckText.Export(Editor.Deck.Name, _part.Write()), size: size),
-            AiDecks.On(Game) ? Ui.Button("Claude", () => AiDecks.Open(Game, Editor.Deck.Format, d => Route.Go($"/{Game}/deck/{d["id"].Str}")), size: size) : null), Ui.Row(2, _undo, _redo), _saved);
+            AiDecks.On(Game) ? Ui.Button("Claude", Claude, size: size) : null), Ui.Row(2, _undo, _redo), _saved);
         _wrongScroll = Ui.Scroll(_problems);
         _wrongScroll.SizeFlagsVertical = SizeFlags.Fill;
         _wrong.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Red.A(.1f), null, x, 8));
         _problems.MinimumSizeChanged += FitProblems;
-        _deck.With(Ui.Pad(head, x, 10, x, 10), Ui.Line(), _body, _wrong.With(_wrongScroll), Ui.Line(), Ui.Pad(foot, x, 10, x, 10));
+        if (Low) { foot.QueueFree(); head.QueueFree(); _deck.With(_body, _wrong.With(_wrongScroll)); }
+        else _deck.With(Ui.Pad(head, x, 10, x, 10), Ui.Line(), _body, _wrong.With(_wrongScroll), Ui.Line(), Ui.Pad(foot, x, 10, x, 10));
         var back = Ui.Button("Decks", () => { DeckBuilder.Close(Game); Route.Go($"/{Game}/decks"); }, "prev", size: Step.Small);
-        var panel = CardUi.Panel("", _deck, [back], _state);
+        var panel = Low ? Ui.Panel(null, _deck) : CardUi.Panel("", _deck, [back], _state);
+        var wide = part.Widths;
         var beside = Aside || !App.Phone && App.It.Size.X >= 720;
-        _panels = new CardPanels($"{Game}.layout.deck", ("card", Aside ? CardPanel : null, 1), ("cards", ListPanel, 2), ("deck", panel, 2));
+        _panels = new CardPanels($"{Game}.layout.deck", ("card", Aside ? CardPanel : null, wide.Card), ("cards", ListPanel, wide.Cards), ("deck", panel, wide.Deck));
         if (beside) AddChild(_panels);
         else
         {
             var on = Shown.GetValueOrDefault(Tab, editor.Deck.Id == "" && editor.Deck.Zones.Cards == 0 ? "cards" : "deck");
             _panels.One = on;
-            AddChild(Ui.Col(6, Ui.Pad(Ui.Choice([("deck", "Deck"), ("cards", "Cards")], on, Pick, true), App.Upright ? 14 : 0, 0), _panels));
+            if (Low) { AddChild(Ui.Col(6, LowRow(back, on), _panels)); Swap(on); }
+            else AddChild(Ui.Col(6, Ui.Pad(Ui.Choice([("deck", "Deck"), ("cards", "Cards")], on, Pick, true), App.Upright ? 14 : 0, 0), _panels));
         }
         Editor.Changed += Changed;
         Editor.Noted += Noted;
@@ -64,7 +70,28 @@ public partial class DeckFrame : CardFrame
     }
     string Tab => Game + Editor.Deck.Id;
 
-    void Pick(string panel) { Shown[Tab] = panel; _panels.One = panel; }
+    void Pick(string panel) { Shown[Tab] = panel; _panels.One = panel; Swap(panel); }
+    void Claude() => AiDecks.Open(Game, Editor.Deck.Format, _ => { });
+
+    // ---- the one row of a low screen ----
+    readonly List<Control> _ofDeck = [], _ofCards = [];
+    void Swap(string panel) { foreach (var c in _ofDeck) c.Visible = panel == "deck"; foreach (var c in _ofCards) c.Visible = panel == "cards"; }
+    HBoxContainer LowRow(Button back, string on)
+    {
+        Button more = null!;
+        more = Ui.IconButton("chev", "Options", () => App.Menu(more, Ui.Col(0, App.MenuItem("Import", () => DeckText.Import(_part.Placeholder, _part.Endings, _part.Read, _part.Read), "up"),
+            App.MenuItem("Export", () => DeckText.Export(Editor.Deck.Name, _part.Write()), "down"), AiDecks.On(Game) ? App.MenuItem("Claude", Claude, "sparkle") : null), true, 180));
+        back.Text = ""; back.TooltipText = back.AccessibilityName = "Decks"; back.CustomMinimumSize = more.CustomMinimumSize;
+        foreach (var b in new[] { _undo, _redo }) { b.Text = ""; b.CustomMinimumSize = more.CustomMinimumSize; b.IconAlignment = HorizontalAlignment.Center; }
+        _undo.Icon = Look.Icon("undo", 16); _undo.TooltipText = "Undo"; var turned = Look.Icon("undo", 16).GetImage(); turned.FlipX(); var redo = ImageTexture.CreateFromImage(turned); redo.SetSizeOverride(new(16, 16)); _redo.Icon = redo; _redo.TooltipText = "Redo";
+        _name.GetParent()?.RemoveChild(_name); _format?.GetParent()?.RemoveChild(_format);
+        foreach (var c in new Control[] { _undo, _redo, _saved }) c.GetParent()?.RemoveChild(c);
+        _ofDeck.Add(_name); if (_format is not null) _ofDeck.Add(_format);
+        var gap = Ui.Space();
+        _ofCards.AddRange([Count, gap, Tools]);
+        _saved.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _saved.ClipText = false;
+        return Ui.Row(6, back, Ui.Choice([("deck", "Deck"), ("cards", "Cards")], on, Pick), _name, _format, Count, gap, Tools, _state, _saved, _undo, _redo, more);
+    }
 
     /// <summary>The deck's cards: fills the panel between name and problems and scrolls by itself.</summary>
     public void SetDeck(Control deck) => _body.Clear().AddChild(deck.Grow(true));
@@ -112,11 +139,18 @@ public partial class DeckFrame : CardFrame
         if (!c.None)
         {
             if (c["unscripted"].Count is > 0 and var n) _state.AddChild(Ui.Chip($"No Script: {n}", Ui.Tone.Bad));
-            _state.AddChild(wrong.Count > 0 ? Ui.Chip("Not Legal", Ui.Tone.Bad) : Ui.Chip("Legal", Ui.Tone.Good));
+            if (Low && wrong.Count > 0) _state.AddChild(Ui.Button("Not Legal", Why, size: Step.Small).Do(b => { foreach (var s in new[] { "normal", "hover", "pressed" }) b.AddThemeStyleboxOverride(s, LookTheme.Flat(Look.Red.A(.12f), Look.Red.A(.5f), 8, 1)); b.AddThemeColorOverride("font_color", Look.Red2); }));
+            else _state.AddChild(wrong.Count > 0 ? Ui.Chip("Not Legal", Ui.Tone.Bad) : Ui.Chip("Legal", Ui.Tone.Good));
         }
-        foreach (var p in wrong) _problems.AddChild(Ui.Lines(p["text"].Str, Look.Red2, 12, 600));
-        _wrong.Visible = wrong.Count > 0;
+        foreach (var p in wrong) _problems.AddChild(_part.Problem(p["text"].Str));
+        _wrong.Visible = wrong.Count > 0 && !Low;
         FitProblems();
+    }
+    void Why()
+    {
+        var col = Ui.Col(6);
+        foreach (var p in Editor.Check["problems"]) col.AddChild(_part.Problem(p["text"].Str));
+        App.Dialog("Not Legal", Ui.Pad(Ui.Scroll(col).High(Math.Min(App.It.Size.Y - 120, 24 * Editor.Check["problems"].Count + 8)), 16, 10, 16, 14), 420);
     }
     void FitProblems() => _wrongScroll.CustomMinimumSize = new(0, Math.Min(_problems.GetCombinedMinimumSize().Y, App.Phone ? 60 : 114));
 

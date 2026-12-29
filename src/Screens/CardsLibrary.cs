@@ -21,14 +21,15 @@ public abstract partial class CardFrame : MarginContainer
 
     protected readonly Control CardPanel = null!, ListPanel = null!;
     protected readonly VBoxContainer List = Ui.Col(0);
-    readonly Label _tally = Ui.Text("", Look.Muted, 13, 600);
-    readonly HBoxContainer _tools = Ui.Row(6);
+    protected readonly Label Count =  Ui.Text("", Look.Muted, 13, 600);
+    protected readonly HBoxContainer Tools = Ui.Row(6);
     readonly MarginContainer _filters = Ui.Pad(new Control(), 12, 10, 12, 10);
     readonly Label _title = Ui.Title("Card");
     CardLarge? _large;
 
     protected CardFrame() { }
-    protected CardFrame(string game)
+    /// <param name="bare">Without the title line of the list: its count and tools go elsewhere.</param>
+    protected CardFrame(string game, bool bare = false)
     {
         Game = game;
         var w = App.It.Size.X;
@@ -40,8 +41,8 @@ public abstract partial class CardFrame : MarginContainer
         Pane = new CardPane(game);
         _filters.SizeFlagsVertical = SizeFlags.Fill;
         List.With(_filters, Ui.Pad(Grid, 10, 0, 4, 0));
-        _tools.Alignment = BoxContainer.AlignmentMode.End;
-        ListPanel = CardUi.Panel("Cards", List, [_tally], _tools);
+        Tools.Alignment = BoxContainer.AlignmentMode.End;
+        ListPanel = bare ? Ui.Panel(null, List) : CardUi.Panel("Cards", List, [Count], Tools);
         CardPanel = Ui.Panel("Card", Ui.Pad(Pane.Grow(true), 14, 12, 14, 14), Pane.ZoomButton, Aside ? null : Ui.IconButton("x", "Close", CloseCard, Step.Small, "Ghost"));
         if (Aside) return;
         _large = new CardLarge(CardPanel);
@@ -53,9 +54,9 @@ public abstract partial class CardFrame : MarginContainer
     public void Use(CardLook look, Action changed) { View = look; look.Changed = changed; }
     public void SetFilters(CardFilters filters) { _filters.Clear().AddChild(filters); }
     /// <summary>How many cards there are, beside the title.</summary>
-    public string Tally { set => _tally.Text = value; }
+    public string Tally { set => Count.Text = value; }
     /// <summary>Controls at the right of the list's title.</summary>
-    public void SetTools(params Control?[] tools) => _tools.Clear().With(tools);
+    public void SetTools(params Control?[] tools) => Tools.Clear().With(tools);
 
     /// <summary>Call after the player picked a card: where it has no panel of its own it opens over the screen.</summary>
     public void OpenCard() => _large?.Open();
