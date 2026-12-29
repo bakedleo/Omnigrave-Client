@@ -54,7 +54,7 @@ public static class Ui
     {
         var l = new Label { Text = text, VerticalAlignment = VerticalAlignment.Center, MouseFilter = Control.MouseFilterEnum.Ignore };
         l.AddThemeFontOverride("font", Look.Sans(weight));
-        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeFontSizeOverride("font_size", Look.Px(size));
         l.AddThemeColorOverride("font_color", color ?? Look.Text);
         if (cut) { l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; l.ClipText = true; l.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; }
         return l;
