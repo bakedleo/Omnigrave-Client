@@ -110,11 +110,12 @@ public partial class CardNode : Node3D
     async void Front(string image, string small)
     {
         var id = image + small;
-        if (_shown == id) return;
+        if (_shown == id && (id != "" || Piece.Down)) return;
         _shown = id;
         var fine = image != "" && (Hand || _table.Fine) ? image : small == "" ? image : small;
         var had = image == "" ? null : Art.Had(image) ?? Art.Had(small);
-        if (image == "") return; // A card that is turned down keeps its picture until it has turned.
+        // A card that is turned down keeps its picture until it has turned. An open one without a picture, such as a token, shows its name.
+        if (image == "") { if (!Piece.Down) Set("front", "has_front", null); return; }
         Set("front", "has_front", had);
         if (had is null && small != "")
         {
@@ -150,7 +151,7 @@ public partial class CardNode : Node3D
             _name.Text = Piece.Name;
             _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _name.Position = new(0, .3f, Thick + .003f);
+            _name.Position = new(0, 0, Thick + .003f);
             _name.Visible = true;
         }
         else if (_name is not null) _name.Visible = false;

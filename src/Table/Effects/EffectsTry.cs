@@ -73,7 +73,8 @@ public partial class EffectsTry : Screen
                     laid.Effects.Add(new("summon", "a2", null, 1, 0, name == "summon" ? "normal" : name, tint)); break;
                 case "xyz": // a monster over two others, upright and turned
                     now.Add(Card("a2", "monster", 1, 2, 8)); now.Add(Card("a2x0", "monster", 1, 2, 3) with { Host = "a2", Title = "" }); now.Add(Card("a2x1", "monster", 1, 2, 4) with { Host = "a2", Title = "" });
-                    now.Add(Card("b1", "monster", -1, 1, 8, turned: true)); now.Add(Card("b1x0", "monster", -1, 1, 3, turned: true) with { Host = "b1", Title = "" }); now.Add(Card("b1x1", "monster", -1, 1, 4, turned: true) with { Host = "b1", Title = "" }); break;
+                    now.Add(Card("b1", "monster", -1, 1, 8, turned: true)); now.Add(Card("b1x0", "monster", -1, 1, 3, turned: true) with { Host = "b1", Title = "" }); now.Add(Card("b1x1", "monster", -1, 1, 4, turned: true) with { Host = "b1", Title = "" });
+                    now.Add(Card("a5", "monster", 1, 5, 0, turned: true) with { Image = "", Small = "", Name = "Sky Striker Ace Token", Title = "0 / 0" }); break;
                 case "set": Off("h1"); now.Add(Card("s2", "spell", 1, 2, 8, true)); laid.Moves.Add(new("h1", "s2")); laid.Effects.Add(new("set", "s2", null, 1)); break;
                 case "activate": laid.Effects.Add(new("activate", "s1", null, 1, 1, Tint: tint)); Put("s1", p => p with { Steps = [1] }); break;
                 case "chain": laid.Effects.Add(new("activate", "t2", null, -1, 1, Tint: Tints[8].Item2)); laid.Effects.Add(new("activate", "a3", null, 1, 2, Tint: tint)); break;
