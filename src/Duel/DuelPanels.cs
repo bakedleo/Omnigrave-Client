@@ -80,10 +80,8 @@ public partial class DuelScreen
         _question.GrowHorizontal = _question.GrowVertical = GrowDirection.Begin;
         // Words that wrap know their height only once they have a width: the panel closes up again then.
         var asks = _question;
-        asks.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(asks)) asks.ResetSize(); }).CallDeferred();
+        asks.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(asks) && Calm("question")) asks.ResetSize(); }).CallDeferred();
         _hud.AddChild(_question);
-        // Its words wrap once it has its width; then it is as low as they need.
-        _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
 
         if (RailAway) { Bare(); return; }
         _rail = Boxed(Side(1, 0, 0, 0));
@@ -98,7 +96,9 @@ public partial class DuelScreen
         var waits = Ui.Scroll(_order);
         waits.SizeFlagsVertical = SizeFlags.Fill;
         _order.Resized += () => waits.CustomMinimumSize = new(0, Math.Min(_order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f));
-        var card = Ui.Scroll(Ui.Pad(_card, 12, 10)).Grow(true);
+        // The bar always has its room, taken from the margin: if it came and went, the picture would make room for it and it would go again, for ever.
+        var card = Ui.Scroll(Ui.Pad(_card, 12, 10, App.Touch ? 12 : 6, 10)).Grow(true);
+        if (card.VerticalScrollMode == ScrollContainer.ScrollMode.Auto) card.VerticalScrollMode = ScrollContainer.ScrollMode.Reserve;
         if (Rules.LogInRail)
         {
             _order = null; waits.Free();
@@ -372,6 +372,17 @@ public partial class DuelScreen
         "surrender" or "surrendered" => "By surrender", "timeout" or "time" => "Out of time", "disconnect" or "left" or "claim" => "The other player left", "" => "", _ => reason.Contains(' ') ? reason : ""
     };
 
+    // Sizes that depend on each other may go back and forth for ever within one frame, until the engine's list of calls is full and the app ends.
+    readonly Dictionary<string, (ulong Frame, int Times)> _calm = [];
+    bool Calm(string what)
+    {
+        var frame = Engine.GetProcessFrames();
+        var n = _calm.TryGetValue(what, out var was) && was.Frame == frame ? was.Times + 1 : 1;
+        _calm[what] = (frame, n);
+        if (n == 30) GD.Print("sizes: the ", what, " finds no rest at ", App.It.Size);
+        return n < 30;
+    }
+
     /// <summary>The previewed card, in the rail or in the large view of a phone.</summary>
     void Preview()
     {
@@ -396,10 +407,12 @@ public partial class DuelScreen
             if (!IsInstanceValid(art) || !art.IsInsideTree() || !IsInstanceValid(s) || s.Size.Y < 1) return;
             var rest = ((Control)box.GetParent()).GetCombinedMinimumSize().Y - art.CustomMinimumSize.Y;
             var tall = MathF.Floor(Math.Clamp(s.Size.Y - rest, Math.Min(110, full.Y), full.Y));
-            if (Math.Abs(tall - art.CustomMinimumSize.Y) > 1) art.CustomMinimumSize = full * (tall / full.Y);
+            // Whole points, and larger again only with room to spare: rounding alone would send it back and forth.
+            var now = art.CustomMinimumSize.Y;
+            if ((tall < now - .5f || tall > now + 1.5f) && Calm("preview")) art.CustomMinimumSize = new(MathF.Round(full.X * tall / full.Y), tall);
         }
         // Words that wrap know their height only once they have their width.
-        Action Soon = () => Callable.From(Shrink).CallDeferred();
+        Action Soon = () => { Calm("bar"); Callable.From(Shrink).CallDeferred(); };
         box.MinimumSizeChanged += Soon;
         s.Resized += Soon;
         var heard = true;
