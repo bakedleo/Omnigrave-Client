@@ -106,7 +106,7 @@ void fragment() {
 		float far = length(q), v = atan(q.y, q.x) / 6.28318 + .5 + own;
 		for (float ring = 0.; ring < 2.; ring++) {
 			float N = ring < .5 ? 22. : 13., x = v * N + ring * .4, id = mod(floor(x), N), k = hash(vec2(id, own * 91. + ring)), R = quick(u * 1.5) * (ring < .5 ? .80 + .14 * k : .42 + .12 * k), y = (fract(x) - .5) * 6.28318 / N * far, d = R - far;
-			float tail = step(0., d) * exp(-d * mix(3.5, 9., u)), thin = exp(-y * y * 2600.), star = exp(-(y * y + d * d) * 1500.) * 1.6;
+			float tail = step(0., d) * exp(-d * mix(3.5, 9., u)), thin = exp(-y * y * 7000.), star = exp(-(y * y + d * d) * 3200.) * 1.8;
 			float crackle = smoothstep(.45, .7, u) * step(.6, hash(floor(q * 26.) + floor(t * 24.))) * exp(-d * d * 60.) * exp(-y * y * 300.);
 			vec3 hue = k < .34 ? ink.rgb : k < .67 ? ink.gbr * .9 + .1 : mix(ink.rgb, vec3(1., .8, .4), .7);
 			float s = (thin * tail * .8 + star + crackle * 1.2); c = mix(c, hue, step(a, s)); a = max(a, s); hot = max(hot, star + crackle * .6);
