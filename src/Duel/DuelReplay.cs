@@ -130,20 +130,21 @@ public partial class DuelScreen
         }
 
         // ---- its frames ----
+        private protected override float RailUsual(float w) => App.Touch ? base.RailUsual(w) : Math.Max(320, base.RailUsual(w));
         private protected override void Wide()
         {
             base.Wide();
             _question!.QueueFree(); _question = null; _asking = null;
-            _field.AnchorRight = 1; _field.AnchorBottom = 1;
             _title = Ui.Row(10);
             var top = Head(_title);
-            top.AnchorRight = 1; top.OffsetRight = _field.OffsetRight; top.OffsetBottom = 36;
+            top.OffsetBottom = 36;
             _controls = Ui.Col(8);
             var foot = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 10, 8), _controls);
-            foot.AnchorTop = foot.AnchorBottom = foot.AnchorRight = 1; foot.OffsetRight = _field.OffsetRight; foot.GrowVertical = GrowDirection.Begin;
+            foot.AnchorTop = foot.AnchorBottom = 1; foot.GrowVertical = GrowDirection.Begin;
             foot.Resized += () => _field.OffsetBottom = -foot.Size.Y;
             _field.OffsetTop = 36; _field.OffsetBottom = -92;
             AddChild(top); AddChild(foot);
+            _besideRail.Add(top); _besideRail.Add(foot);
 
             // The rail holds the card and the log.
             _rail!.Clear();
