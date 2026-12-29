@@ -1,10 +1,409 @@
 using Godot;
+using Omnigrave.Arenas;
+using Omnigrave.Screens;
+using Omnigrave.Tables;
 
 namespace Omnigrave.Duel;
 
-/// <summary>A duel at the table. Parts[0] is the room.</summary>
+/// <summary>A duel at the table, the same for every game: the connection, the open question, the pace and the end. Parts[0] is the room; "watch" follows for a spectator.</summary>
 public partial class DuelScreen : Screen
 {
     public override Behind Stage => Behind.None;
-    public override void Build() { }
+    public override bool Full => Form is "tall" or "low";
+
+    public string Room => Parts.ElementAtOrDefault(0) ?? "";
+    public bool Watching => Parts.Contains("watch") || View["seat"].IntOr(0) < 0;
+    public DuelGame Rules { get; private set; } = null!;
+    public ArenaView? Arena { get; private set; }
+    public TableView? Table { get; private set; }
+
+    // ---- the duel ----
+    /// <summary>The newest view on the table: turn, phase, seat, game.</summary>
+    public J View { get; private set; }
+    public object? Board { get; private set; }
+    /// <summary>The seat at the bottom.</summary>
+    public int Me => Math.Max(0, View["seat"].Int);
+    public int TurnSeat => Over is null ? View["turnSeat"].IntOr(-1) : -1;
+    public J RoomState => _state;
+    J _state;
+    /// <summary>The open question, unless the answer waits for something.</summary>
+    public Prompt? Prompt => _undoAsked ? null : _prompt;
+    Prompt? _prompt;
+    public List<int> Picks { get; private set; } = [];
+    public bool IsPicked(string key) => key != "" && _prompt is not null && _prompt.Options.Any(o => o.Target == key && Picks.Contains(o.Id));
+    /// <summary>How the game ended: winner, reason, more, stats. Null while it goes on.</summary>
+    public J? Over { get; private set; }
+    public bool Offline { get; private set; }
+    public bool Restoring { get; private set; }
+    /// <summary>The card whose menu is open and the place of the pointer. `Options`: what it offers when that is not all it can do.</summary>
+    public (string Key, Vector2 At, List<Option>? Options)? Focus { get; private set; }
+    public OpenPile? Pile { get; private set; }
+    /// <summary>A hand card lying where it was dropped, until the game follows.</summary>
+    public (string Key, Spot Spot)? Laid { get; set; }
+    /// <summary>What the preview shows.</summary>
+    public object? Viewed { get; private set; }
+    public List<J> Log { get; private set; } = [];
+    readonly List<(string Name, string Text)> _chat = [];
+    J? _undo;
+    bool _undoAsked, _undoRefused, _next;
+    /// <summary>Before a sided game: this player's deck.</summary>
+    public J FirstDeck { get; private set; }
+
+    /// <summary>The own settings of the View panel.</summary>
+    public static string PreviewText { get => Settings.More.GetValueOrDefault("duel.text", "M"); set { Settings.More["duel.text"] = value; Settings.Save(); } }
+
+    public string SeatName(int seat) => _state["seats"].FirstOrDefault(s => s["seat"].Int == seat)["name"].Or($"Player {seat + 1}");
+    bool Away(int seat) => _state["seats"].FirstOrDefault(s => s["seat"].Int == seat) is { None: false } s && s.Has("connected") && !s["connected"].Bool;
+
+    // ---- coming and going ----
+    bool _started, _dirty = true;
+    string _form = "";
+    /// <summary>"tall", "low" or "wide" on a phone or tablet, else empty.</summary>
+    public string Form => TableView.Form(App.It.Size);
+
+    public override void Build()
+    {
+        _form = Form;
+        Frame();
+        if (!_started) { _started = true; Start(); }
+        else { Seat(); Change(); }
+    }
+
+    async void Start()
+    {
+        if (DuelGames.For(Game) is not { } rules) { App.Say("This game has no table yet."); return; }
+        Rules = rules;
+        rules.Duel = this;
+        Omnigrave.Play.Got += Got;
+        Omnigrave.Play.Online += Online;
+        Settings.Changed += Changed;
+        Rooms.Changed += RoomChanged;
+        Report.About = new(Game, Room, () => _state["seats"].Any(s => s["bot"].Str != "" || s["isBot"].Bool), () => Task.FromResult<(string?, Image?)>((_lookName, GetViewport().GetTexture().GetImage())));
+        if (Rooms.Get(Room) is { None: false } known) _state = known;
+        try
+        {
+            await Task.WhenAll(rules.Load(), OpenArena());
+            if (!IsInstanceValid(this)) return;
+            _ready = true;
+            if (Omnigrave.Play.Open) await Join();
+        }
+        catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
+    }
+    bool _ready;
+    string? _lookName;
+
+    async Task Join()
+    {
+        var state = await Omnigrave.Play.Ask("room.join", new Body { ["roomId"] = Room, ["watch"] = Parts.Contains("watch"), ["password"] = Rooms.Password(Room) });
+        if (!IsInstanceValid(this)) return;
+        if (state["roomId"].Str != "") _state = state;
+        Change();
+    }
+
+    async void Online(bool on)
+    {
+        if (!on) { _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
+        if (!_ready) return;
+        try { await Join(); }
+        catch (ApiError e) when (e.Code != "offline") { App.Say(e.Message, true); Route.Go($"/{Game}/play"); }
+        catch (ApiError) { }
+    }
+
+    public override void _ExitTree()
+    {
+        if (!IsQueuedForDeletion()) return;
+        Omnigrave.Play.Got -= Got;
+        Omnigrave.Play.Online -= Online;
+        Settings.Changed -= Changed;
+        Rooms.Changed -= RoomChanged;
+        Report.About = null;
+        Arena?.QueueFree();
+        if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
+    }
+
+    // ---- the arena ----
+    string _shown = "";
+    async Task OpenArena()
+    {
+        var want = $"{Settings.Arena} {Settings.Mini}";
+        if (_shown == want) return;
+        _shown = want;
+        var next = await ArenaView.Open(Settings.Arena, Settings.Mini, Settings.Quality);
+        if (!IsInstanceValid(this) || _shown != want) { next.QueueFree(); return; }
+        var (old, laid) = (Arena, Table);
+        Arena = next;
+        App.It.AddChild(next);
+        Table = new TableView(next);
+        next.World.AddChild(Table);
+        Table.Labels = Settings.ZoneLabels;
+        Table.Picked += (k, at) => { if (!Omnigrave.App.Covered) { Focus = null; Rules.Pick(k, at); Change(); } };
+        Table.Placed += s => { Rules.Place(s); Change(); };
+        Table.Looked += k => { if (Rules.LookAt(k) is { } c) Show(c); };
+        Table.Held += Hold;
+        Table.Missed += () => { if (Focus is not null) CloseFocus(); };
+        Table.Dropped = (k, s, at) => { var taken = Rules.Drop(k, s, at); if (taken) Laid = (k, s); Change(); return taken; };
+        Table.Turned += () => _turned?.Invoke();
+        _tableFor = "";
+        Seat();
+        old?.QueueFree();
+        if (Board is not null) Put(true);
+    }
+
+    async void Changed()
+    {
+        if (Table is not null) { Table.Labels = Settings.ZoneLabels; if (Settings.Arena + " " + Settings.Mini == _shown) await Arena!.SetQuality(Settings.Quality); }
+        try { await OpenArena(); } catch (ApiError e) { App.Say(e.Message, true); }
+        Change();
+    }
+
+    // ---- what the server sends ----
+    // Boards and news play one after another: each waits until the one before has finished.
+    readonly Queue<(Action Do, Func<float>? Hold)> _queue = new();
+    double _held;
+    J _latest;
+    object? _latestBoard;
+    readonly List<J> _arrived = [], _coming = [];
+
+    void Got(string type, J b)
+    {
+        if (b["roomId"].Str is { Length: > 0 } id && id != Room) return;
+        switch (type)
+        {
+            case "duel.view": Arrive(b); break;
+            case "duel.events":
+                var mine = Rules.Events([.. b["events"]]);
+                if (b["past"].Bool) _queue.Enqueue((() => Note(mine), null)); else _arrived.AddRange(mine);
+                break;
+            case "duel.prompt": _queue.Enqueue((() => Ask(new Prompt(b)), null)); break;
+            case "duel.over":
+                var rest = _arrived.ToList(); _arrived.Clear();
+                _queue.Enqueue((() => End(b, rest), null));
+                break;
+            case "room.deck": FirstDeck = b["deck"]; Change(); break;
+            case "duel.undo.asked": _undo = b; _undoAsked = b["seat"].Int == Me && !Watching; Change(); break;
+            case "duel.undo.done":
+                _undo = null; _undoAsked = false;
+                if (b["reason"].Str == "declined" && b["seat"].Int == Me) _undoRefused = true;
+                if (Said(b) is { } text) App.Say(text);
+                Change();
+                break;
+            case "duel.restoring": Restoring = b["on"].Bool; Change(); break;
+            case "room.chat.line": _chat.Add((b["name"].Str, b["text"].Str)); if (_chat.Count > 50) _chat.RemoveAt(0); Change(); break;
+            case "duel.clock": Clock(b); break;
+        }
+    }
+
+    string? Said(J b)
+    {
+        var mine = b["seat"].Int == Me;
+        return b["reason"].Str switch { "declined" => mine ? "Undo declined" : null, "timeout" => mine ? "No answer to your undo" : null, "nothing" => "Nothing to undo", _ => null };
+    }
+
+    void RoomChanged(J room)
+    {
+        if (room["roomId"].Str != Room) return;
+        // A lobby that waits for a rematch is not this duel any more: the finished table keeps its names and its score.
+        if (room["phase"].Str == "waiting" && !View.None) return;
+        if (room["phase"].Str == "siding") _queue.Enqueue((() => { _state = room; Change(); }, null)); else { _state = room; Change(); }
+    }
+
+    void Arrive(J v)
+    {
+        var board = Rules.Read(v["board"]);
+        var fresh = _latest.None || _latest["game"].Int != v["game"].Int || _latest["rewinds"].Int != v["rewinds"].Int;
+        if (fresh) while (_queue.Count > 0) _queue.Dequeue().Do();
+        if (fresh) _held = 0;
+        var (before, news) = (_latestBoard, _arrived.ToList());
+        (_latest, _latestBoard) = (v, board);
+        _arrived.Clear();
+        foreach (var (step, own) in fresh || before is null ? [(board, news)] : Rules.Steps(before, news, board))
+        {
+            if (own.Count > 0) _queue.Enqueue((() => { Note(own); _coming.AddRange(own); Rules.News(own); }, null));
+            _queue.Enqueue((() => Take(v, step), () => _takes));
+        }
+    }
+    float _takes;
+
+    /// <summary>This board is on the table now. Its question follows.</summary>
+    void Take(J v, object board)
+    {
+        var again = View.None || View["game"].Int != v["game"].Int || View["rewinds"].Int != v["rewinds"].Int;
+        if (!View.None && View["game"].Int != v["game"].Int) { Log = []; Over = null; _next = false; if (Table is not null) Table.Over = false; }
+        else if (!View.None && View["rewinds"].Int != v["rewinds"].Int) Log = [.. Log.Where(l => l["seq"].Long <= v["lastSeq"].Long)];
+        if (again) Rules.Lost();
+        Forget();
+        Offline = Restoring = _undoRefused = false;
+        var before = again ? null : Board;
+        (View, Board) = (v, board);
+        var news = _coming.ToList();
+        _coming.Clear();
+        _takes = 0;
+        if (Table is not null)
+        {
+            Ready_(board);
+            var laid = Rules.Lay(board, before, news);
+            laid.Fresh = before is null;
+            if (before is not null && Settings.Motion) _takes = Rules.Takes(news, laid) / (float)Settings.Speed;
+            Table.Drops = Rules.Drops();
+            Table.Lay(laid);
+            _marked = true;
+        }
+        Laid = null;
+        if (before is not null) for (var s = 0; s < 2; s++) if (_lives[s] is { } had && Rules.Life(s) - had is var n and not 0) Float(s, n);
+        for (var s = 0; s < 2; s++) _lives[s] = Rules.Life(s);
+        Rules.Shown(board, before, news);
+        if (!_opened && !Watching) { _opened = true; _ = Quietly("duel.open", new Body { ["roomId"] = Room }); }
+        Change();
+    }
+    readonly int?[] _lives = new int?[2];
+    bool _opened, _marked;
+
+    void Note(List<J> news) { var last = Log.Count > 0 ? Log[^1]["seq"].Long : -1; Log.AddRange(news.Where(e => e["seq"].Long > last)); if (Log.Count > 500) Log.RemoveRange(0, Log.Count - 500); _dirty = true; }
+
+    void Ask(Prompt p)
+    {
+        if (Offline || View.None || Watching || Over is not null) return;
+        _prompt = p; Picks = []; Focus = null;
+        if (!Rules.Asked(p) && _prompt == p) { if (Laid is not null) { Laid = null; Table?.PutBack(); } }
+        Change();
+    }
+
+    void End(J b, List<J> rest)
+    {
+        if (rest.Count > 0) { Note(rest); Rules.News(rest); }
+        Over = b; _prompt = null; Focus = null;
+        if (Table is not null) { Table.Over = true; var won = b["winner"].None ? 0 : b["winner"].Int == Me ? 1 : -1; if (won != 0) Table.Effects.Play(new Fx(won > 0 ? "win" : "lose", Side: won), null, null); }
+        Change();
+    }
+
+    void Forget() { _prompt = null; Picks = []; Focus = null; }
+
+    // ---- answers ----
+    /// <summary>Takes an answer: one of several cards is marked, a single one goes out at once.</summary>
+    public void Choose(Option o)
+    {
+        if (_prompt is not { } p || !p.Options.Contains(o)) return;
+        Focus = null;
+        if (p.Many && o.Target != "")
+        {
+            if (!Picks.Remove(o.Id) && Picks.Count < p.Max) Picks.Add(o.Id);
+            Change();
+            return;
+        }
+        Picks = [o.Id];
+        Send();
+    }
+
+    /// <summary>Sends the marked answers. `auto`: nobody chose, the screen passes by itself.</summary>
+    public async void Send(bool auto = false)
+    {
+        if (_prompt is not { } p) return;
+        Rules.Sent();
+        var body = new Body { ["roomId"] = Room, ["promptId"] = p.Id, ["picks"] = Picks.ToList(), ["auto"] = auto ? true : null, ["revision"] = p.Body.Has("revision") ? p.Body["revision"].Int : null };
+        _prompt = null; Focus = null; Pile = null;
+        Change();
+        try { await Omnigrave.Play.Ask("duel.answer", body); }
+        catch (ApiError e) { if (!IsInstanceValid(this)) return; Laid = null; Table?.PutBack(); App.Say(e.Message, true); }
+    }
+
+    /// <summary>Asks first when the player wants that, then answers, unless the question has changed meanwhile.</summary>
+    public void Confirmed(bool ask, string text, string yes, Option o, Action<Option>? choose = null)
+    {
+        var p = _prompt;
+        void Go() { if (_prompt == p) (choose ?? Choose)(o); }
+        if (ask) App.Ask(text, yes, Go); else Go();
+    }
+
+    async Task Quietly(string type, Body body) { try { await Omnigrave.Play.Ask(type, body); } catch (ApiError e) { if (e.Code != "offline" && type != "duel.open") App.Say(e.Message, true); } }
+    Body Here => new() { ["roomId"] = Room };
+    public bool CanUndo => !Watching && Over is null && _undo is null && !_undoRefused && View["undosLeft"].IntOr(1) != 0;
+    public void Undo() { if (CanUndo) _ = Quietly("duel.undo", Here); }
+    public void Surrender() => App.Ask("Surrender This Duel?", "Surrender", () => _ = Quietly("duel.surrender", Here));
+
+    /// <summary>Opens the menu of a card at the pointer. Its lines come from the game's Menu.</summary>
+    public void OpenMenu(string key, Vector2 at, List<Option>? options = null) { Focus = (key, at, options); Change(); }
+    public void CloseFocus() { Focus = null; if (Laid is not null) { Laid = null; Table?.PutBack(); } Change(); }
+    /// <summary>Opens a pile, or closes it when it is the open one.</summary>
+    public void OpenPile(int seat, string pile) { Pile = Pile is { } p && p.Seat == seat && p.Pile == pile ? null : new(seat, pile); Change(); }
+    /// <summary>Shows a card in the preview.</summary>
+    public void Show(object? card, string? name = null) { if (Equals(Viewed, card)) return; Viewed = card; _lookName = name; Preview(); }
+
+    // ---- each frame ----
+    /// <summary>Something that shows has changed: marks on the table and the panels follow before the next frame.</summary>
+    public void Change() => _dirty = true;
+
+    /// <summary>Only marks on the table have changed; the panels stay as they are.</summary>
+    public void Mark() => _marks = true;
+    bool _marks;
+
+    string _tableFor = "";
+    void Ready_(object board)
+    {
+        var kind = Rules.Kind(board) + "|" + _form;
+        if (_tableFor == kind) return;
+        _tableFor = kind;
+        Table!.Back = Rules.Back;
+        Table.Use(Rules.Layout(board, _form));
+    }
+
+    void Put(bool fresh)
+    {
+        if (Table is null || Board is null) return;
+        var was = _tableFor;
+        Ready_(Board);
+        var laid = Rules.Lay(Board, null, []);
+        laid.Fresh = fresh || was != _tableFor;
+        Table.Drops = Rules.Drops();
+        Table.Lay(laid);
+    }
+
+    public override void _Process(double delta)
+    {
+        if (Form != _form && _started) { _form = Form; Omnigrave.App.It.Shell.Refresh(); this.Clear(); Frame(); Seat(); _dirty = true; }
+        if (_ready && Table is not null)
+        {
+            var now = Time.GetTicksMsec();
+            while (_queue.Count > 0 && now >= _held)
+            {
+                var (act, hold) = _queue.Dequeue();
+                act();
+                if (hold is not null && hold() is var ms and > 0) _held = now + ms;
+            }
+        }
+        if (_marks && !_dirty && Rules is not null) Put(false);
+        _marks = false;
+        if (!_dirty) return;
+        _dirty = false;
+        if (Rules is null) return;
+        if (!_marked) Put(false);
+        _marked = false;
+        Paint();
+    }
+
+    public override void _UnhandledKeyInput(InputEvent e)
+    {
+        if (e is not InputEventKey { Pressed: true, Echo: false } k || k.CtrlPressed || k.AltPressed || k.MetaPressed || App.Covered || Rules is null) return;
+        if (GetViewport().GuiGetFocusOwner() is LineEdit) return;
+        switch (k.Keycode)
+        {
+            case Key.Escape:
+                var open = Focus is not null || Pile is not null || Picks.Count > 0 || _logOpen || _viewOpen;
+                var closed = Rules.Close() || open;
+                if (Focus is not null) CloseFocus();
+                Pile = null; Picks = []; _logOpen = _viewOpen = false;
+                if (!closed && _undo is null && Prompt?.Of("cancel") is { } cancel) Choose(cancel);
+                Change();
+                break;
+            case Key.U: Undo(); break;
+            case Key.Space when Prompt is { } p && _undo is null: if (Rules.KeyDown(Key.Space)) break; if (p.Of("pass") is { } pass) Choose(pass); break;
+            case Key.Enter or Key.KpEnter when Prompt is { Many: true } p && Picks.Count >= p.Min: Send(); break;
+            case >= Key.Key1 and <= Key.Key9 when !Watching && Pile is null && Table is not null:
+                var keys = Table.HandKeys.ToList();
+                var i = (int)(k.Keycode - Key.Key1);
+                if (i < keys.Count && Table.Anchor(keys[i]) is { } r) { Focus = null; Rules.Pick(keys[i], new(r.GetCenter().X, r.Position.Y)); Change(); }
+                break;
+            default: if (!Rules.KeyDown(k.Keycode)) return; Change(); break;
+        }
+        AcceptEvent();
+    }
 }

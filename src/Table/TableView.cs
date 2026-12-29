@@ -57,8 +57,8 @@ public partial class TableView : Node3D
         if (Arena.Data.Mini) Eye.Zoom = .8f;
         Eye.Tilt = _tilt = (float)Settings.Tilt;
         Eye.MakeCurrent();
-        _shades = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -.5f, MaterialOverride = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/shade.gdshader") } };
-        _frameLook = new() { Shader = Shaders.File("res://shaders/table/slots.gdshader") };
+        _shades = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -.5f, MaterialOverride = new ShaderMaterial { Shader = Shaders.File("table/shade") } };
+        _frameLook = new() { Shader = Shaders.File("table/slots") };
         _frames = new() { CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -1, MaterialOverride = _frameLook };
         foreach (var m in new[] { _shades, _frames })
         {
@@ -86,7 +86,7 @@ public partial class TableView : Node3D
         Sheet = MakeSheet(layout.Aspect, layout.Radius);
         const float reach = .16f;
         GlowSheet = new QuadMesh { Size = new(layout.Aspect + 2 * reach, 1 + 2 * reach) };
-        GlowLook = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/glow.gdshader") };
+        GlowLook = new ShaderMaterial { Shader = Shaders.File("table/glow") };
         GlowLook.SetShaderParameter("aspect", layout.Aspect);
         GlowLook.SetShaderParameter("radius", layout.Radius);
         GlowLook.SetShaderParameter("reach", reach);
@@ -354,7 +354,7 @@ public partial class TableView : Node3D
             if (_mats.ContainsKey(key)) continue;
             var both = next.Mats.Count > 1;
             var size = new Vector2(15.4f, both ? 4.9f : 9.4f);
-            var look = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/mat.gdshader") };
+            var look = new ShaderMaterial { Shader = Shaders.File("table/mat") };
             var node = new MeshInstance3D { Mesh = new QuadMesh { Size = size }, MaterialOverride = look, Position = new(0, both ? -m.Side * 2.3f : 0, .0012f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -2 };
             _mats[key] = node;
             AddChild(node);
@@ -505,7 +505,9 @@ public partial class TableView : Node3D
         if (_held == c && _loose is { } free) { x = (free.X - open.GetCenter().X) / open.Size.Y; y = -(free.Y - open.GetCenter().Y) / open.Size.Y * 2; }
         var on = open.GetCenter() + new Vector2(x, -y / 2) * open.Size.Y;
         var depth = 9 - i * .012f - c.Lift * .6f;
-        var at = Eye.ProjectPosition(on, depth);
+        // Godot's ProjectPosition leaves out the offset of a frustum camera.
+        float half = Eye.Size / 2, nx = on.X / view.X * 2 - 1, ny = 1 - on.Y / view.Y * 2;
+        var at = Eye.GlobalTransform * (new Vector3(Eye.FrustumOffset.X + nx * half * view.X / view.Y, Eye.FrustumOffset.Y + ny * half, -Eye.Near) * (depth / Eye.Near));
         // How high a whole view is at that depth.
         var size = Eye.Size * depth / Eye.Near * (open.Size.Y / view.Y) * high;
         var into = Arena.World.GlobalTransform.AffineInverse();

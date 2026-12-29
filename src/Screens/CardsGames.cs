@@ -80,9 +80,9 @@ public static class Games
     // One line for each game.
     static readonly Dictionary<string, Func<CardGame>> Lines = new()
     {
-        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
         ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
         ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
+        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
     };
     static readonly Dictionary<string, CardGame> Made = [];
     public static CardGame For(string id) => Made.TryGetValue(id, out var had) ? had : Made[id] = Lines.TryGetValue(id, out var make) ? make() : new CardGame(id);
