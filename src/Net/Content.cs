@@ -175,8 +175,23 @@ public partial class CardArt : TextureRect
         Texture = path == "" ? null : Art.Had(path);
         if (path == "" || Texture is not null) return;
         var t = await Art.Get(path);
-        if (IsInstanceValid(this) && _path == path) Texture = t;
+        if (!IsInstanceValid(this) || _path != path) return;
+        Texture = t;
+        if (t is null) { _none = true; QueueRedraw(); if (Bare) Visible = false; }
     }
     /// <summary>The place of a card without a picture yet.</summary>
-    public override void _Draw() { if (Texture is null && _path != "") DrawRect(new(Vector2.Zero, Size), Look.Bg2.A(.6f)); }
+    public override void _Draw()
+    {
+        if (Texture is not null || _path == "") return;
+        DrawRect(new(Vector2.Zero, Size), Look.Bg2.A(.6f));
+        if (!_none || Says == "") return;
+        var (font, wide) = (Look.Sans(600), Size.X - 12);
+        var high = font.GetMultilineStringSize(Says, HorizontalAlignment.Center, wide, 11).Y;
+        DrawMultilineString(font, new(6, (Size.Y - high) / 2 + font.GetAscent(11)), Says, HorizontalAlignment.Center, wide, 11, -1, Look.Text);
+    }
+    bool _none;
+    /// <summary>What stands in the card's place when there is no picture of it.</summary>
+    public string Says = "";
+    /// <summary>Without a picture there is no place for one either.</summary>
+    public bool Bare;
 }

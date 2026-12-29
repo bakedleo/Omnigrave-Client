@@ -346,7 +346,7 @@ sealed class KeyForgeDuel : DuelGame
         if (PreviewImage(look) is { Length: > 0 } image)
         {
             var tall = Math.Min(Math.Clamp(App.It.Size.Y * .34f, 150, 520), (Duel.RailWide - 32) * 1.4f);
-            box.AddChild(new CardArt(image) { CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
+            box.AddChild(new CardArt(image) { Bare = true, CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
         }
         foreach (var part in InPlay.About(c, _cards, Turned(look), DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(part);
     }

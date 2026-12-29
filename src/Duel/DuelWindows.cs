@@ -61,7 +61,7 @@ public partial class DuelScreen
 
     Control ChoiceCard(string image, Func<Control>? face, string name, string place, float tall, int number, bool on, bool ready, Action press, Action? look)
     {
-        var art = face?.Invoke() ?? (image == "" ? Boxed(LookTheme.Flat(Look.Bg2, Look.Line2), Ui.Lines(name, null, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center)) : new CardArt(image));
+        var art = face?.Invoke() ?? (image == "" ? Boxed(LookTheme.Flat(Look.Bg2, Look.Line2), Ui.Lines(name, null, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center)) : new CardArt(image) { Says = name });
         art.CustomMinimumSize = new(tall * .7f, tall);
         art.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         var col = Ui.Col(4, art, name == "" || image == "" && face is null ? null : Ui.Lines(name, null, 11, 600).Do(l => { l.HorizontalAlignment = HorizontalAlignment.Center; l.MaxLinesVisible = 3; }), place == "" ? null : Ui.Caps(place).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
