@@ -56,6 +56,14 @@ partial class Question : VBoxContainer
         var icon = o.Kind == "key" ? Symbols.Icon("key", size, false, Plate.Ink(o.Target != "" ? o.Target : o.Label.ToLowerInvariant())) : Symbols.Icon(Names.HouseId(o.Target != "" ? o.Target : o.Label), size);
         var name = Ui.Text(Prompt.Label(o), null, side ? 13 : tall > 60 ? 12 : 11, 600, true);
         name.HorizontalAlignment = side ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        // A long house name gets smaller letters instead of being cut.
+        var letters = side ? 13 : tall > 60 ? 12 : 11;
+        name.Resized += () =>
+        {
+            var fit = letters;
+            while (fit > 9 && name.GetThemeFont("font").GetStringSize(name.Text, fontSize: fit).X > name.Size.X) fit--;
+            if (fit != name.GetThemeFontSize("font_size")) name.AddThemeFontSizeOverride("font_size", fit);
+        };
         icon.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
         BoxContainer inside = side ? Ui.Row(10, icon, name) : Ui.Col(tall > 60 ? 6 : 3, icon, name);
         inside.Alignment = AlignmentMode.Center;

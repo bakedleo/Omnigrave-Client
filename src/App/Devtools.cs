@@ -32,14 +32,20 @@ static class Devtools
             RenderingServer.RenderLoopEnabled = true; app.GetViewport().Disable3D = false;
             for (var i = 0; i < frames; i++) await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
-        foreach (var line in lines)
+        for (var row = 0; row < lines.Count; row++)
         {
+            var line = lines[row];
             var w = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             if (w.Length == 0 || w[0].StartsWith('#')) continue;
             float N(int i) => float.Parse(w[i], System.Globalization.CultureInfo.InvariantCulture);
             switch (w[0])
             {
                 case "go": Route.Go(w[1]); break;
+                case "more": // more FILE: waits until the file is there, plays its lines, and waits for the next one: a duel by hand
+                    while (!File.Exists(w[1])) await Wait(.1);
+                    lines.InsertRange(row + 1, [.. File.ReadAllLines(w[1]), line]);
+                    File.Delete(w[1]);
+                    break;
                 case "wait": await Wait(N(1)); break;
                 case "size": DisplayServer.WindowSetMinSize(default); app.GetTree().Root.MinSize = default; app.GetTree().Root.Mode = Window.ModeEnum.Windowed; app.GetTree().Root.Size = new((int)N(1), (int)N(2)); await Wait(.5); break;
                 case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
