@@ -42,7 +42,7 @@ public abstract partial class CardFrame : MarginContainer
         List.With(_filters, Ui.Pad(Grid, 10, 0, 4, 0));
         _tools.Alignment = BoxContainer.AlignmentMode.End;
         ListPanel = CardUi.Panel("Cards", List, [_tally], _tools);
-        CardPanel = Ui.Panel("Card", Ui.Pad(Pane.Grow(true), 14, 4, 14, 14), Pane.ZoomButton, Aside ? null : Ui.IconButton("x", "Close", CloseCard, Step.Small, "Ghost"));
+        CardPanel = Ui.Panel("Card", Ui.Pad(Pane.Grow(true), 14, 12, 14, 14), Pane.ZoomButton, Aside ? null : Ui.IconButton("x", "Close", CloseCard, Step.Small, "Ghost"));
         if (Aside) return;
         _large = new CardLarge(CardPanel);
         TreeEntered += () => { if (_large!.GetParent() is not null) return; App.It.AddChild(_large); App.It.MoveChild(_large, App.It.Shell.GetIndex() + 1); };

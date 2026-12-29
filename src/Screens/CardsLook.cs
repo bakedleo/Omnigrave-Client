@@ -84,8 +84,20 @@ public static class CardUi
         CardOver.Show(new CenterContainer().With(Picture(game, key, "full").Do(p => p.CustomMinimumSize = new(h / s.Tall, h))));
     }
 
-    /// <summary>A button that only takes the finger's or mouse's press on its picture.</summary>
-    public static bool Press(InputEvent e, MouseButton which = MouseButton.Left) => e is InputEventMouseButton { Pressed: true } m && m.ButtonIndex == which;
+    /// <summary>A short whole number, null when empty.</summary>
+    public static LineEdit Number(string name, int? value, Action<int?> change, float width = 74, int digits = 2)
+    {
+        var e = Ui.Input(name, value?.ToString() ?? "").Wide(width);
+        e.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin;
+        e.MaxLength = digits; e.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Number; e.TooltipText = name;
+        e.TextChanged += t =>
+        {
+            var only = string.Concat(t.Where(char.IsAsciiDigit));
+            if (only != t) { var at = e.CaretColumn; e.Text = only; e.CaretColumn = Math.Max(0, at - 1); }
+            change(only == "" ? null : int.Parse(only));
+        };
+        return e;
+    }
 }
 
 /// <summary>The frame of <see cref="CardUi.Chip"/>.</summary>
@@ -253,4 +265,46 @@ public partial class CardOver : ColorRect
     }
     public override void _GuiInput(InputEvent e) { if (e is InputEventMouseButton { Pressed: false }) QueueFree(); }
     public override void _UnhandledKeyInput(InputEvent e) { if (e is InputEventKey { Pressed: true, Keycode: Key.Escape }) { QueueFree(); GetViewport().SetInputAsHandled(); } }
+}
+
+/// <summary>A field that offers what fits while the player types.</summary>
+public partial class SuggestField : LineEdit
+{
+    readonly IReadOnlyList<(string Name, string Note)> _all = [];
+    readonly Action<string> _change = _ => { };
+    PanelContainer? _list;
+
+    public SuggestField() { }
+    public SuggestField(string placeholder, string text, IReadOnlyList<(string Name, string Note)> all, Action<string> change, float width = 150)
+    {
+        (PlaceholderText, Text, _all, _change) = (placeholder, text, all, change);
+        TooltipText = placeholder;
+        CustomMinimumSize = new(width, Ui.Input().Do(e => e.QueueFree()).CustomMinimumSize.Y);
+        TextChanged += t => { _change(t); Offer(); };
+        FocusExited += () => GetTree().CreateTimer(.15).Timeout += () => { if (IsInstanceValid(this) && !HasFocus()) Close(); };
+        TextSubmitted += _ => { Close(); ReleaseFocus(); };
+        TreeExiting += Close;
+    }
+    void Close() { if (IsInstanceValid(_list)) _list!.QueueFree(); _list = null; }
+
+    void Offer()
+    {
+        Close();
+        var word = Text.Trim();
+        if (word == "") return;
+        var fit = _all.Where(o => o.Name.Contains(word, StringComparison.OrdinalIgnoreCase) || o.Note.Equals(word, StringComparison.OrdinalIgnoreCase)).OrderBy(o => o.Name.StartsWith(word, StringComparison.OrdinalIgnoreCase) ? 0 : 1).Take(8).ToList();
+        if (fit.Count == 0 || fit.Count == 1 && fit[0].Name.Equals(word, StringComparison.OrdinalIgnoreCase)) return;
+        var col = Ui.Col(0);
+        foreach (var (name, note) in fit)
+        {
+            var b = Ui.Item(Ui.Row(8, Ui.Text(name, null, 13, 600, true), note == "" ? null : Ui.Muted(note, 12)), () => { Text = name; _change(name); Close(); ReleaseFocus(); }, false, App.Touch ? 40 : 32);
+            b.FocusMode = FocusModeEnum.None;
+            col.AddChild(b);
+        }
+        var r = GetGlobalRect();
+        _list = new PanelContainer { ThemeTypeVariation = "Float", CustomMinimumSize = new(Math.Max(r.Size.X, 260), 0) }.With(col);
+        App.It.AddChild(_list);
+        var h = _list.GetCombinedMinimumSize().Y;
+        _list.Position = new(Math.Clamp(r.Position.X, 8, Math.Max(8, App.It.Size.X - _list.CustomMinimumSize.X - 8)), r.End.Y + 2 + h > App.It.Size.Y ? r.Position.Y - h - 2 : r.End.Y + 2);
+    }
 }
