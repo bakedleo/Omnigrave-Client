@@ -36,7 +36,7 @@ public partial class DeckFrame : CardFrame
         _name.TextSubmitted += _ => _name.ReleaseFocus();
         _format = Formats();
         var x = App.Upright ? 16 : 14;
-        var head = Ui.Flow(8, _name, _format);
+        Control head = App.Upright ? Ui.Row(8, _name, _format) : Ui.Col(7, _name, _format);
         _undo = Ui.Button("Undo", Editor.Undo, size: small ? Step.Small : Step.Normal);
         _redo = Ui.Button("Redo", Editor.Redo, size: small ? Step.Small : Step.Normal);
         var size = small ? Step.Small : Step.Normal;
@@ -53,15 +53,14 @@ public partial class DeckFrame : CardFrame
         var back = Ui.Button("Decks", () => { DeckBuilder.Close(Game); Route.Go($"/{Game}/decks"); }, "prev", size: Step.Small);
         var panel = Low ? Ui.Panel(null, _deck) : CardUi.Panel("", _deck, [back], _state);
         var wide = part.Widths;
-        var beside = Aside || !App.Phone && App.It.Size.X >= 720;
+        var beside = Aside || !App.Upright && App.It.Size.X >= 720;
         _panels = new CardPanels($"{Game}.layout.deck", ("card", Aside ? CardPanel : null, wide.Card), ("cards", ListPanel, wide.Cards), ("deck", panel, wide.Deck));
-        if (beside) AddChild(_panels);
+        if (beside) AddChild(Low ? Ui.Col(6, LowRow(back), _panels) : _panels);
         else
         {
             var on = Shown.GetValueOrDefault(Tab, editor.Deck.Id == "" && editor.Deck.Zones.Cards == 0 ? "cards" : "deck");
             _panels.One = on;
-            if (Low) { AddChild(Ui.Col(6, LowRow(back, on), _panels)); Swap(on); }
-            else AddChild(Ui.Col(6, Ui.Pad(Ui.Choice([("deck", "Deck"), ("cards", "Cards")], on, Pick, true), App.Upright ? 14 : 0, 0), _panels));
+            AddChild(Ui.Col(6, Ui.Pad(Ui.Choice([("deck", "Deck"), ("cards", "Cards")], on, Pick, true), App.Upright ? 14 : 0, 0), _panels));
         }
         Editor.Changed += Changed;
         Editor.Noted += Noted;
@@ -70,13 +69,11 @@ public partial class DeckFrame : CardFrame
     }
     string Tab => Game + Editor.Deck.Id;
 
-    void Pick(string panel) { Shown[Tab] = panel; _panels.One = panel; Swap(panel); }
+    void Pick(string panel) { Shown[Tab] = panel; _panels.One = panel; }
     void Claude() => AiDecks.Open(Game, Editor.Deck.Format, _ => { });
 
     // ---- the one row of a low screen ----
-    readonly List<Control> _ofDeck = [], _ofCards = [];
-    void Swap(string panel) { foreach (var c in _ofDeck) c.Visible = panel == "deck"; foreach (var c in _ofCards) c.Visible = panel == "cards"; }
-    HBoxContainer LowRow(Button back, string on)
+    HBoxContainer LowRow(Button back)
     {
         Button more = null!;
         more = Ui.IconButton("chev", "Options", () => App.Menu(more, Ui.Col(0, App.MenuItem("Import", () => DeckText.Import(_part.Placeholder, _part.Endings, _part.Read, _part.Read), "up"),
@@ -86,11 +83,8 @@ public partial class DeckFrame : CardFrame
         _undo.Icon = Look.Icon("undo", 16); _undo.TooltipText = "Undo"; var turned = Look.Icon("undo", 16).GetImage(); turned.FlipX(); var redo = ImageTexture.CreateFromImage(turned); redo.SetSizeOverride(new(16, 16)); _redo.Icon = redo; _redo.TooltipText = "Redo";
         _name.GetParent()?.RemoveChild(_name); _format?.GetParent()?.RemoveChild(_format);
         foreach (var c in new Control[] { _undo, _redo, _saved }) c.GetParent()?.RemoveChild(c);
-        _ofDeck.Add(_name); if (_format is not null) _ofDeck.Add(_format);
-        var gap = Ui.Space();
-        _ofCards.AddRange([Count, gap, Tools]);
         _saved.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _saved.ClipText = false;
-        return Ui.Row(6, back, Ui.Choice([("deck", "Deck"), ("cards", "Cards")], on, Pick), _name, _format, Count, gap, Tools, _state, _saved, _undo, _redo, more);
+        return Ui.Row(6, back, _name, _format, _state, _saved, _undo, _redo, more);
     }
 
     /// <summary>The deck's cards: fills the panel between name and problems and scrolls by itself.</summary>

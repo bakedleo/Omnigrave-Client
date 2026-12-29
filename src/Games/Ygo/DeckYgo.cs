@@ -59,7 +59,6 @@ sealed class DeckBuilding(DeckEditor editor) : IBuilderPart
         _frame = frame;
         frame.Use(_look, Search);
         frame.Grid.Widths = View.Widths;
-        frame.Grid.Gap = 6;
         frame.Grid.Pick += i => { (_picked, _from) = (_found[i], ""); Card(); Marks(); frame.OpenCard(); };
         frame.Grid.Add += i => editor.Add(_found[i].Home, _found[i].Id);
         _zones.Clear();
@@ -213,10 +212,11 @@ partial class DeckZone : PanelContainer
     public override void _Notification(int what) { if (what == NotificationDragEnd) Over(false); }
 }
 
-/// <summary>Rows of pictures at least 52 wide that fill the width.</summary>
+/// <summary>Rows of small pictures that fill the width.</summary>
 partial class PictureRows : Container
 {
-    const float Least = 52, Gap = 3;
+    const float Gap = 3;
+    static float Least => App.Touch && !(App.Phone && !App.Upright) ? 58 : 52;
     float _high = 40;
     public PictureRows() { MouseFilter = MouseFilterEnum.Pass; SizeFlagsHorizontal = SizeFlags.ExpandFill; }
     public override Vector2 _GetMinimumSize() => new(Least, _high);

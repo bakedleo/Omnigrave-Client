@@ -12,7 +12,7 @@ public partial class CardPanels : Container
     readonly List<Control> _gaps = [];
     Control? _mark;
     string _one = "";
-    float Gap => App.Phone ? 8 : 12;
+    float Gap => App.Phone ? 8 : App.Touch && App.It.Size.X < 1100 ? 0 : 14;
 
     public CardPanels() { }
     /// <param name="key">What it is remembered by, such as "ygo.layout.deck".</param>
