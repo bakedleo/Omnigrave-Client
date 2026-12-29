@@ -166,7 +166,7 @@ public partial class DuelScreen : Screen
         Table = new TableView(next);
         next.World.AddChild(Table);
         Table.Labels = Settings.ZoneLabels;
-        Table.Picked += (k, at) => { if (!Omnigrave.App.Covered) { Focus = null; Rules.Pick(k, at); Change(); } };
+        Table.Picked += (k, at) => { if (!Omnigrave.App.Covered) { if (Laid is not null) CloseFocus(); Focus = null; Rules.Pick(k, at); Change(); } };
         Table.Placed += s => { Rules.Place(s); Change(); };
         Table.Looked += k => { if (Rules.LookAt(k) is { } c) Show(c); };
         Table.Held += Hold;
@@ -296,7 +296,8 @@ public partial class DuelScreen : Screen
             First();
             _marked = true;
         }
-        Laid = null;
+        // The board comes before its question, which the drop may answer: what was dropped where stays known until then.
+        if (again) Laid = null;
         if (before is not null) for (var s = 0; s < 2; s++) if (_lives[s] is { } had && Rules.Life(s) - had is var n and not 0) Float(s, n);
         for (var s = 0; s < 2; s++) _lives[s] = Rules.Life(s);
         Rules.Shown(board, before, news);
@@ -313,7 +314,7 @@ public partial class DuelScreen : Screen
         if (Offline || View.None || Watching || Over is not null) return;
         _prompt = p; Picks = []; Focus = null;
         _marked = false;
-        if (!Rules.Asked(p) && _prompt == p) { if (Laid is not null) { Laid = null; Table?.PutBack(); } }
+        if (!Rules.Asked(p) && _prompt == p) { Laid = null; Table?.PutBack(); }
         Change();
     }
 

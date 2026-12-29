@@ -201,8 +201,11 @@ public partial class TableView : Node3D
             _cards[key] = card;
             var old = card.Placed ? card.Piece : null;
             var turns = old is not null && p.Zone != "hand" && old.Zone == p.Zone && (old.Turned != p.Turned || old.Down != p.Down);
-            card.Berth = berths.GetValueOrDefault(key);
-            if (card.Berth is { } b) card.Rest = Rest(p, b);
+            // A card dropped on its place lies there until the game follows.
+            var lies = card == _laidDown && card.Berth is not null && p.Zone == "hand" && !next.Fresh;
+            if (card == _laidDown && !lies && p.Zone != "hand") _laidDown = null;
+            if (!lies) card.Berth = berths.GetValueOrDefault(key);
+            if (card.Berth is { } b && !lies) card.Rest = Rest(p, b);
             var landing = ghosts.Where(g => g.Move.To == key).ToList();
             if (landing.Count > 0 && old is not null) { card.Later = p; card.Start = -1; }
             // Only marks have changed while a card is still on its way to this pile.
@@ -273,7 +276,7 @@ public partial class TableView : Node3D
         {
             var now = next.Pieces.Where(p => p.Zone == "hand" && p.Side == side).Select(p => _cards[p.Key]).ToList();
             if (side < 0 || next.Fresh) { row.Clear(); row.AddRange(now); }
-            else { row.RemoveAll(c => !now.Contains(c)); row.AddRange(now.Except(row).ToList()); }
+            else { row.RemoveAll(c => !now.Contains(c)); row.AddRange(now.Except(row).Where(c => c.Berth is null).ToList()); }
         }
         if (_held is not null && !_hand.Contains(_held)) _held = null;
         if (_over is not null && !_cards.ContainsValue(_over)) _over = null;
@@ -413,10 +416,13 @@ public partial class TableView : Node3D
         for (var i = 0; i < _slots.Count; i++)
         {
             var s = _slots[i];
-            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new(s.W + .3f, s.H + .3f, 1)), new(s.X, s.Y, .002f)));
-            m.SetInstanceCustomData(i, new(s.W, s.H, State(s), s.Row ? 2 : s.Mark ? 1 : 0));
+            var (w, h) = Drawn(s);
+            m.SetInstanceTransform(i, new Transform3D(Basis.FromScale(new(w + .3f, h + .3f, 1)), new(s.X, s.Y, .002f)));
+            m.SetInstanceCustomData(i, new(w, h, State(s), s.Row ? 2 : s.Mark ? 1 : 0));
         }
     }
+    // The outline of a whole row stands clear of the next one and of the line across the middle.
+    static (float W, float H) Drawn(Slot s) => s.Row ? (s.W - .1f, s.H - .16f) : (s.W, s.H);
     Slot? _aim;
     float State(Slot s)
     {
@@ -427,7 +433,7 @@ public partial class TableView : Node3D
     }
     /// <summary>The place in a flow row that the dragged card would take is drawn too.</summary>
     bool _gap;
-    void Lit() { if (_aim is { Gap: true } a && !_slots.Contains(a) || _gap && _aim is not { Gap: true }) { Frames(); return; } for (var i = 0; i < _slots.Count; i++) { var s = _slots[i]; _frames.Multimesh.SetInstanceCustomData(i, new(s.W, s.H, State(s), s.Row ? 2 : s.Mark ? 1 : 0)); } }
+    void Lit() { if (_aim is { Gap: true } a && !_slots.Contains(a) || _gap && _aim is not { Gap: true }) { Frames(); return; } for (var i = 0; i < _slots.Count; i++) { var s = _slots[i]; var (w, h) = Drawn(s); _frames.Multimesh.SetInstanceCustomData(i, new(w, h, State(s), s.Row ? 2 : s.Mark ? 1 : 0)); } }
 
     // ---- each frame ----
     static float Ease(float k) => k * k * (3 - 2 * k);

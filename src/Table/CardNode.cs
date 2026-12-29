@@ -176,7 +176,8 @@ public partial class CardNode : Node3D
         _glow.SetInstanceShaderParameter("tint", tint);
         _glow.SetInstanceShaderParameter("power", power);
         _glow.SetInstanceShaderParameter("beat", Settings.Motion ? beat : 0);
-        _glow.Position = new(0, 0, Thick * (Piece.Down ? -.5f : .5f));
+        // Round the foot of a pile, however high it is.
+        _glow.Position = new(0, 0, Piece.Count > 1 ? Piece.Down ? -.003f : .003f : Thick * (Piece.Down ? -.5f : .5f));
     }
 
     // ---- the words beside it ----

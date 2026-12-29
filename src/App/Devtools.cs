@@ -156,6 +156,7 @@ static class Devtools
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
                         if (duel.Prompt != p) continue;
+                        if (w.Length > 5 && w[5] == "drops" && duel.Table is { } mat2 && mat2.HandKeys.Any(k => mat2.Drops?.GetValueOrDefault(k) is { Count: > 0 })) break; // … SEED drops: as soon as a hand card can be dragged
                         asked++;
                         // The same question again and again is one the app can't answer, or shows wrongly.
                         var what = p.Kind + " " + string.Join(",", p.Options.Select(o => o.Kind + o.Label));
@@ -193,6 +194,11 @@ static class Devtools
                         if (w.Length > 2) break;
                     }
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
+                    break;
+                case "card": // card KEY: taps the card or pile with this key; "me-" at its start stands for the own seat
+                    if ((Route.Now as Duel.DuelScreen) is not { Table: { } mat } here) break;
+                    if (mat.Anchor(line[5..].Replace("me-", here.Me + "-")) is not { } spot2) { GD.Print("no ", line); break; }
+                    foreach (var down in new bool?[] { null, true, false }) { var p2 = spot2.GetCenter() * App.Scale; Input.ParseInputEvent(down is { } d2 ? new InputEventMouseButton { Position = p2, GlobalPosition = p2, ButtonIndex = MouseButton.Left, Pressed = d2, ButtonMask = d2 ? MouseButtonMask.Left : 0 } : new InputEventMouseMotion { Position = p2, GlobalPosition = p2 }); await Wait(.08); }
                     break;
                 case "arena": // arena ID QUALITY [mini]: another arena or quality, as in the settings
                     (Settings.Arena, Settings.Quality, Settings.Mini) = (w[1], (int)N(2), w.Length > 3);
