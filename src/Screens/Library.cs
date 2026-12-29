@@ -79,7 +79,10 @@ public partial class Library : Screen
         var size = App.Upright ? 34 : (int)Mathf.Clamp(App.It.Size.X * .043f, 40, 68);
         if (App.It.Size.Y < 500) size = 34;
         var name = Ui.Title(_game["name"].Str, size).Lit(12);
-        var words = Ui.Col(4, name, Ui.Text("Pack " + _game["version"].Str, null, 14).Lit(), duels is { Count: > 0 } ? Ui.Text("Last Played · " + HomeData.Ago(duels[0].At), null, 14).Lit() : null);
+        // Its line is as high as its letters, not as high as the font would make it.
+        var line = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(name.GetCombinedMinimumSize().X, Look.Px(size) * 1.05f) }.With(name.Fill());
+        name.GrowVertical = GrowDirection.Both;
+        var words = Ui.Col(8, line, Ui.Text("Pack " + _game["version"].Str, null, 14).Lit().High(20), duels is { Count: > 0 } ? Ui.Text("Last Played · " + HomeData.Ago(duels[0].At), null, 14).Lit().High(20) : null);
         words.Alignment = BoxContainer.AlignmentMode.Center;
         // A wide logo takes the width it needs.
         var mark = (CardArt)Shell.GameMark(_of, App.Upright ? 74 : 92);
@@ -105,8 +108,9 @@ public partial class Library : Screen
         if (App.Upright) plate.Grow();
 
         var top = Ui.Row(20, mark, words);
-        var all = Ui.Col(12, Ui.Space(), top, open, plate);
-        var box = Ui.Pad(all, 0, 10, 0, 0).High(Mathf.Clamp(App.It.Size.Y * .27f, 210, 360));
+        var all = Ui.Col(14, top, open, plate);
+        all.Alignment = BoxContainer.AlignmentMode.End;
+        var box = Ui.Pad(all, 0, 0).High(Mathf.Clamp(App.It.Size.Y * .27f, 210, 360));
         if (App.Upright) return box;
         // The version stands in the scene's corner.
         var over = new Control { MouseFilter = MouseFilterEnum.Ignore }.With(Version().Do(v => { v.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight); v.GrowHorizontal = GrowDirection.Begin; v.OffsetTop = 4; }));
