@@ -1,22 +1,20 @@
 using Godot;
+using Omnigrave.Screens;
 
 namespace Omnigrave.Games.KeyForge;
 
 /// <summary>The parts of the game's screens that show a card: its picture in a list and everything about the picked one.</summary>
 static class CardParts
 {
-    /// <summary>The picked card. `only` lists the cards that share a house, a trait or a set; without it they are only words.</summary>
-    public static Control Panel(Card card, string set = "", Action<Filters>? only = null)
+    /// <summary>Shows the picked card. `only` lists the cards that share a house, a trait or a set; without it they are only words.</summary>
+    public static void Show(CardPane pane, Card card, string set = "", Action<Filters>? only = null)
     {
-        var col = Ui.Col(8);
-        if (card.Image != "") col.AddChild(Picture(card));
-        col.AddChild(Ui.Lines(card.Name, null, 15, 700));
-        col.AddChild(Ui.Muted((card.Gigantic ? "Gigantic " : "") + card.Type));
-        if (card.Houses.Count > 0) col.AddChild(Ui.Flow(4, [.. card.Houses.Select(h => Tag(Names.House(h), only is null ? null : () => only(new() { Houses = [h] }), h))]));
-        if (card.Creature || card.Aember > 0) col.AddChild(Ui.Flow(4, card.Creature ? Stat("POWER", card.Power) : null, card.Creature ? Stat("ARMOR", card.Armor) : null, card.Aember > 0 ? Stat("ÆMBER", card.Aember) : null));
-        if (card.Traits.Count > 0) col.AddChild(Ui.Flow(4, [.. card.Traits.Select(t => Tag(t, only is null ? null : () => only(new() { Trait = t })))]));
-        if (card.Text != "") col.AddChild(Symbols.Text(card.Text));
-        if (card.Flavor != "") col.AddChild(Symbols.Text(card.Flavor, 13, Look.Muted, true));
+        List<Control> col = [Ui.Lines(card.Name, null, 15, 700), Ui.Muted((card.Gigantic ? "Gigantic " : "") + card.Type)];
+        if (card.Houses.Count > 0) col.Add(Ui.Flow(4, [.. card.Houses.Select(h => Tag(Names.House(h), only is null ? null : () => only(new() { Houses = [h] }), h))]));
+        if (card.Creature || card.Aember > 0) col.Add(Ui.Flow(4, card.Creature ? Stat("POWER", card.Power) : null, card.Creature ? Stat("ARMOR", card.Armor) : null, card.Aember > 0 ? Stat("ÆMBER", card.Aember) : null));
+        if (card.Traits.Count > 0) col.Add(Ui.Flow(4, [.. card.Traits.Select(t => Tag(t, only is null ? null : () => only(new() { Trait = t })))]));
+        if (card.Text != "") col.Add(Symbols.Text(card.Text));
+        if (card.Flavor != "") col.Add(Symbols.Text(card.Flavor, 13, Look.Muted, true));
         var sets = Ui.Col(0);
         foreach (var p in card.Printings.Order(Comparer<Printing>.Create(Filters.NewestFirst)))
         {
@@ -28,28 +26,38 @@ static class CardParts
         {
             var frame = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Pass };
             frame.AddThemeStyleboxOverride("panel", LookTheme.Flat(Colors.Transparent, Look.Line, 1, 1));
-            col.AddChild(frame.With(sets));
+            col.Add(frame.With(sets));
         }
-        return Ui.Scroll(Ui.Pad(col, 12, 12));
+        pane.Show(card.Image == "" ? null : card.Image, [.. col]);
     }
 
-    static Control Picture(Card card)
+    /// <summary>A card without a picture: its houses, name and type.</summary>
+    public static void Plain(Card card, Control on, Vector2 size)
     {
-        var b = new CardButton(card.Image, "full") { TooltipText = "Zoom", AccessibilityName = "Zoom " + card.Name, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Most = 420 };
-        b.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        b.Pressed += () => Zoom(card);
-        return b;
+        var box = LookTheme.Flat(Look.Pn2, Look.Line2);
+        box.SetCornerRadiusAll((int)(CardShape.Of(Catalog.Game).Round * size.X)); box.AntiAliasing = true;
+        on.DrawStyleBox(box, new(Vector2.Zero, size));
+        var (font, small) = (Look.Sans(700), Look.Sans());
+        var pt = size.X < 60 ? 9 : size.X < 110 ? 11 : 13;
+        var w = size.X - 12;
+        while (pt > 7 && card.Name.Split(' ').Max(x => font.GetStringSize(x, HorizontalAlignment.Left, -1, pt).X) > w) pt--;
+        var high = font.GetMultilineStringSize(card.Name, HorizontalAlignment.Center, w, pt).Y;
+        var icon = size.X < 60 ? 14 : 20;
+        var y = (size.Y - icon - high - pt - 14) / 2;
+        var houses = card.Houses.Take(3).Select(h => Symbols.Get(h, icon)).OfType<Texture2D>().ToList();
+        for (var i = 0; i < houses.Count; i++) on.DrawTextureRect(houses[i], new((size.X - houses.Count * (icon + 2) + 2) / 2 + i * (icon + 2), y, icon, icon), false);
+        on.DrawMultilineString(font, new(6, y + icon + 6 + font.GetAscent(pt)), card.Name, HorizontalAlignment.Center, w, pt, -1, Look.Text);
+        on.DrawString(small, new(6, y + icon + 12 + high + small.GetAscent(pt)), card.Type, HorizontalAlignment.Center, w, pt - 1, Look.Muted);
     }
 
-    /// <summary>The picture as large as the window lets it. A press closes it.</summary>
-    public static void Zoom(Card card)
+    /// <summary>The icons an enhancement added, at the lower left of the picture.</summary>
+    public static void Icons(IReadOnlyList<string> icons, Control on, Vector2 size)
     {
-        var room = App.It.Size - new Vector2(32, 48);
-        var h = Math.Min(room.Y, room.X * CardArt.Tall);
-        Action close = () => { };
-        var b = new CardButton(card.Image, "full") { CustomMinimumSize = new(h / CardArt.Tall, h), AccessibilityName = "Close" };
-        b.Pressed += () => close();
-        close = App.Dialog(null, b, h / CardArt.Tall);
+        if (icons.Count == 0) return;
+        const int one = 16;
+        var box = new Rect2(4, size.Y - one - 8, icons.Count * (one + 2) + 6, one + 4);
+        on.DrawRect(box, Look.Bg1.A(.93f));
+        for (var i = 0; i < icons.Count; i++) if (Symbols.Get(icons[i], one) is { } t) on.DrawTextureRect(t, new(box.Position + new Vector2(4 + i * (one + 2), 2), new(one, one)), false);
     }
 
     static Control Tag(string name, Action? press, string? house = null)
@@ -78,57 +86,6 @@ static class CardParts
         var p = Ui.Chip("");
         p.Clear();
         return p.With(Ui.Row(5, Ui.Caps(name), Ui.Text(value.ToString(), null, 12, 700)));
-    }
-}
-
-/// <summary>A card's picture that can be pressed. As high as its width asks; `On` frames it. Without a picture it shows the name.</summary>
-partial class CardButton : BaseButton
-{
-    readonly CardArt? _art;
-    readonly Label? _name;
-    bool _on;
-    /// <summary>Its width stays below this, in the middle of its room. 0 takes all.</summary>
-    public float Most;
-    public bool On { get => _on; set { _on = value; QueueRedraw(); } }
-
-    public CardButton() { }
-    public CardButton(string key, string size, string name = "", IReadOnlyList<string>? icons = null)
-    {
-        MouseDefaultCursorShape = CursorShape.PointingHand;
-        SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        MouseFilter = MouseFilterEnum.Pass;
-        TooltipText = AccessibilityName = name;
-        if (key != "") AddChild(_art = Ui.Card(Catalog.Game, key, size));
-        else AddChild(_name = Ui.Lines(name, null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
-        if (icons is { Count: > 0 })
-        {
-            var box = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-            box.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Bg1.A(.93f), Colors.Transparent, 4, 2));
-            box.AddChild(Ui.Row(2, [.. icons.Select(i => Symbols.Icon(i, 16, true))]));
-            AddChild(box);
-            box.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-            box.GrowVertical = GrowDirection.Begin;
-            box.Position = new(4, -4);
-            box.OffsetLeft = 4; box.OffsetBottom = -4;
-        }
-        Resized += Fit;
-        MouseEntered += QueueRedraw;
-        MouseExited += QueueRedraw;
-    }
-
-    void Fit()
-    {
-        var w = Most > 0 ? Math.Min(Most, Size.X) : Size.X;
-        if (CustomMinimumSize.X == 0) CustomMinimumSize = new(0, MathF.Round(w * CardArt.Tall));
-        var r = new Rect2((Size.X - w) / 2, 0, w, Size.Y);
-        foreach (var c in new Control?[] { _art, _name }) if (c is not null) { c.Position = r.Position; c.Size = r.Size; }
-    }
-
-    public override void _Draw()
-    {
-        if (_art is null) { DrawRect(new(Vector2.Zero, Size), Look.Pn2); DrawRect(new(Vector2.Zero, Size), Look.Line2, false, 1); }
-        if (_on) DrawRect(new Rect2(Vector2.Zero, Size).Grow(2), Look.Gold, false, 2);
-        else if (HasFocus()) DrawRect(new Rect2(Vector2.Zero, Size).Grow(2), Look.Gold2, false, 1);
     }
 }
 

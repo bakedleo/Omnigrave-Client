@@ -1,4 +1,5 @@
 using Godot;
+using Omnigrave.Screens;
 
 namespace Omnigrave.Games.KeyForge;
 
@@ -7,9 +8,11 @@ partial class DeckPage : Control
 {
     readonly string _id = "";
     readonly Action _back = () => { };
-    Control _card = null!;
-    CardButton? _on;
-    bool Beside => !App.Touch || Size.X >= 1100;
+    readonly CardPane _pane = new(Catalog.Game);
+    // Where the card doesn't stand beside the deck it opens over it.
+    readonly bool _wide = !App.Phone && App.It.Size.X >= (App.Touch ? 1100 : 720);
+    CardLarge? _large;
+    CardTile? _on;
 
     public DeckPage() { }
     public DeckPage(string id, Action back) { (_id, _back) = (id, back); }
@@ -18,29 +21,30 @@ partial class DeckPage : Control
 
     async Task Load()
     {
-        AddChild(Ui.Pad(Ui.Muted("Loading deck"), 16, 16));
         Catalog cards;
         J deck;
         try
         {
-            await Symbols.Load();
+            await Task.WhenAll(Symbols.Load(), DeckBook.Load(), CardShape.Load(Catalog.Game));
             cards = await Catalog.Load();
-            deck = (await Api.Get("/decks"))["decks"].FirstOrDefault(d => d["id"].Str == _id && !d["deleted"].Bool);
+            deck = DeckBook.Get(_id);
         }
-        catch (ApiError e) { if (IsInstanceValid(this)) this.Clear().AddChild(Ui.Pad(Ui.Text(e.Message, Look.Red2), 16, 16)); return; }
+        catch (ApiError e) { if (IsInstanceValid(this)) this.Clear().AddChild(CardLoad.Panel("Deck", e.Message, () => App.Try(Load))); return; }
         if (!IsInstanceValid(this)) return;
         this.Clear();
         var back = Ui.Button("Decks", _back, "prev", size: Step.Small);
-        if (deck.None) { AddChild(Ui.Pad(Ui.Col(Ui.Text("That deck is not here any more.", Look.Red2), back.Do(b => b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin)), 16, 16)); return; }
+        if (deck.None) { App.Say("This deck is gone", true); _back(); return; }
 
         Card? first = null;
         var list = Ui.Col(8);
         Control Face(Card card, List<string> icons)
         {
-            var b = new CardButton(card.Image, "small", card.Name, icons);
-            b.Pressed += () => Pick(card, b);
-            if (first is null) { first = card; _on = b; b.On = Beside; }
-            return Ui.Col(3, b, Ui.Lines(card.Name, null, 11).Do(l => { l.HorizontalAlignment = HorizontalAlignment.Center; l.AddThemeConstantOverride("line_spacing", 0); })).Do(c => c.SizeFlagsVertical = SizeFlags.ShrinkBegin);
+            var t = new CardTile(Catalog.Game) { Image = card.Image, Title = card.Name, Marks = (on, size) => CardParts.Icons(icons, on, size), Blank = (on, size) => CardParts.Plain(card, on, size) };
+            t.Resized += () => t.CustomMinimumSize = new(0, MathF.Round(t.Size.X * CardShape.Of(Catalog.Game).Tall));
+            t.Pick += _ => Pick(card, t);
+            t.Redraw();
+            if (first is null) { first = card; if (_wide) Mark(t); }
+            return Ui.Col(3, t, Ui.Lines(card.Name, null, 11).Do(l => { l.HorizontalAlignment = HorizontalAlignment.Center; l.AddThemeConstantOverride("line_spacing", 0); })).Do(c => c.SizeFlagsVertical = SizeFlags.ShrinkBegin);
         }
         void Head(string name, int count, string? house, string note = "")
         {
@@ -72,23 +76,22 @@ partial class DeckPage : Control
         bar.AddChild(Ui.Row(8, back, Ui.Text(deck["name"].Str, null, 13, 700, true), App.Upright ? null : Credit("Deck data from Decks of KeyForge")));
         var whole = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 3 };
         whole.AddChild(Ui.Col(0, bar, Ui.Scroll(Ui.Pad(Ui.Col(8, list, App.Upright ? Credit("Deck data from Decks of KeyForge") : null), 12, 10, 12, 12))));
-        _card = new Control { SizeFlagsVertical = SizeFlags.ExpandFill };
-        var side = Ui.Panel("Card", _card).Do(p => p.SizeFlagsStretchRatio = 1);
-        AddChild(Ui.Pad(Ui.Row(8, whole, side), App.Phone ? 8 : 24, 6, App.Phone ? 8 : 24, App.Phone ? 8 : 24).Fill());
-        void Fit() => side.Visible = Beside;
-        Resized += Fit;
-        Fit();
-        if (first is not null) _card.AddChild(CardParts.Panel(first).Fill());
+        var side = Ui.Panel("Card", Ui.Pad(_pane.Grow(true), 14, 4, 14, 14), _pane.ZoomButton, _wide ? null : Ui.IconButton("x", "Close", () => _large!.Close(), Step.Small, "Ghost"));
+        if (!_wide) { _large = new CardLarge(side); App.It.AddChild(_large); App.It.MoveChild(_large, App.It.Shell.GetIndex() + 1); }
+        var (x, y) = App.Phone ? (App.Upright ? 0 : 8, App.Upright ? 0 : 8) : (16, 16);
+        AddChild(Ui.Pad(new CardPanels("keyforge.layout.fixed", ("deck", whole, 3), ("card", _wide ? side : null, 1)), x, 6, x, y).Fill());
+        if (first is not null) CardParts.Show(_pane, first);
+    }
+    public override void _ExitTree() => _large?.QueueFree();
+
+    void Mark(CardTile t)
+    {
+        if (_on is not null) { _on.Picked = false; _on.Redraw(); }
+        (_on = t).Picked = true;
+        t.Redraw();
     }
 
-    void Pick(Card card, CardButton b)
-    {
-        if (_on is not null) _on.On = false;
-        (_on = b).On = true;
-        _card.Clear().AddChild(CardParts.Panel(card).Fill());
-        // Where the card doesn't stand beside the deck it opens over it.
-        if (!Beside) App.Dialog("Card", CardParts.Panel(card).High(Math.Min(App.It.Size.Y - 90, 720)), 420);
-    }
+    void Pick(Card card, CardTile t) { Mark(t); CardParts.Show(_pane, card); _large?.Open(); }
 
     /// <summary>Who the data comes from, as their terms ask.</summary>
     public static Control Credit(string text, string to = "https://decksofkeyforge.com")

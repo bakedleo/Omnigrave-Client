@@ -1,3 +1,5 @@
+using Omnigrave.Screens;
+
 namespace Omnigrave.Games.KeyForge;
 
 /// <summary>A card of a deck with the house it belongs to there. Icons are the ones its enhancement added, not the printed æmber.</summary>
@@ -47,35 +49,23 @@ static class Decklist
     /// <summary>The 36 cards without what was added to them: no two decks of the game share them.</summary>
     static string Same(J zones) => string.Join(',', zones["main"].Select(e => e.Str.Split('+')[0].Split('@')).Select(p => p[0] + "@" + (p.Length > 1 ? Names.HouseId(p[1]) is { Length: > 0 } h ? h : p[1] : "")).Order(StringComparer.Ordinal));
 
-    /// <summary>What keeping an imported deck comes to: saved, or the name it has already.</summary>
-    public static async Task<string?> Keep(J deck)
+    /// <summary>Keeps an imported deck. Null when it was added, else the name under which it is there already.</summary>
+    public static async Task<string?> Keep(J from)
     {
-        var have = await Api.Get($"/decks?game={Catalog.Game}");
-        var list = have.IsList ? have : have["decks"];
-        var same = Same(deck["zones"]);
-        foreach (var d in list)
+        await DeckBook.Load();
+        var (deck, same) = (Deck.From(from), Same(from["zones"]));
+        (deck.Id, deck.Game) = ("", Catalog.Game);
+        if (DeckBook.Of(Catalog.Game).FirstOrDefault(d => Same(d["zones"]) == same) is { None: false } had)
         {
-            var zones = d["zones"].None ? (await Api.Get("/decks/" + d["id"].Str))["zones"] : d["zones"];
-            if (Same(zones) != same) continue;
             // One saved before its token, prophecies or Archon Power could be read gets them now.
-            if (deck["zones"].Pairs.All(z => zones[z.Name].Count > 0)) return d["name"].Str;
-            await Save(d["id"].Str, d["name"].Str, d["format"].Str, deck["zones"], d);
+            if (deck.Zones.All(z => z.Value.Count == 0 || had["zones"][z.Key].Count > 0)) return had["name"].Str;
+            var full = Deck.From(had);
+            full.Zones = deck.Zones;
+            await DeckBook.Save(full, had["rev"].Long);
             return null;
         }
-        await Save(Guid.NewGuid().ToString(), Free(deck["name"].Str, [.. list.Select(d => d["name"].Str.ToLowerInvariant())]), deck["format"].Str, deck["zones"], deck);
+        deck.Name = DeckBook.FreeName(Catalog.Game, deck.Name);
+        await DeckBook.Create(deck);
         return null;
-    }
-
-    static Task Save(string id, string name, string format, J zones, J from)
-    {
-        var body = new Body { ["game"] = Catalog.Game, ["name"] = name, ["format"] = format, ["zones"] = zones, ["on"] = from["revision"].IntOr(0) };
-        foreach (var also in new[] { "line", "cover", "source" }) if (from.Has(also)) body[also] = from[also];
-        return Api.Put("/decks/" + id, body);
-    }
-
-    static string Free(string name, HashSet<string> taken)
-    {
-        if (!taken.Contains(name.ToLowerInvariant())) return name;
-        for (var n = 2; ; n++) if ($"{name} ({n})" is var other && !taken.Contains(other.ToLowerInvariant())) return other;
     }
 }
