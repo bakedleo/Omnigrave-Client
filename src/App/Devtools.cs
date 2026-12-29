@@ -21,7 +21,7 @@ static class Devtools
         if (Arg("script") is { } script) lines.AddRange(File.ReadAllLines(script));
         if (Arg("shot") is { } shot) lines.AddRange([$"wait {Arg("wait") ?? "3"}", "shot " + shot, "quit"]);
         // Nothing is drawn while a script waits, only what a picture needs: drawing is slow without a graphics card.
-        var still = lines.Count > 0;
+        var still = lines.Count > 0 && Arg("film") is null;
         async Task Wait(double s)
         {
             if (still) { RenderingServer.RenderLoopEnabled = false; app.GetViewport().Disable3D = true; }
@@ -114,6 +114,8 @@ static class Devtools
                         if (can.Count == 0 || p.Many && p.Min == 0 && pick.Next(3) == 0) { duel.Send(); continue; }
                         if (can.Count > 1 && pick.Next(5) > 0) can.RemoveAll(o => o.Kind is "end" or "pass" or "cancel" or "main2" or "back" or "resolve" || o.Label.Contains(" Set", StringComparison.Ordinal));
                         if (can.Count == 0) can = p.Options;
+                        // --prefer=fight,reap: these kinds of answers before all others.
+                        if (Arg("prefer")?.Split(',') is { } first && can.Any(o => first.Contains(o.Kind))) can.RemoveAll(o => !first.Contains(o.Kind));
                         if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }
