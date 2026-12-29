@@ -11,6 +11,8 @@ public partial class Home : Screen
     public override Behind Stage => Behind.Open;
 
     Form _form;
+    /// <summary>The home on show: when one game follows another, the old one leaves after the new one came.</summary>
+    static Home? _now;
     List<J> _decks = [];
     string _deck = "";
     (float Ratio, float Round) _shape = (.716f, 0);
@@ -20,6 +22,8 @@ public partial class Home : Screen
     DeckStrip? _strip;
     ScrollContainer? _page;
     double _sinceDuels, _sinceDecks;
+    /// <summary>The server did not answer, and nothing is known from before.</summary>
+    bool _failed;
 
     static Form FormNow => App.It.Size.Y < 500 && App.It.Size.X >= 600 ? Form.Low : App.It.Size.X < 900 ? Form.Page : Form.Wide;
     /// <summary>How much of the scene stays free under the title bar, as the picture behind is cut.</summary>
@@ -28,8 +32,8 @@ public partial class Home : Screen
     string DeckKey => Game + ".home.deck";
     bool Imports => GameInfo["import"]["fixed"].Bool;
 
-    public override void _Ready() => App.It.Resized += Fit;
-    public override void _ExitTree() => App.It.Resized -= Fit;
+    public override void _EnterTree() => App.It.Resized += Fit;
+    public override void _ExitTree() { App.It.Resized -= Fit; if (_now == this) Friends.Beside = false; }
 
     void Fit()
     {
@@ -41,12 +45,14 @@ public partial class Home : Screen
     public override void Build()
     {
         _form = FormNow;
+        _now = this;
+        Friends.Beside = _form == Form.Wide;
         _splits.Clear();
         _page = null;
         _strip = null;
         if (Settings.More.GetValueOrDefault("last.game") != Game) { Settings.More["last.game"] = Game; Settings.Save(); }
         _deck = Settings.More.GetValueOrDefault(DeckKey, "");
-        _decks = HomeBook.Of(Game);
+        _decks = DeckBook.Of(Game);
 
         _hero = new Control { MouseFilter = MouseFilterEnum.Ignore };
         _shelf = new PanelContainer(); _recent = new PanelContainer(); _week = new PanelContainer();
@@ -55,7 +61,7 @@ public partial class Home : Screen
 
         if (_form == Form.Wide)
         {
-            var side = Ui.Col(16, Beside(), Lobby());
+            var side = Ui.Col(16, Friends.Panel(), Lobby());
             var stats = Split("layout.home.stats", false).Add("recent", _recent, 1.6f, 260).Add("week", _week, 1, 260);
             var main = Split("layout.home.main", true).Add("decks", _shelf, 2, 170).Add("stats", stats, 2.4f, 140);
             var all = Split("layout.home", false).Add("main", main, 3, 420).Add("friends", side.Grow(true), 1, 320);
@@ -64,7 +70,7 @@ public partial class Home : Screen
         else
         {
             var low = _form == Form.Low;
-            _shelf.High(low ? 236 : App.Upright ? 250 : 280).SizeFlagsVertical = SizeFlags.Fill;
+            _shelf.High((low ? 236 : App.Upright ? 250 : 280) + 51 * (HomeParts.Type - 1)).SizeFlagsVertical = SizeFlags.Fill;
             var row = low || !App.Upright;
             _recent.High(low ? 290 : row ? 370 : 280).Grow(share: 1.4f);
             if (row) _week.High(low ? 290 : 370).Grow(); else _week.SizeFlagsVertical = SizeFlags.Fill;
@@ -89,14 +95,14 @@ public partial class Home : Screen
             var shape = await HomeData.Shape(Game);
             if (!IsInstanceValid(this)) return;
             if (shape != _shape) { _shape = shape; Hero(); Shelf(); }
-            var (decks, duels) = (HomeBook.Load(), HomeData.Load(Game));
+            var (decks, duels) = (HomeData.Decks(), HomeData.Load(Game));
             var news = await decks;
             if (!IsInstanceValid(this)) return;
-            if (news || _shelf!.HasMeta("empty")) { _decks = HomeBook.Of(Game); Hero(); Shelf(); }
+            if (news || _shelf!.HasMeta("empty")) { _decks = DeckBook.Of(Game); Hero(); Shelf(); }
             var more = await duels;
             if (IsInstanceValid(this) && (more || _recent!.HasMeta("empty"))) { Hero(); Shelf(); Recent(); Week(); }
         }
-        catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
+        catch (ApiError e) { if (!IsInstanceValid(this)) return; _failed = true; Recent(); App.Say(e.Message, true); }
     }
 
     public override void _Process(double delta)
@@ -104,7 +110,7 @@ public partial class Home : Screen
         _sinceDuels += delta; _sinceDecks += delta;
         if (_sinceDuels < 15) return;
         _sinceDuels = 0;
-        var decks = _sinceDecks > 60;
+        var decks = _sinceDecks > 60 || !DeckBook.Known;
         if (decks) _sinceDecks = 0;
         Again(decks);
     }
@@ -115,9 +121,9 @@ public partial class Home : Screen
         try
         {
             var more = await HomeData.Load(Game);
-            var news = decks && await HomeBook.Load();
+            var news = decks && await HomeData.Decks();
             if (!IsInstanceValid(this) || _strip is { Busy: true } || !more && !news) return;
-            _decks = HomeBook.Of(Game);
+            _decks = DeckBook.Of(Game);
             Hero(); Shelf();
             if (more) { Recent(); Week(); }
         }
@@ -206,7 +212,7 @@ public partial class Home : Screen
         var held = (_strip?.GetParent() as ScrollContainer)?.ScrollHorizontal ?? 0;
         var chosen = Chosen["id"].Str;
         if (chosen != "" && _deck != chosen && _deck == "") { _deck = chosen; Settings.More[DeckKey] = chosen; Settings.Save(); }
-        _strip = new DeckStrip(_shape.Ratio, App.Upright ? 14 : 18, App.Upright ? 92 : 118, ids => App.Try(async () => { await HomeBook.Arrange(Game, ids); if (IsInstanceValid(this)) _decks = HomeBook.Of(Game); }));
+        _strip = new DeckStrip(_shape.Ratio, App.Upright ? 14 : 18, (App.Upright || _form == Form.Low ? 92 : 118) * HomeParts.Type, ids => App.Try(async () => { await DeckBook.Arrange(Game, ids); if (IsInstanceValid(this)) _decks = DeckBook.Of(Game); }));
         var add = new DashButton(Imports ? "Import Deck" : "New Deck", Imports ? "up" : "plus");
         add.Pressed += () => Route.Go(Imports ? $"/{Game}/decks/import" : $"/{Game}/deck");
         _strip.Put(add);
@@ -221,8 +227,8 @@ public partial class Home : Screen
         var scroll = Ui.Scroll(_strip, sideways: true);
         if (App.Touch) scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever;
         var y = Short ? 6 : 10;
-        Into(_shelf!, "Decks", Ui.Pad(scroll, 16, Short ? 0 : 4, 16, y), Ui.Button(HomeBook.Loaded ? $"All {_decks.Count}" : "All", () => Route.Go($"/{Game}/decks"), size: Step.Small));
-        if (HomeBook.Loaded) _shelf!.RemoveMeta("empty"); else _shelf!.SetMeta("empty", true);
+        Into(_shelf!, "Decks", Ui.Pad(scroll, 16, Short ? 0 : 4, 16, y), Ui.Button(DeckBook.Known ? $"All {_decks.Count}" : "All", () => Route.Go($"/{Game}/decks"), size: Step.Small));
+        if (DeckBook.Known) _shelf!.RemoveMeta("empty"); else _shelf!.SetMeta("empty", true);
         if (held > 0) Later(() => scroll.ScrollHorizontal = held);
     }
 
@@ -233,7 +239,7 @@ public partial class Home : Screen
         var duels = HomeData.Duels(Game);
         if (duels is null) _recent!.SetMeta("empty", true); else _recent!.RemoveMeta("empty");
         Control body;
-        if (duels is not { Count: > 0 }) body = HomeParts.None(duels is null ? "Loading" : "No duels yet");
+        if (duels is not { Count: > 0 }) body = HomeParts.None(duels is null ? _failed ? "Duels unavailable" : "Loading" : "No duels yet");
         else
         {
             var list = Ui.Col(0);
@@ -258,13 +264,14 @@ public partial class Home : Screen
         var w = new DuelWeek(duels ?? []);
         var facts = new FactGrid();
         void Fact(string name, string value, Color? ink = null) => facts.AddChild(Ui.Row(12, Ui.Muted(name), Ui.Text(value, ink, 13, 700, cut: true).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right)));
-        Fact("Duels", w.Duels.Count.ToString());
+        var none = duels is null;
+        Fact("Duels", none ? "–" : w.Duels.Count.ToString());
         Fact("Win Rate", w.All.Percent, w.All.Ink);
         Fact("Best Deck", w.Best ?? "–");
-        Fact("Vs Bots", w.Bots.ToString());
-        Fact("Vs Players", w.Players.ToString());
-        Fact("Going First", w.First.ToString());
-        Fact("Going Second", w.Second.ToString());
+        Fact("Vs Bots", none ? "–" : w.Bots.ToString());
+        Fact("Vs Players", none ? "–" : w.Players.ToString());
+        Fact("Going First", none ? "–" : w.First.ToString());
+        Fact("Going Second", none ? "–" : w.Second.ToString());
         Fact("Average Length", w.Minutes is { } m ? m + " min" : "–");
         var all = Ui.Pad(Ui.Col(Short ? 10 : 16, facts, Ui.Col(6, Ui.Caps("Last 7 Days"), new WeekBars(w.Days, false).High(Short ? 74 : 96))), 16, Short ? 8 : 12);
         if (_form == Form.Page && App.Upright) { Into(_week!, "This Week", all); return; }
@@ -273,22 +280,21 @@ public partial class Home : Screen
         Into(_week!, "This Week", scroll);
     }
 
-    // ---- friends and the lobby ----
-    Control Beside() => Ui.Panel("Friends", new Control());
-
+    // ---- the lobby ----
     Control Lobby()
     {
         var browse = Ui.Button("Browse Lobbies", () => Route.Go($"/{Game}/play"));
         var reset = _form == Form.Wide ? Ui.IconButton("grid", "Reset Layout", () => _splits.ForEach(s => s.Reset())) : null;
-        return new PanelContainer().With(Ui.Pad(Ui.Row(Ui.Button("Create Lobby", () => Route.Go($"/{Game}/play"), primary: true).Grow(), browse, reset), 14, 12));
+        return new PanelContainer().With(new CreateLobby(Game, true, reset is null ? [browse] : [browse, reset]));
     }
 }
 
 /// <summary>Names and values in two columns, or in one when it is narrow.</summary>
 public partial class FactGrid : Container
 {
-    const float Line = 24, Gap = 24;
-    int Columns => Size.X >= 308 ? 2 : 1;
+    const float Gap = 24;
+    static float Line => 24 * HomeParts.Type;
+    int Columns => Size.X >= 308 * HomeParts.Type ? 2 : 1;
     public FactGrid() { this.Grow(); MouseFilter = MouseFilterEnum.Ignore; Resized += UpdateMinimumSize; }
     public override Vector2 _GetMinimumSize() => new(0, MathF.Ceiling(GetChildCount() / (float)Columns) * Line);
     public override void _Notification(int what)

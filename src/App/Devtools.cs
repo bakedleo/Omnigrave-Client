@@ -50,6 +50,10 @@ static class Devtools
                     Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = false });
                     await Wait(.1);
                     break;
+                case "double":
+                    var twice = new Vector2(N(1), N(2)) * App.Scale;
+                    for (var i = 0; i < 4; i++) { Input.ParseInputEvent(new InputEventMouseButton { Position = twice, GlobalPosition = twice, ButtonIndex = MouseButton.Left, Pressed = i % 2 == 0, DoubleClick = i == 2, ButtonMask = i % 2 == 0 ? MouseButtonMask.Left : 0 }); await Wait(.05); }
+                    break;
                 case "hover":
                     var over = new Vector2(N(1), N(2)) * App.Scale;
                     Input.ParseInputEvent(new InputEventMouseMotion { Position = over, GlobalPosition = over });

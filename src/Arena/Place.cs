@@ -24,6 +24,8 @@ public abstract class Place
     static Place()
     {
         // One line for each arena, in the order of the picker.
+        Known["moonwell"] = () => new Moonwell();
+        Known["cinder"] = () => new Cinder();
     }
     public static Place? Of(string id) => Known.TryGetValue(id, out var make) ? make() : null;
 }
