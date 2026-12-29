@@ -1,0 +1,177 @@
+using Godot;
+
+namespace Omnigrave.Screens;
+
+/// <summary>
+/// The rooms this player sits in or watches, whatever screen is open: their last state, joining, leaving, invitations and the way into the duel.
+/// Lobbies, the friends list and Home read from here.
+/// </summary>
+public static class Rooms
+{
+    static readonly Dictionary<string, J> Known = [];
+    static readonly Dictionary<string, string> Passwords = [];
+    /// <summary>Rooms joined as a spectator.</summary>
+    public static readonly HashSet<string> Watching = [];
+    /// <summary>What the server said on opening the line: playerId and the games with their bots.</summary>
+    public static J Welcome { get; private set; }
+    public static string Me => Welcome["playerId"].Or(Session.Me["id"].Str);
+
+    /// <summary>A room changed.</summary>
+    public static event Action<J>? Changed;
+    /// <summary>The list should be read again: the line came back, or a room went away.</summary>
+    public static event Action? Stale;
+    public static event Action<J>? Invited;
+
+    static bool _started;
+    public static void Start()
+    {
+        if (_started) return;
+        _started = true;
+        Play.Got += Take;
+    }
+
+    /// <summary>Someone else signs in, or nobody.</summary>
+    public static void Forget() { Known.Clear(); Passwords.Clear(); Watching.Clear(); Welcome = default; }
+
+    static void Take(string type, J body)
+    {
+        switch (type)
+        {
+            case "welcome":
+                Welcome = body;
+                // A room that is shown is joined again after a break. The duel does that for its own.
+                if (Route.Now is Lobby { Parts: [var shown, ..] } && Known.ContainsKey(shown)) _ = Again(shown);
+                Stale?.Invoke();
+                break;
+            case "room.state": Put(body); break;
+            case "room.invited": Invited?.Invoke(body); break;
+            case "room.closed":
+                Drop(body["roomId"].Str);
+                Stale?.Invoke();
+                break;
+        }
+    }
+
+    static async Task Again(string id)
+    {
+        try { Put(await Play.Ask("room.join", new Body { ["roomId"] = id, ["watch"] = Watching.Contains(id), ["password"] = Passwords.GetValueOrDefault(id) })); }
+        catch (ApiError e) when (e.Code != "offline") { Drop(id); App.Say(e.Message, true); Stale?.Invoke(); }
+        catch (ApiError) { }
+    }
+
+    static void Put(J room)
+    {
+        var id = room["roomId"].Str;
+        if (id == "") return;
+        var before = Known.GetValueOrDefault(id)["phase"].Str;
+        Known[id] = room;
+        if (!Mine(room)) { Changed?.Invoke(room); return; }
+        Changed?.Invoke(room);
+        // Everyone is ready: the table opens, wherever this player is meanwhile.
+        if (before is "" or "waiting" && room["phase"].Str is "playing" or "siding" && (before == "waiting" || Route.Now is Lobby) && Route.Now is not Duel.DuelScreen) Route.Go(DuelAt(room));
+    }
+
+    static void Drop(string id) { Known.Remove(id); Watching.Remove(id); Passwords.Remove(id); }
+
+    public static J Get(string id) => Known.GetValueOrDefault(id);
+    public static bool Seated(J room) => room["seats"].Any(s => s["playerId"].Str == Me && Me != "");
+    /// <summary>This player has a seat or a place among the spectators.</summary>
+    public static bool Mine(J room) => Seated(room) || Watching.Contains(room["roomId"].Str);
+    /// <summary>The lobby this player sits in, to invite friends to. Empty when there is none.</summary>
+    public static J Sitting => Known.Values.FirstOrDefault(r => r["phase"].Str == "waiting" && Seated(r));
+    public static bool AsksMe(J room) => room["phase"].Str == "waiting" && !Seated(room) && room["invited"].Any(n => n.Str.Equals(Session.Name, StringComparison.OrdinalIgnoreCase));
+    /// <summary>Who may watch is the room's rule: anyone, friends of a seated player, or nobody. The server checks it again.</summary>
+    public static bool Watchable(J room) => !Seated(room) && room["watchers"].Str != "none" && (room["watchers"].Str != "friends" || room["seats"].Any(s => FriendsLine.Find(s["name"].Str) is not null));
+    public static bool Full(J room) => room["seats"].All(s => s["name"].Str != "");
+    public static string Host(J room) => room["seats"].FirstOrDefault(s => s["playerId"].Str == room["hostId"].Str && !s["playerId"].None)["name"].Or(room["seats"].FirstOrDefault(s => s["name"].Str != "")["name"].Str);
+    public static string Title(J room) => room["name"].Str is { Length: > 0 } name ? name : $"{Host(room)}'s table";
+    public static string DuelAt(J room) => $"/{room["gameId"].Str}/duel/{room["roomId"].Str}{(Seated(room) ? "" : "/watch")}";
+    /// <summary>Where a room is shown now: its lobby, or its duel.</summary>
+    public static string At(J room) => room["phase"].Str == "waiting" ? $"/{room["gameId"].Str}/lobby/{room["roomId"].Str}" : DuelAt(room);
+
+    /// <summary>The rooms of a game (or of all) that are open to everyone, this player's own and the ones they are invited to.</summary>
+    public static async Task<List<J>> List(string game = "")
+    {
+        var got = await Play.Ask("room.list", game == "" ? new Body() : new Body { ["gameId"] = game });
+        var list = got["rooms"].ToList();
+        foreach (var gone in Known.Where(k => (game == "" || k.Value["gameId"].Str == game) && list.All(r => r["roomId"].Str != k.Key)).Select(k => k.Key).ToList()) Known.Remove(gone);
+        foreach (var r in list) if (Mine(r)) Known[r["roomId"].Str] = r;
+        return list;
+    }
+
+    /// <summary>The lobby or duel this player is still in.</summary>
+    public static async Task<J> Own(string game) => (await List(game)).FirstOrDefault(r => r["phase"].Str != "over" && Mine(r));
+
+    public static async Task<J> Join(string id, bool watch = false, string password = "")
+    {
+        var room = await Play.Ask("room.join", new Body { ["roomId"] = id, ["watch"] = watch, ["password"] = password == "" ? null : password });
+        if (watch && !Seated(room)) Watching.Add(id); else Watching.Remove(id);
+        if (password != "") Passwords[id] = password;
+        Known[id] = room;
+        return room;
+    }
+
+    /// <summary>The answer to room.create.</summary>
+    public static void Made(J room, string password) { Known[room["roomId"].Str] = room; if (password != "") Passwords[room["roomId"].Str] = password; }
+
+    public static string? Password(string id) => Passwords.GetValueOrDefault(id);
+
+    public static async Task Leave(string id)
+    {
+        await Play.Ask("room.exit", new Body { ["roomId"] = id });
+        Drop(id);
+    }
+
+    /// <summary>Another place in the same room: a seat, or among the spectators.</summary>
+    public static async Task Sit(J room, bool watch)
+    {
+        var id = room["roomId"].Str;
+        await Play.Ask("room.role", new Body { ["roomId"] = id, ["watch"] = watch, ["lobbyRevision"] = room["lobbyRevision"].Int });
+        if (watch) Watching.Add(id); else Watching.Remove(id);
+    }
+
+    public static Task Invite(string room, string name) => Play.Ask("room.invite", new Body { ["roomId"] = room, ["playerName"] = name });
+
+    // ---- bots ----
+    public static List<(string Id, string Name)> Bots(string game) => [.. Welcome["games"].FirstOrDefault(g => g["id"].Str == game)["bots"].Select(b => (b["id"].Str, b["name"].Str))];
+
+    /// <summary>The bot chosen last, on this device or another, else the game's first.</summary>
+    public static async Task<string> LastBot(string game)
+    {
+        var bots = Bots(game);
+        var key = game + ".bot";
+        try
+        {
+            var ask = Api.Get("/me/bots/" + game);
+            if (await Task.WhenAny(ask, Task.Delay(1500)) == ask && (await ask)["bot"].Str is { Length: > 0 } kept) Settings.More[key] = kept;
+        }
+        catch (ApiError) { }
+        var wanted = Settings.More.GetValueOrDefault(key, "");
+        return bots.Any(b => b.Id == wanted) ? wanted : bots.FirstOrDefault().Id ?? "";
+    }
+
+    public static async void KeepBot(string game, string bot)
+    {
+        Settings.More[game + ".bot"] = bot;
+        Settings.Save();
+        try { await Api.Put("/me/bots/" + game, new Body { ["bot"] = bot, ["age"] = 0 }); } catch (ApiError) { }
+    }
+
+    // ---- words ----
+    public static string Format(string game, string id) => Session.Game(game)["formats"].FirstOrDefault(f => f["id"].Str == id)["name"].Or(id);
+    public static int Games(J room) => room["bestOf"].IntOr(1);
+
+    /// <summary>A player's picture, or the first letter of the name in a gold frame.</summary>
+    public static Control Face(string name, float size = 34, string picture = "", bool open = false)
+    {
+        var p = new PanelContainer { CustomMinimumSize = new(size, size), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, MouseFilter = Control.MouseFilterEnum.Ignore };
+        p.AddThemeStyleboxOverride("panel", open ? new StyleBoxEmpty() : LookTheme.Flat(Look.PlateHi, Look.Edge));
+        if (open) p.Draw += () =>
+        {
+            var r = new Rect2(.5f, .5f, p.Size.X - 1, p.Size.Y - 1);
+            foreach (var (a, b) in new[] { (r.Position, new Vector2(r.End.X, r.Position.Y)), (new Vector2(r.End.X, r.Position.Y), r.End), (r.End, new Vector2(r.Position.X, r.End.Y)), (new Vector2(r.Position.X, r.End.Y), r.Position) }) p.DrawDashedLine(a, b, Look.Edge, 1, 3);
+        };
+        if (picture != "") return p.With(new CardArt("/api/v1/me/pictures/" + Api.Part(picture)));
+        return p.With(Ui.Text(open ? "+" : name == "" ? "?" : name[..1].ToUpperInvariant(), open ? Look.Muted : Look.Gold2, (int)(size * .44f), 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
+    }
+}
