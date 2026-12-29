@@ -266,6 +266,8 @@ public partial class DuelScreen : Screen
         }
     }
     float _takes;
+    /// <summary>The table stands and the first board is here.</summary>
+    public bool Stands => _ready && Table is not null && _queue.Count > 0 || !View.None;
     /// <summary>What the duel waits for, for the tools.</summary>
     public string Waits => $"{_queue.Count} steps wait, {_held - Time.GetTicksMsec():0} ms held, table {(_ready ? Table is null ? "missing" : "there" : "not ready")}, coin {Screens.CoinFlip.Open}";
 

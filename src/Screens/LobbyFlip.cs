@@ -6,11 +6,13 @@ namespace Omnigrave.Screens;
 public partial class CoinFlip : ColorRect
 {
     /// <summary>Seconds the coin is in the air, and the result can be read.</summary>
-    const double Air = 1.5, Read = 1.7;
+    const double Air = 1.5, Read = 1.7, Longest = 30;
     static CoinFlip? _now;
     readonly J _flip;
     readonly bool _asks;
-    double _time;
+    double _time, _waited, _least = 1;
+    int _calm;
+    bool _thrown;
     bool _landed, _answered;
     Label _said = null!;
     Label[] _names = [];
@@ -28,8 +30,12 @@ public partial class CoinFlip : ColorRect
 
     /// <summary>`body`: roomId, winner, names, picks and you, as room.flip has them.</summary>
     static void Show(J body) { Close(); _until = long.MaxValue; App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
+    /// <summary>For the tools: a coin as if the server had flipped it, stopped at a part of its flight.</summary>
+    public static CoinFlip Try(int winner, double at) { Show(J.Of(new Body { ["roomId"] = "", ["winner"] = winner, ["you"] = 0, ["picks"] = false, ["names"] = new List<string> { "Tester", "Opus" } })); _now!._time = at; _now._thrown = true; _now.ProcessMode = ProcessModeEnum.Disabled; _now.Turn(); return _now; }
     /// <summary>The coin lies over the duel: the table waits with its news.</summary>
     public static bool Open => _now is not null && IsInstanceValid(_now) && !_now.IsQueuedForDeletion();
+    /// <summary>The coin is in the air at this moment.</summary>
+    public static bool Turning => Open && _now!._thrown && !_now._landed;
     /// <summary>A coin is up or came down in the last seconds.</summary>
     public static bool Flying => Environment.TickCount64 < _until;
     static long _until;
@@ -57,24 +63,42 @@ public partial class CoinFlip : ColorRect
         _pick = Ui.Row(8, Ui.Button("Go Second", () => Answer(false), size: Step.Large).Grow(), Ui.Button("Go First", () => Answer(true), primary: true, size: Step.Large).Grow().Named("First"));
         _pick.Modulate = Colors.Transparent;
         _pick.Visible = _asks;
-        var body = Ui.Pad(Ui.Col(12, Ui.Row(12, _names[0].Grow(), _coin, _names[1].Grow()).High(150), _said, _pick), 20, 8, 20, 18);
+        var body = Ui.Pad(Ui.Col(12, Ui.Row(12, _names[0].Grow(), _coin, _names[1].Grow()).High(172), _said, _pick), 20, 8, 20, 18);
         AddChild(App.Within(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Panel("Coin Flip", body).Wide(Math.Min(400, App.Clear.Size.X - 16)).Middle())));
-        if (_flip["done"].Bool || !Settings.Motion || Settings.Calm) _time = Air;
-        Turn();
+        if (_flip["done"].Bool || !Settings.Motion || Settings.Calm) (_time, _thrown) = (Air, true);
+        else _said.Text = "Setting Up";
+        _coin.Ready += Turn;
     }
 
     public override void _Process(double delta)
     {
+        if (!_thrown && !Throw(delta)) return;
         // A slow frame holds the coin up; it doesn't skip its flight.
         _time += Math.Min(delta, .05);
         Turn();
         if (_landed && !_asks && _time > Air + Read) Close();
     }
 
+    /// <summary>The coin lies ready until the arena stands and the frames come evenly: nothing else is done while it turns.</summary>
+    bool Throw(double delta)
+    {
+        _waited += delta;
+        _least = Math.Min(_least, delta);
+        // Without a choice the duel opens at once, under the coin; with one the lobby stays until it is made.
+        var stands = _flip["picks"].Bool || Route.Now is Duel.DuelScreen ? Route.Now is Duel.DuelScreen d ? d.Stands : Arenas.ArenaView.Ready : false;
+        _calm = stands && delta < Math.Max(.04, _least * 1.6) ? _calm + 1 : 0;
+        if (_calm < 8 && _waited < Longest) return false;
+        _said.Text = "";
+        if (Devtools.On) GD.Print($"coin thrown after {_waited:0.00} s, arena {(stands ? "stands" : "missing")}");
+        Sound.Play("lift");
+        return _thrown = true;
+    }
+
     void Turn()
     {
         _coin.At = (float)Math.Min(1, _time / Air);
-        _coin.QueueRedraw();
+        _coin.Rest = (float)Math.Max(0, _time - Air);
+        _coin.Turn();
         if (_landed || _time < Air) return;
         _landed = true;
         var (winner, you, picks) = (_flip["winner"].Int, !_flip["you"].None && _flip["you"].Int == _flip["winner"].Int, _flip["picks"].Bool);
@@ -96,42 +120,4 @@ public partial class CoinFlip : ColorRect
 
     /// <summary>The result is read: a press goes on at once.</summary>
     public override void _GuiInput(InputEvent e) { if (_landed && !_asks && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); }
-
-    /// <summary>A coin that spins as it flies: the first player's letter in gold, the other's in silver.</summary>
-    partial class Coin : Control
-    {
-        public float At;
-        readonly string _a, _b;
-        readonly int _winner;
-        public Coin() : this("", "", 0) { }
-        public Coin(string a, string b, int winner) { (_a, _b, _winner) = (a, b, winner); CustomMinimumSize = new(96, 96); SizeFlagsVertical = SizeFlags.ShrinkCenter; MouseFilter = MouseFilterEnum.Ignore; }
-
-        public override void _Draw()
-        {
-            var ease = 1 - Mathf.Pow(1 - At, 2.4f);
-            var turn = ease * (Mathf.Tau * 5 + _winner * Mathf.Pi);
-            var up = Mathf.Sin(Mathf.Pi * At);
-            var wide = Mathf.Cos(turn);
-            var front = wide >= 0;
-            var size = 1 + .14f * up;
-            var mid = Size / 2 - new Vector2(0, 36 * up);
-            DrawSetTransform(Size / 2 + new Vector2(0, 50), 0, new(1 - .35f * up, .16f));
-            DrawCircle(Vector2.Zero, 40, Colors.Black.A(.32f * (1 - .5f * up)), true, -1, true);
-            var edge = front ? Look.Gold.Darkened(.42f) : new Color("5c6a7c");
-            var thick = Mathf.Sqrt(1 - wide * wide) * 5 * size;
-            DrawSetTransform(mid + new Vector2(front ? thick : -thick, 0), 0, new(Math.Max(.02f, Math.Abs(wide)) * size, size));
-            DrawCircle(Vector2.Zero, 48, edge, true, -1, true);
-            DrawSetTransform(mid, 0, new(Math.Max(.02f, Math.Abs(wide)) * size, size));
-            var (rim, line, face, light) = front ? (Look.Gold.Darkened(.22f), Look.Gold.Lightened(.3f), Look.Gold, Look.Gold.Lightened(.45f)) : (new Color("7e8c9e"), new Color("dfe6ee"), new Color("a9b6c6"), Colors.White);
-            DrawCircle(Vector2.Zero, 48, rim, true, -1, true);
-            DrawCircle(Vector2.Zero, 43, line, true, -1, true);
-            for (var i = 0; i <= 14; i++) { var k = i / 14f; DrawCircle(new Vector2(-12, -18) * k * .8f, 41 * (1 - k * .8f), face.Lerp(light, k * k), true, -1, true); }
-            var name = front ? _a : _b;
-            if (name == "" || Math.Abs(wide) < .08f) return;
-            var font = Look.Display(700);
-            var text = name[..1].ToUpperInvariant();
-            var box = font.GetStringSize(text, HorizontalAlignment.Left, -1, 40);
-            DrawString(font, new(-box.X / 2, font.GetAscent(40) / 2 - font.GetDescent(40) / 2 + 1), text, HorizontalAlignment.Left, -1, 40, front ? Look.OnGold : new Color("10151d"));
-        }
-    }
 }

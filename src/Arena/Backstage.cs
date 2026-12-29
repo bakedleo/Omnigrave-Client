@@ -76,7 +76,7 @@ static class Backstage
     public static IEnumerable<GeometryInstance3D> Table()
     {
         yield return new Label3D { Name = "Words", Text = "1", OutlineSize = 9, Shaded = false, DoubleSided = false, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic };
-        foreach (var name in "card glow mat shade slots tracery effects/curtain effects/ghost effects/lens effects/ribbon effects/shards effects/sign effects/spark effects/veil effects/battle".Split(' '))
+        foreach (var name in "card coin glow mat shade slots tracery effects/curtain effects/ghost effects/lens effects/ribbon effects/shards effects/sign effects/spark effects/veil effects/battle".Split(' '))
         {
             var look = new ShaderMaterial { Shader = Shaders.File("table/" + name) };
             if (name is not ("shade" or "slots" or "tracery" or "effects/spark")) yield return new MeshInstance3D { Mesh = new QuadMesh(), MaterialOverride = look };

@@ -27,12 +27,30 @@ public partial class CardNode : Node3D
     public Pose From;
     public double Start = -1;
     public float Time, Arc;
+    /// <summary>The highest thing on its way.</summary>
+    public float Over_;
     public bool Flying => Start >= 0;
     // A push of an attack, on top of the pose.
     public Vector3 Push, PushFrom, PushTo;
     public double PushStart = -1;
     public float PushTime;
     public Action? PushThen;
+    /// <summary>How far its lowest corner reaches below its middle.</summary>
+    float Dip(Quaternion q) => (Math.Abs((q * Vector3.Right).Z) * _table.Layout.Aspect + Math.Abs((q * Vector3.Up).Z)) / 2;
+    /// <summary>Where it is after a part of its way. While it turns over it is lifted by as much as its edge hangs down, so that it never cuts into the table or into what lies on it.</summary>
+    public Pose Way(float e)
+    {
+        var p = From.To(Rest, e);
+        var hangs = Math.Max(0, Dip(p.Turn) - Mathf.Lerp(Dip(From.Turn), Dip(Rest.Turn), e)) * p.Size;
+        // Up over what lies on the way soon, and down only at its end.
+        float up = Mathf.SmoothStep(0, .22f, e), down = Mathf.SmoothStep(0, .22f, 1 - e), bow = MathF.Sin(MathF.PI * e) * Arc;
+        var floor = Math.Max(p.At.Z, Math.Min(Mathf.Lerp(From.At.Z, Math.Max(Over_, From.At.Z), up), Mathf.Lerp(Rest.At.Z, Math.Max(Over_, Rest.At.Z), down)));
+        p.At.Z = floor + MathF.Sqrt(bow * bow + hangs * hangs);
+        return p;
+    }
+    /// <summary>For tests: how deep its lowest corner is under `z`.</summary>
+    public float Under(float z) => z - (Now.At.Z - Dip(Now.Turn) * Now.Size);
+
     // Its place in the fan, as it glides.
     public float FanAt = -1, FanOf, Lift;
     /// <summary>What it looks like once it has landed, when it still shows the old.</summary>

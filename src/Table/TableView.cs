@@ -203,7 +203,8 @@ public partial class TableView : Node3D
             var p = pieces[key];
             _cards[key] = card;
             var old = card.Placed ? card.Piece : null;
-            var turns = old is not null && p.Zone != "hand" && old.Zone == p.Zone && (old.Turned != p.Turned || old.Down != p.Down);
+            // A pile is not turned over as a whole: its top card is another one.
+            var turns = old is not null && p.Count <= 1 && old.Count <= 1 && p.Zone != "hand" && old.Zone == p.Zone && (old.Turned != p.Turned || old.Down != p.Down);
             // A card dropped on its place lies there until the game follows.
             var lies = card == _laidDown && card.Berth is not null && p.Zone == "hand" && !next.Fresh;
             if (card == _laidDown && !lies && p.Zone != "hand") _laidDown = null;
@@ -275,6 +276,15 @@ public partial class TableView : Node3D
         var way = c.Berth is null && c.Hand ? 6 : (c.Rest.At - c.Now.At).Length();
         c.Time = time > 0 ? time : Flight + Math.Min(Far, way * 16);
         c.Arc = arc >= 0 ? arc : .55f + Math.Min(.9f, way * .09f);
+        c.Over_ = 0;
+        Vector2 a = new(c.From.At.X, c.From.At.Y), b = new(c.Rest.At.X, c.Rest.At.Y);
+        foreach (var o in _cards.Values)
+        {
+            if (o == c || !o.Visible || o.Berth is null || o.Flying) continue;
+            var at = new Vector2(o.Rest.At.X, o.Rest.At.Y);
+            var near = Geometry2D.GetClosestPointToSegment(at, a, b);
+            if (near.DistanceTo(at) < (o.Rest.Size + Math.Max(c.From.Size, c.Rest.Size)) * .55f) c.Over_ = Math.Max(c.Over_, o.Rest.At.Z + o.Thick * o.Rest.Size + .02f);
+        }
     }
 
     /// <summary>Both hands, in the order they are drawn.</summary>
@@ -485,6 +495,19 @@ public partial class TableView : Node3D
         if (_stir > 0 || _held is not null) { _stir--; Shades(); }
     }
 
+    /// <summary>For tests: how deep a card in flight went into the table or a card that lies on it. Null: nobody measures.</summary>
+    public (float Depth, string What)? Deepest;
+    public int Measured;
+    void Measure(CardNode c)
+    {
+        Measured++;
+        var (deep, what) = (c.Under(0), "table");
+        foreach (var o in _cards.Values)
+            if (o != c && o.Visible && !o.Flying && o.Berth is not null && Math.Abs(o.Now.At.X - c.Now.At.X) < (o.Now.Size + c.Now.Size) * .36f && Math.Abs(o.Now.At.Y - c.Now.At.Y) < (o.Now.Size + c.Now.Size) * .45f
+                && (o.Now.At - c.Rest.At).Length() > .4f && (o.Now.At - c.From.At).Length() > .4f && c.Under(o.Now.At.Z + o.Thick * o.Now.Size) is var d && d > deep) (deep, what) = (d, o.Piece.Zone);
+        if (deep > Deepest!.Value.Depth) Deepest = (deep, $"{c.Piece.Zone} {c.Piece.Name} over {what}, size {c.Now.Size:0.00}, arc {c.Arc:0.00}, from {c.From.At.Z:0.00} to {c.Rest.At.Z:0.00}");
+    }
+
     void Step(CardNode c, double now, float delta)
     {
         var hand = c.Hand && c.Berth is null && !_going.Contains(c);
@@ -497,8 +520,8 @@ public partial class TableView : Node3D
             if (c.Flying)
             {
                 var e = Ease(k);
-                c.Now = c.From.To(c.Rest, e);
-                c.Now.At.Z += MathF.Sin(MathF.PI * e) * c.Arc;
+                c.Now = c.Way(e);
+                if (Deepest is not null) Measure(c);
             }
             _stir = 2;
         }

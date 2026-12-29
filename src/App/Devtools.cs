@@ -43,7 +43,7 @@ static class Devtools
         {
             await app.ToSignal(app.GetTree(), SceneTree.SignalName.ProcessFrame);
             var now = Time.GetTicksUsec(); all++;
-            if (now - last > least * 1000) { late++; sum += now - last; GD.Print($"gap {(now - last) / 1000} ms at {(last - began) / 1e6:0.00} s, {Route.Path.Split('/').ElementAtOrDefault(2)}{(Screens.CoinFlip.Open ? ", coin" : "")}, made {string.Join(' ', Made().Zip(had, (a, b) => a - b))}, stopped {GC.GetTotalPauseDuration().TotalMilliseconds:0}"); }
+            if (now - last > least * 1000) { late++; sum += now - last; GD.Print($"gap {(now - last) / 1000} ms at {(last - began) / 1e6:0.00} s, {Route.Path.Split('/').ElementAtOrDefault(2)}{(Screens.CoinFlip.Open ? Screens.CoinFlip.Turning ? ", COIN TURNS" : ", coin" : "")}, made {string.Join(' ', Made().Zip(had, (a, b) => a - b))}, stopped {GC.GetTotalPauseDuration().TotalMilliseconds:0}"); }
             had = Made();
             last = now;
         }
@@ -310,6 +310,11 @@ static class Devtools
                     }
                     Shaders.Save(w[1]);
                     break;
+                case "dips": // dips: from now on, how deep a flying card goes into the table or a card on it; told when said again
+                    foreach (var t in app.FindChildren("*", "", true, false).OfType<Tables.TableView>()) { if (t.Deepest is { } d) GD.Print($"dips {t.Measured} steps, deepest {d.Depth:0.000}: {d.What}"); t.Deepest = (-9, "nothing"); t.Measured = 0; }
+                    break;
+                case "coin": // coin WINNER SECONDS: the coin flip, stopped after so much of its flight
+                    Screens.CoinFlip.Try((int)N(1), N(2)); break;
                 case "gaps": // gaps SECONDS MS: tells of every frame that took longer, while the next lines play
                     _ = Gaps(app, N(1), N(2)); break;
                 case "kids": // kids: what stands in the app now, to see what an earlier screen left

@@ -37,6 +37,9 @@ public partial class ArenaView : Node3D
         _ahead = (key, Raise(id, mini, quality));
     }
 
+    /// <summary>Nothing is being made ahead any more.</summary>
+    public static bool Ready => _ahead is null or { Made.IsCompleted: true };
+
     /// <summary>The duel didn't come.</summary>
     public static async void Forget()
     {
