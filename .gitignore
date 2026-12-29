@@ -1,6 +1,7 @@
 .godot/
 build/
 *.import
+!brand/*.svg.import
 !data/arenas/**/*.import
 *.ipa
 .vs/

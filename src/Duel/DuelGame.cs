@@ -70,6 +70,8 @@ public abstract class DuelGame
     /// <summary>A question is open. True: the game has answered it already.</summary>
     public virtual bool Asked(Prompt prompt) => false;
     public virtual void Sent() { }
+    /// <summary>Something that shows has changed, such as a menu that closed or an undo that was asked: called before all is drawn anew.</summary>
+    public virtual void Changed() { }
     /// <summary>The connection is gone, or another duel begins: forget plans.</summary>
     public virtual void Lost() { }
 
@@ -91,10 +93,19 @@ public abstract class DuelGame
     public virtual string LifeName => "LP";
     /// <summary>Below the life in a player's plate. Return true when the game fills the whole plate itself, life included.</summary>
     public virtual bool Plate(int seat, VBoxContainer box) => false;
+    /// <summary>A plate that stays between paints, for one with motion of its own: the whole of it, name included. The game keeps it and brings it up to date here. `time`: what is left on the clock, or empty.</summary>
+    public virtual Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs) => null;
+    /// <summary>Whose turn it is and which one, for a game whose steps go through several.</summary>
+    public virtual int TurnSeat => Duel.View["turnSeat"].IntOr(-1);
+    public virtual int Turn => Duel.View["turn"].Int;
+    /// <summary>No question is open because the player's own answer plays out: nobody is waited for.</summary>
+    public virtual bool Busy => false;
     /// <summary>The question panel has nothing to say beyond the cards: it hides.</summary>
     public virtual bool Quiet => false;
     /// <summary>What the question panel holds while a question is open.</summary>
     public virtual void Question(VBoxContainer box) { }
+    /// <summary>The rail's width for a window `w` wide.</summary>
+    public virtual float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
     /// <summary>The previewed card: picture, name, line, text. `box` scrolls.</summary>
     public abstract void Preview(VBoxContainer box, object? look);
     /// <summary>The large picture of the previewed card, for Zoom. Empty: no button.</summary>
@@ -139,6 +150,8 @@ public static class DuelGames
     static readonly Dictionary<string, Func<DuelGame>> Lines = new()
     {
         ["ygo"] = () => new Games.Ygo.YgoDuel(),
+        ["fow"] = () => new Games.Fow.FowRules(),
+        ["keyforge"] = () => new Games.KeyForge.KeyForgeDuel(),
     };
     public static DuelGame? For(string game) => Lines.TryGetValue(game, out var make) ? make() : null;
 }

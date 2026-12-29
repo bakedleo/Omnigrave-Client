@@ -29,6 +29,7 @@ public abstract class Place
         Known["moonwell"] = () => new Moonwell();
         Known["cinder"] = () => new Cinder();
         Known["lanternwick"] = () => new Lanternwick();
+        Known["badger"] = () => new Badger();
         Known["astral"] = () => new Astral();
         Known["candlemere"] = () => new Candlemere();
         Known["pearlwater"] = () => new Pearlwater();
