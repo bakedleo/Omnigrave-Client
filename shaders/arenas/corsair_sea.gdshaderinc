@@ -92,11 +92,12 @@ void fragment() {
 
 	// Foam is drawn: clean loops and long licks that follow the swell.
 	vec2 p = q + (gust.yz - .5) * 26.;
-	float web = 1. - smoothstep(.04, .2, t_cells(q * .2 + rip).x), hazy_ = smoothstep(.25, 1.1, px);
-	float loops = 1. - smoothstep(.03, .24, t_cells(p * vec2(.05, .075) + vec2(0., .02 * t)).x);
+	float web = 1. - smoothstep(.04, .2, t_cells(q * .2 + rip).x), hazy_ = smoothstep(2.5, 9., px);
+	vec2 lp = p * vec2(.05, .075) + vec2(0., .02 * t);
+	float loops = 1. - smoothstep(.03, .24, t_cells(lp).x);
 	float licks = abs(t_noise(vec2(dot(p, vec2(.3, .95)) * .012 - t * .04, dot(p, vec2(-.95, .3)) * .055)).w - .5);
 	float zone = smoothstep(.42, .62, crest0 + .45 * (gust.z - .5));
-	float foam = max(smoothstep(.7, .78, loops) * zone, smoothstep(.026, .018, licks) * smoothstep(.45, .6, t_noise(q * .02 + 4.).x) * .8);
+	float foam = max(smoothstep(.7, .78, loops) * zone, smoothstep(.028, .018, licks) * smoothstep(.45, .58, t_noise(q * .02 + 4.).x) * .85);
 	// Along her side, in her wake and from her bow.
 	float gap = abs(at.x) - ship_half(at.y) - 1., along = step(-268., at.y) * step(at.y, 191.), wash = exp(-max(0., gap) * .11) * along, churn = wash * .7;
 	if (still < .5) {

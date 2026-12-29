@@ -13,7 +13,7 @@ uniform vec4 look[12];
 uniform float fine = 1.;
 varying vec2 on;
 varying vec2 size;
-varying vec3 kind;
+varying flat vec3 kind;
 varying vec3 n;
 varying vec3 way;
 

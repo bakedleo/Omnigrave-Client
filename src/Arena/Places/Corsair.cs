@@ -125,9 +125,10 @@ public sealed class Corsair : Place
         if (m.Has("cloudLight")) { r.SetShaderParameter("cloud_light", V(m["cloudLight"])); r.SetShaderParameter("cloud_shade", V(m["cloudShade"])); }
         r.SetShaderParameter("amount", m["amount"].FOr(1)); r.SetShaderParameter("stars", m["stars"].F); r.SetShaderParameter("disc", m["disc"].F);
         if (m.Has("land")) { r.SetShaderParameter("land", V(m["land"])); r.SetShaderParameter("far_land", 1f); }
+        // About the miniature the dome is as near as the edge of its sea, so that the two meet.
         var far = v.Data.Info["far"].FOr(120) * .7f;
         var dome = new MeshInstance3D { Mesh = new SphereMesh { Radius = far, Height = far * 2, RadialSegments = 48, Rings = 24 }, MaterialOverride = r, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
-        if (mini) v.Put(dome); else _offing!.AddChild(dome);
+        _offing!.AddChild(dome);
 
         // The sea stacks in the haze.
         var part = Tide.Part(v, "crags");
