@@ -98,8 +98,6 @@ public partial class App
 
     void Finger(InputEvent e)
     {
-        // The mouse's own back button.
-        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Xbutton1, Pressed: true }) { GetViewport().SetInputAsHandled(); if (_over.GetChildCount() == 0) Route.Return(); }
         var (down, at) = e switch
         {
             InputEventScreenTouch { Index: 0 } t => (t.Pressed, t.Position),
