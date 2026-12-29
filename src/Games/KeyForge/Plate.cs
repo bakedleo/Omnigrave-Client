@@ -1,0 +1,143 @@
+using Godot;
+
+namespace Omnigrave.Games.KeyForge;
+
+/// <summary>What stands in a player's plate: name, houses with the active one lit, æmber against the cost of a key, the keys, and chains, tide and token creature when there are any.</summary>
+partial class Plate : BoxContainer
+{
+    /// <summary>The æmber count, where flying æmber lands.</summary>
+    public Control Pool { get; private set; } = null!;
+    /// <summary>The player looks at the token creature's card.</summary>
+    public event Action<string>? Looked;
+    static readonly Dictionary<string, Color> Inks = new() { ["red"] = new("ff5d55"), ["blue"] = new("56a8ff"), ["yellow"] = new("ffd34f") };
+
+    /// <summary>The colour of a key.</summary>
+    public static Color Ink(string key) => Inks.GetValueOrDefault(key, Look.Text);
+
+    readonly Label _name = null!, _pool = null!, _cost = null!;
+    readonly HBoxContainer _houses = null!, _keys = null!, _more = null!;
+    readonly Label _away = null!;
+    string _shown = "";
+    int _forged = -1, _count = -1;
+    Tween? _later;
+
+    public Plate() { }
+    /// <param name="flat">One bar over or under the table, as on a phone held upright.</param>
+    public Plate(bool flat)
+    {
+        Vertical = true;
+        AddThemeConstantOverride("separation", flat ? 2 : 4);
+        MouseFilter = MouseFilterEnum.Ignore;
+        _name = Ui.Text("", Look.Gold, flat ? 12 : 13, 600, true);
+        _name.AddThemeFontOverride("font", Look.Display());
+        _away = Ui.Text("Away", Look.Red2, 11, 700).Do(l => l.Visible = false);
+        _houses = Ui.Row(flat ? 0 : 3);
+        _pool = Ui.Text("0", Look.Bright, flat ? 20 : 27, 700);
+        _cost = Ui.Text("", Look.Muted, flat ? 12 : 13, 600);
+        _keys = Ui.Row(flat ? 0 : 4);
+        Pool = Ui.Row(5, Symbols.Icon("aember", flat ? 18 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        var top = Ui.Row(8, _name.Grow(), _away, _houses);
+        var low = Ui.Row(8, Pool, flat ? null : Ui.Space(), _keys);
+        if (flat) AddChild(Ui.Row(8, top.Grow(), low)); else this.With(top, low);
+        AddChild(_more = Ui.Row(14));
+        foreach (var c in GetChildren().OfType<Control>()) Pass(c);
+    }
+    static void Pass(Control c) { c.MouseFilter = MouseFilterEnum.Pass; foreach (var k in c.GetChildren().OfType<Control>()) Pass(k); }
+
+    /// <param name="house">The active house, on the plate of the player whose turn it is.</param>
+    /// <param name="late">Seconds until the æmber that is on its way has landed: only then the count rises.</param>
+    public void Show(Side s, Board b, string name, bool away, bool turn, string house, float late = 0)
+    {
+        _name.Text = name.ToUpperInvariant();
+        _name.AddThemeColorOverride("font_color", turn ? Look.Gold2 : Look.Gold);
+        _away.Visible = away;
+        _cost.Text = "/ " + s.KeyCost;
+        var before = _count;
+        _count = s.Aember;
+        _later?.Kill();
+        if (late > 0 && _count > before && before >= 0) { _later = CreateTween(); _later.TweenInterval(late); _later.TweenCallback(Callable.From(Count)); } else Count();
+        void Count()
+        {
+            _pool.Text = _count.ToString();
+            _pool.AddThemeColorOverride("font_color", _count >= s.KeyCost ? Look.Gold2 : Look.Bright);
+            if (before >= 0 && before != _count && Settings.Motion) Rise(_count - before);
+        }
+
+        var flat = GetChildCount() == 2;
+        var now = $"{string.Join(',', s.Houses)} {house} {string.Join(',', s.Plate)} {s.Chains} {b.Tides} {b.High} {s.Token} {App.Scale}";
+        if (now == _shown) return;
+        _shown = now;
+        _houses.Clear();
+        foreach (var h in s.Houses) _houses.AddChild(new Badge(h, h == house, flat ? 24 : 26));
+        _keys.Clear();
+        var many = s.KeysToWin > 3;
+        var forged = s.Keys.Count;
+        foreach (var (color, done, cost) in s.Plate)
+        {
+            var size = flat ? 16 : many ? 17 : 20;
+            var key = Symbols.Icon("key", size, false, done ? Inks.GetValueOrDefault(color, Look.Text) : Look.Line2);
+            key.MouseFilter = MouseFilterEnum.Pass;
+            key.TooltipText = $"{Names.Capital(color)} Key{(cost is not null && !done ? $" · {cost}" : "")}";
+            key.CustomMinimumSize = new(flat ? 17 : many ? 22 : 26, 26);
+            if (cost is not null && !done) { var n = Ui.Text(cost.Value.ToString(), Look.Bright, 11, 700); n.AddThemeConstantOverride("outline_size", 4); n.AddThemeColorOverride("font_outline_color", Colors.Black); n.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); n.GrowHorizontal = GrowDirection.Begin; n.GrowVertical = GrowDirection.Begin; key.AddChild(n); }
+            _keys.AddChild(key);
+        }
+        if (_forged >= 0 && forged > _forged && Settings.Motion && _keys.GetChildren().OfType<TextureRect>().ElementAtOrDefault(Array.IndexOf(Names.Keys, s.Keys[^1])) is { } just)
+        {
+            just.PivotOffset = just.CustomMinimumSize / 2;
+            just.Scale = Vector2.One * 2.6f; just.Modulate = new(3, 3, 3);
+            var t = just.CreateTween().SetParallel().SetEase(Tween.EaseType.Out).SetTrans(Tween.TransitionType.Cubic);
+            t.TweenProperty(just, "scale", Vector2.One, .9); t.TweenProperty(just, "modulate", Colors.White, .9);
+        }
+        _forged = forged;
+
+        _more.Clear();
+        if (s.Chains > 0) _more.AddChild(Ui.Row(5, Symbols.Icon("chain", 15, true), Ui.Text(s.Chains.ToString(), Look.Muted, 13, 700)));
+        if (b.Tides)
+        {
+            var (word, ink) = b.High is null ? ("Neutral", Look.Muted) : b.High == s.Seat ? ("High", new Color("bfeaff")) : ("Low", Look.Dim);
+            _more.AddChild(Ui.Row(5, Symbols.Icon("tide", 15, true, ink), Ui.Text(word, ink, 13, 700)).Do(r => r.TooltipText = word + " Tide"));
+        }
+        if (s.Token != "")
+        {
+            var token = new Button { CustomMinimumSize = new(24, 24), TooltipText = "Token Creature", AccessibilityName = "Token Creature", Icon = Symbols.Get("token", 16), IconAlignment = HorizontalAlignment.Center, ThemeTypeVariation = "Ghost" };
+            token.Pressed += () => Looked?.Invoke(s.Token);
+            token.MouseEntered += () => Looked?.Invoke(s.Token);
+            _more.With(Ui.Space(), token);
+        }
+        _more.Visible = _more.GetChildCount() > 0;
+    }
+
+    /// <summary>A gain or a loss beside the count.</summary>
+    void Rise(int by)
+    {
+        var l = Ui.Text(by > 0 ? "+" + by : by.ToString(), by > 0 ? Look.Green : Look.Red2, 14, 800);
+        l.TopLevel = true; l.MouseFilter = MouseFilterEnum.Ignore;
+        Pool.AddChild(l);
+        var at = Pool.GlobalPosition + new Vector2(26, -13);
+        l.GlobalPosition = at + new Vector2(0, 6);
+        var t = l.CreateTween();
+        t.TweenProperty(l, "global_position", at, .18);
+        t.TweenInterval(.7);
+        t.TweenProperty(l, "global_position", at - new Vector2(0, 14), .37);
+        t.Parallel().TweenProperty(l, "modulate:a", 0, .37);
+        t.TweenCallback(Callable.From(l.QueueFree));
+    }
+
+    sealed partial class Badge : TextureRect
+    {
+        readonly bool _on;
+        public Badge() { }
+        public Badge(string house, bool on, int size)
+        {
+            _on = on;
+            Texture = Symbols.Get(house, size - 4);
+            StretchMode = StretchModeEnum.KeepCentered;
+            CustomMinimumSize = new(size, size);
+            TooltipText = Names.House(house);
+            SelfModulate = Colors.White.A(on ? 1 : .6f);
+            MouseFilter = MouseFilterEnum.Pass;
+        }
+        public override void _Draw() { if (_on) { DrawRect(new(Vector2.Zero, Size), Look.Text.A(.12f)); DrawRect(new Rect2(Vector2.Zero, Size).Grow(-.5f), Look.Gold, false, 1); } }
+    }
+}

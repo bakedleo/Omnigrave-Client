@@ -10,7 +10,7 @@ public sealed class KeyForgeGame() : CardGame(Catalog.Game)
     public override Control DeckPage(string deck, Action back) => new DeckPage(deck, back);
     public override bool DrawsDecks => true;
     public override Task<Texture2D?> DeckPicture(J deck) => Backs.Get(deck["name"].Str, Decklist.HousesOf(deck));
-    public override string DeckLine(J deck) => Names.DeckLine(deck["line"].Str);
+    public override string DeckLine(J deck) => deck["line"].Str is { Length: > 0 } line ? Names.DeckLine(line) : string.Join(" · ", Decklist.HousesOf(deck).Select(Names.House));
     public override Action Import(Action done) => () => ImportDialog.Open(done);
 }
 
