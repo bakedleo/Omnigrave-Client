@@ -43,6 +43,8 @@ public partial class CardNode : Node3D
     readonly MeshInstance3D _glow;
     readonly ShaderMaterial _look;
     Label3D? _title, _note, _marks, _steps, _name;
+    Label3D? _hurt;
+    bool _cut;
     string _shown = "?", _backed = "?";
 
     public CardNode() { _table = null!; Sheet = _glow = null!; _look = null!; }
@@ -150,7 +152,10 @@ public partial class CardNode : Node3D
     void Words()
     {
         var p = Piece;
-        Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this));
+        var cut = p.Engraved || _table.Layout.Zones.GetValueOrDefault(p.Zone)?.Pile == true;
+        if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
+        Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this, cut));
+        Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Red2.Lightened(.15f); return l; });
         Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Sans(700), Colors.White, .3f));
         Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Display(700), Look.GoldHi, .34f));
         Say(ref _note, p.Note, () => Word(.15f, Look.Sans(700), Colors.White, .34f));
@@ -172,19 +177,27 @@ public partial class CardNode : Node3D
         var turn = Now.Turn;
         if (Push != default && !Hand) turn = new Quaternion(Vector3.Back, Math.Clamp(-Push.X * .09f, -.35f, .35f)) * turn;
         Transform = new Transform3D(new Basis(turn).Scaled(Vector3.One * Now.Size), at);
-        if (Berth is not { } b) { Hide(_title); Upright(_steps, default, .02f); Hide(_note); if (_marks is not null) _marks.Visible = false; return; }
+        if (Berth is not { } b) { Hide(_title); Hide(_hurt); Upright(_steps, default, .02f); Hide(_note); if (_marks is not null) _marks.Visible = false; return; }
         var still = !Flying && Push == default;
         if (_title is not null && Piece.Title != "")
         {
             _title.Visible = still;
+            if (_hurt is not null) _hurt.Visible = still && Piece.Hurt != "";
             if (still)
             {
                 var pile = Piece.Count > 1 || _table.Layout.Zones.GetValueOrDefault(Piece.Zone)?.Pile == true;
-                float tall = pile ? 0 : .02f, room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
+                float tall = _cut ? 0 : .02f, room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
                 // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
                 var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
                 var y = (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
-                Flat(_title, new(b.X, y, .006f + tall));
+                if (_hurt is { Visible: true })
+                {
+                    float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
+                    float first = Wide(_title), last = Wide(_hurt);
+                    Flat(_title, new(b.X - last / 2, y, .006f + tall));
+                    Flat(_hurt, new(b.X + first / 2, y, .006f + tall));
+                }
+                else Flat(_title, new(b.X, y, .006f + tall));
             }
         }
         var top = Thick * Now.Size + .02f;

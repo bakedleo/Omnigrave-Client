@@ -253,6 +253,8 @@ public partial class DuelScreen
         var field = _field.Size;
         _question.CustomMinimumSize = new(Math.Clamp(field.X * .5f - field.Y * .36f - 16, 228, 302), 0);
         _question.ResetSize();
+        // Words that wrap know their height only once they have a width.
+        Callable.From(() => { if (_question is { } q && IsInstanceValid(q)) q.ResetSize(); }).CallDeferred();
     }
 
     void PaintEnd(VBoxContainer col, J over)
