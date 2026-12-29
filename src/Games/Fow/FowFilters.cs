@@ -54,8 +54,7 @@ public sealed class FowFilters
         IEnumerable<FowCard> found;
         if (Printings || Set != "")
         {
-            // A back side is listed only when the card has no front, as some J-rulers.
-            found = hits.Where(c => Fits(c) && (!c.Back || cards.Printings(c.Script).All(p => p.Back)));
+            found = hits.Where(c => Fits(c) && cards.Listed(c));
             if (!Printings) found = found.DistinctBy(c => (c.Script, cards.VersionOf(c)));
         }
         else found = hits.DistinctBy(c => c.Script).SelectMany(c => cards.Versions(c.Script)).Select(cards.NewestOf).Where(Fits);

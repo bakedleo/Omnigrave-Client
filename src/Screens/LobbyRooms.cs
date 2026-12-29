@@ -122,6 +122,13 @@ public static class Rooms
         Drop(id);
     }
 
+    /// <summary>A spectator goes away from a duel.</summary>
+    public static async Task StopWatching(string id)
+    {
+        Drop(id);
+        try { await Play.Ask("room.leave", new Body { ["roomId"] = id }); } catch (ApiError) { }
+    }
+
     /// <summary>Another place in the same room: a seat, or among the spectators.</summary>
     public static async Task Sit(J room, bool watch)
     {

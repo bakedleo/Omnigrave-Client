@@ -31,13 +31,13 @@ public partial class DuelScreen
     readonly VBoxContainer?[] _plates = new VBoxContainer?[2];
     readonly PanelContainer?[] _plateBoxes = new PanelContainer?[2];
     PanelContainer? _question;
-    VBoxContainer? _asking, _card, _order, _foot, _section;
+    VBoxContainer? _topBar, _asking, _card, _order, _foot, _section;
     HBoxContainer? _cardHead, _orderHead;
     Control? _over;
     bool _logOpen, _viewOpen;
     Action? _turned;
 
-    static float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
+    float RailWide(float w) => Rules?.RailWide(w) ?? Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
 
     static StyleBox Side(int l, int t, int r, int b, Color? fill = null) { var s = new StyleBoxFlat { BgColor = fill ?? Look.Pn, BorderColor = Look.Line, BorderWidthLeft = l, BorderWidthTop = t, BorderWidthRight = r, BorderWidthBottom = b }; return s; }
     static PanelContainer Boxed(StyleBox s, Control? inside = null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", s); return inside is null ? p : p.With(inside); }
@@ -77,6 +77,9 @@ public partial class DuelScreen
         _question.AnchorLeft = _question.AnchorRight = _question.AnchorTop = _question.AnchorBottom = 1;
         _question.OffsetRight = _question.OffsetLeft = _question.OffsetBottom = _question.OffsetTop = -12;
         _question.GrowHorizontal = _question.GrowVertical = GrowDirection.Begin;
+        // Words that wrap know their height only once they have a width: the panel closes up again then.
+        var asks = _question;
+        asks.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(asks)) asks.ResetSize(); }).CallDeferred();
         _hud.AddChild(_question);
         // Its words wrap once it has its width; then it is as low as they need.
         _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
@@ -105,7 +108,7 @@ public partial class DuelScreen
     {
         var col = Ui.Col(0).Fill();
         var line = Ui.Row(0);
-        _plateBoxes[1] = Boxed(Side(0, 0, 0, 1), Ui.Col(0, line.High(40)));
+        _plateBoxes[1] = Boxed(Side(0, 0, 0, 1), Ui.Col(0, line.High(40), _topBar = Ui.Col(0)));
         line.With(_plates[1] = Ui.Col(0).Grow(), Ui.Pad(_orderHead = Ui.Row(2), 0, 0, 8, 0));
         _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(40));
         _foot = Ui.Col(0);
@@ -139,7 +142,7 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Math.Clamp(r.Size.X * .14f, 154, 195) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
-        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.6f : 1;
+        Table.HandScale = Form == "tall" ? 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
     }
@@ -190,16 +193,19 @@ public partial class DuelScreen
         if (_plates[i] is not { } col) return;
         var seat = i == 0 ? Me : 1 - Me;
         var phone = _form is "tall" or "low";
-        col.Clear();
         var turn = TurnSeat == seat;
+        var own = Rules.OwnPlate(seat, phone, Away(seat), Over is null && Left(seat) is { } time ? $"{time / 60}:{time % 60:00}" : "", _runs[seat]);
+        if (own is null || own.GetParent() != col) { if (own?.GetParent() is { } was) was.RemoveChild(own); col.Clear(); if (own is not null) col.AddChild(own); }
         if (_plateBoxes[i]!.GetThemeStylebox("panel") is CutBox cut) { cut.Lit = turn; _plateBoxes[i]!.QueueRedraw(); }
         else _plateBoxes[i]!.AddThemeStyleboxOverride("panel", new StyleBoxFlat { BgColor = Look.Pn, BorderColor = turn ? Look.Gold2 : Look.Line, BorderWidthLeft = turn ? 4 : 0, BorderWidthTop = turn ? 0 : i == 0 ? 1 : 0, BorderWidthBottom = !turn && i == 1 ? 1 : 0 });
+        if (own is not null) return;
         var name = Ui.Title(SeatName(seat).ToUpperInvariant(), phone ? 13 : 12, turn ? Look.Gold2 : Look.Gold);
         name.ClipText = true; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
         var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(110, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
         foreach (var e in extra) col.RemoveChild(e);
@@ -208,7 +214,8 @@ public partial class DuelScreen
         var to = Mathf.Clamp(life / (float)Math.Max(1, Rules.FullLife), 0, 1);
         _lifeShown[i] = to;
         if (Math.Abs(bar.Part - to) > .001f) bar.CreateTween().TweenProperty(bar, nameof(LifeBar.Part), to, .5); else bar.Part = to;
-        col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
+        if (_form == "tall" && i == 1 && _topBar is not null) { _topBar.Clear(); _topBar.AddChild(bar); }
+        else col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
         foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 0) : e);
     }
 
@@ -252,8 +259,10 @@ public partial class DuelScreen
 
     void PaintQuestion()
     {
-        if (_asking is not { } col || _question is null) return;
-        col.Clear();
+        if (_asking is not { } slot || _question is null) return;
+        slot.Clear();
+        // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
+        var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
         var window = Prompt is not null && _undo is null && Rules.Window() is not null;
         var hide = false;
         if (Offline || Restoring || View.None) col.AddChild(Said(View.None && !Offline ? "Setting Up" : "Reconnecting"));
@@ -272,15 +281,19 @@ public partial class DuelScreen
             say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = ""; };
             col.AddChild(say);
         }
+        else if (Rules.Busy) hide = true;
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
         if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
         _question.Visible = !hide || _form == "tall";
+        Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
+        slot.AddChild(col);
         if (phone) return;
-        Wrap(col, QuestionWide - 34);
         _question.CustomMinimumSize = new(QuestionWide, 0);
         _question.ResetSize();
+        // Words that wrap know their height only once they have a width.
+        Callable.From(() => { if (_question is { } q && IsInstanceValid(q)) q.ResetSize(); }).CallDeferred();
     }
 
     void PaintEnd(VBoxContainer col, J over)
@@ -366,7 +379,7 @@ public partial class DuelScreen
         if (steps.Count > 0)
         {
             var row = Ui.Row(0);
-            if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{View["turn"].Int}", Look.Text, 11, 700), 8, 0, 6, 0));
+            if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{Rules.Turn}", Look.Text, 11, 700), 8, 0, 6, 0));
             foreach (var p in steps)
             {
                 var ink = p.On ? Look.Gold2 : p.Go is not null ? Look.Text : Look.Dim;

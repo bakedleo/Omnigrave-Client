@@ -33,6 +33,8 @@ static partial class AccountCrash
         TaskScheduler.UnobservedTaskException += (_, e) => { if (e.Exception.InnerException is { } x and not ApiError) Note(x.GetType().FullName ?? "Exception", x.Message, x.StackTrace ?? ""); };
     }
 
+    public static void Stop() { if (_ear is not null) OS.RemoveLogger(_ear); _ear = null; }
+
     static Body Report(string type, string message, string stack) => new()
     {
         ["where"] = "core", ["app"] = _app, ["platform"] = Session.Info["platform"].Str, ["os"] = _os, ["game"] = Route.Now?.Game is { Length: > 0 } g ? g : null,
