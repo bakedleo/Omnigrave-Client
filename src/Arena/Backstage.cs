@@ -76,13 +76,13 @@ static class Backstage
     public static IEnumerable<GeometryInstance3D> Table()
     {
         yield return new Label3D { Name = "Words", Text = "1", OutlineSize = 9, Shaded = false, DoubleSided = false, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic };
-        foreach (var name in "card glow mat shade slots tracery effects/curtain effects/ghost effects/lens effects/ribbon effects/shards effects/sign effects/spark effects/veil effects/battle".Split(' '))
+        foreach (var name in "card glow mat shade slots tracery effects/curtain effects/ghost effects/lens effects/ribbon effects/shards effects/sign effects/spark effects/veil effects/battle effects/swell effects/solid".Split(' '))
         {
             var look = new ShaderMaterial { Shader = Shaders.File("table/" + name) };
-            if (name is not ("shade" or "slots" or "tracery" or "effects/spark")) yield return new MeshInstance3D { Mesh = new QuadMesh(), MaterialOverride = look };
+            if (name is not ("shade" or "slots" or "tracery" or "effects/spark" or "effects/sign" or "effects/battle" or "effects/swell" or "effects/ribbon" or "effects/curtain")) yield return new MeshInstance3D { Mesh = new QuadMesh(), MaterialOverride = look };
             else
             {
-                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, UseColors = name is "effects/spark" or "tracery", Mesh = new QuadMesh(), InstanceCount = 1 };
+                var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, UseColors = name is not ("shade" or "slots"), Mesh = new QuadMesh(), InstanceCount = 1 };
                 many.SetInstanceTransform(0, Transform3D.Identity);
                 yield return new MultiMeshInstance3D { Multimesh = many, MaterialOverride = look };
             }

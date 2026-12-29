@@ -3,7 +3,7 @@ using Godot;
 namespace Omnigrave.Tables;
 
 /// <summary>What a small flying thing looks like: the numbers are the shader's.</summary>
-public enum Bit { Glow, Star, Streak, Petal, Leaf, Splinter, Coin, Drop, Bubble, Smoke, Crystal, Page, Ball }
+public enum Bit { Glow, Star, Streak, Petal, Leaf, Splinter, Coin, Drop, Bubble, Smoke, Crystal, Page, Ball, Fire }
 
 /// <summary>
 /// The nature of a card, seen in its effects: fire throws embers, water rings and drops, wind leaves. A game may name it in <see cref="Fx.Kin"/>;

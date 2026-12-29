@@ -294,7 +294,7 @@ public partial class Effects
             Lay(Sign.Wave, at, 12, second, 1);
             Lay(Sign.Wave, at, 7, ink, .8f, -1, .1f);
             Stand(Sign.Flash, High(at, .8f), 10, 5, second, .5f);
-            Lens(0, new(1, .30f, .16f), .45f, .8f);
+            if (side > 0) Lens(0, new(1, .30f, .16f), .45f, .8f);
             Table.Shake(.09f);
             for (int i = 0, all = Count(110); i < all; i++) { var a = Turned(); Spark(i % 4 == 0 ? Bit.Splinter : i % 4 == 1 ? Bit.Glow : Bit.Streak, High(at, .3f), new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * Any(1.2f, 7) + new Vector3(0, 0, Any(.6f, 5)), i % 2 == 0 ? ink : second, i % 4 < 2 ? Any(.14f, .26f) : Any(.06f, .11f), Any(.5f, 1.3f), -5, 1.3f, i % 4 == 0 ? .3f : 1, i % 4 > 1 ? .5f : 0); }
         });
@@ -321,7 +321,6 @@ public partial class Effects
     {
         var e = Edge(fx.Side);
         var k = Kin.Named("life");
-        Lay(Sign.Flames, e + new Vector3(0, fx.Side >= 0 ? 1.1f : -1.1f, 0), Wide * 2, 3, k.Main.A(.75f), 1.2f, 1, 0, fx.Side >= 0 ? 0 : MathF.PI);
         for (int i = 0, all = Count(40); i < all; i++) Spark(i % 3 == 0 ? Bit.Star : Bit.Glow, e + new Vector3(Any(-Wide, Wide) * .8f, Any(0, 1) * (fx.Side >= 0 ? 1 : -1), .05f), new(Any(-.2f, .2f), Any(-.1f, .4f), Any(.5f, 1.9f)), i % 2 == 0 ? k.Main : k.Second, Any(.12f, .3f), Any(.8f, 1.5f), .3f, .9f, 1, 0, Any(0, .35f));
     }
 
@@ -329,7 +328,6 @@ public partial class Effects
     {
         var e = Edge(fx.Side);
         var ink = new Color(1, .42f, .28f);
-        Lay(Sign.Flames, e + new Vector3(0, fx.Side >= 0 ? .7f : -.7f, 0), Wide * 1.5f, 1.4f, ink.A(.5f), .7f, 0, 0, fx.Side >= 0 ? 0 : MathF.PI);
         for (int i = 0, all = Count(16); i < all; i++) Gather(Bit.Glow, e + new Vector3(Any(-3, 3), 0, .05f), e * .55f + new Vector3(0, 0, .4f), i % 2 == 0 ? ink : new(1, .8f, .5f), Any(.12f, .22f), Any(.45f, .8f), Any(-1, 1), 1, .15f);
     }
 

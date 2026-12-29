@@ -66,6 +66,7 @@ void vertex() {
 	}
 }
 void fragment() {
+	vec3 lies = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))); float lum = mix(1., .62 + .62 * abs(dot(lies, normalize(vec3(-.35, .55, .76)))), smoothstep(.02, .15, u));
 	vec3 c = mix(texture(back, UV).rgb, texture(front, UV).rgb, up);
 	float flash = .5 * smoothstep(0., .08, .08 - u);
 	if (way < .5) {
@@ -100,4 +101,5 @@ void fragment() {
 		c = mix(c, vec3(.86, .76, .56) * (1. - lines), g * .85); c = mix(c, ink * 1.5, clamp(smoothstep(.75 - .6 * burn, 1., UV2.x) * burn + flash, 0., 1.));
 		ALBEDO = c; ALPHA = 1. - smoothstep(.72, 1., u + .1 * mine);
 	}
+	if (way < .5 || way > 1.5 && way < 2.5 || way > 3.5) ALBEDO *= lum;
 }

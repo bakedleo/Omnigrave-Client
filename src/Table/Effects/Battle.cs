@@ -29,8 +29,9 @@ public partial class Effects
     Style Ours => Style.Of(Table.Arena.Data.Id);
 
     // ---- its own signs (shaders/table/effects/battle.gdshader) ----
-    enum Mark { Crescent = 0, Lava = 1, Splash = 2, Shot = 3, Lock = 4, Spill = 5, Whirl = 6, Roller = 7, Column = 20, Firework = 30, Moon = 31, Hammer = 32, Tankards = 33, Powder = 34, Burst = 35, Bolts = 36 }
-    Pool? _marks, _arms;
+    enum Mark { Crescent = 0, Lava = 1, Shot = 3, Lock = 4, Spill = 5, Whirl = 6, Shadow = 8, Burst = 35, Halo = 36 }
+    enum Swell { Crown = 0, Roller = 1, Fountain = 2 }
+    Pool? _marks, _arms, _swells;
     /// <summary>One that lies on the cloth.</summary>
     void Mark_(Mark kind, Vector3 at, float w, float h, Color tint, float life, float after = 0, float turn = 0, bool above = false)
     {
@@ -42,10 +43,76 @@ public partial class Effects
     /// <summary>One that stands there or faces the eye.</summary>
     void Arm(Mark kind, Vector3 at, float w, float h, Color tint, float life, float after = 0, float own = -1) =>
         _arms!.Add(new(w, 0, 0), new(0, h, 0), Vector3.Back, at, tint, _now + after, life, (int)kind, own < 0 ? Chance.NextSingle() : own);
-    /// <summary>A column of water or molten rock; from above only its foot would show, so then it is a splash.</summary>
-    void Column(Vector3 at, float w, float h, Color tint, float life, bool molten, float after = 0)
+    /// <summary>A crescent that swings through the air, tipped out of the table's plane.</summary>
+    void Blade(Vector3 at, float size, Color tint, float life, float turn, float tip, float after = 0)
     {
-        if (Upright > .15f) Arm(Mark.Column, High(at, .03f), w, h, tint.A(tint.A * Math.Min(1, .3f + Upright)), life, after, molten ? .75f : .25f);
+        var b = new Basis(Vector3.Back, turn) * new Basis(Vector3.Right, tip);
+        _arms!.Add(b.X * size, b.Y * size, b.Z, at, tint, _now + after, life, (int)Mark.Crescent, Chance.NextSingle());
+    }
+    /// <summary>Water, ale or molten rock that stands up. `x` and `y` are its half widths, `high` its height; a wave rolls along `turn`.</summary>
+    void Rise(Swell kind, Vector3 at, float x, float y, float high, Color tint, float life, float after = 0, float turn = 0)
+    {
+        var b = new Basis(Vector3.Back, turn);
+        _swells!.Add(b.X * x, b.Y * y, Vector3.Back * high, High(at, .012f), tint, _now + after, life, (int)kind, Chance.NextSingle());
+    }
+
+    // ---- solid things ----
+    /// <summary>A solid thing (see <see cref="Shapes"/>) that moves as `where` tells from the seconds since it came. Its shadow is <see cref="Shade"/>.</summary>
+    void Prop(string shape, float life, Func<float, Transform3D> where, Color glow, float heat = 1, float after = 0)
+    {
+        var look = new ShaderMaterial { Shader = Shaders.File("table/effects/solid") };
+        look.SetShaderParameter("glow", glow); look.SetShaderParameter("heat", heat); look.SetShaderParameter("moon", shape == "moon" ? 1f : 0f);
+        var node = new MeshInstance3D { Mesh = Shapes.Of(shape), MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off };
+        var born = _now + after;
+        void Each() { node.Visible = _now >= born; node.Transform = where(Math.Max(0, _now - born)); }
+        Each();
+        Root.AddChild(node);
+        _things.Add(new(node, look, born + life, node.QueueFree, Each));
+    }
+    static Transform3D Posed(Vector3 at, Basis turn, float size) => new(turn.Scaled(Vector3.One * Math.Max(.001f, size)), at);
+    /// <summary>1 while it is there, soon 0 when it goes from `from` on.</summary>
+    static float Whole(float t, float from, float takes = .14f) { var k = Math.Clamp((t - from) / takes, 0, 1); return 1 - k * k; }
+    /// <summary>A shadow gathers on the cloth and the cards until something lands.</summary>
+    void Shade(Vector3 at, float size, float lands) => Mark_(Mark.Shadow, High(at, .13f), size, White, lands / .42f, 0, 0, above: true);
+
+    // ---- fire and fireworks, made of many ----
+    /// <summary>A ball of fire that rolls outward and turns into smoke.</summary>
+    void Blaze(Vector3 at, float size, Color tint, float n, float after = 0, float up = 1.6f)
+    {
+        for (int i = 0, all = Math.Max(5, Count(n)); i < all; i++)
+        {
+            float a = Turned(), r = MathF.Sqrt(Chance.NextSingle());
+            var way = new Vector3(MathF.Cos(a) * r, MathF.Sin(a) * r, Any(.1f, 1) * (1.2f - r));
+            Spark(Bit.Fire, High(at, .22f * size) + way * .22f * size, new Vector3(way.X * 2.6f, way.Y * 2.6f, way.Z * up * 1.7f) * size, tint, Any(.85f, 1.35f) * size, Any(.55f, 1), .5f, 2.8f, 0, 0, after + Any(0, .07f));
+        }
+    }
+
+    /// <summary>A firework that opens like a ball, all round, and crackles.</summary>
+    void Firework(Vector3 at, float size, Color one, Color two, float after = 0)
+    {
+        for (int i = 0, all = Count(60); i < all; i++)
+        {
+            // Spread evenly over a ball.
+            float z = 1 - 2 * (i + .5f) / all, a = i * 2.39996f, r = MathF.Sqrt(1 - z * z);
+            var way = new Vector3(MathF.Cos(a) * r, MathF.Sin(a) * r, z) * size * Any(.88f, 1.05f);
+            var tint = i % 3 == 0 ? two : one; var life = Any(.75f, 1.05f);
+            Spark(Bit.Streak, at, way * 3.4f, tint, .13f, life, -1.5f, 2.9f, 1, .9f, after);
+            Spark(Bit.Glow, at, way * 3.4f, tint.Lightened(.35f), .27f, life, -1.5f, 2.9f, 1, 0, after);
+            if (i % 2 == 0) Spark(Bit.Star, at + way * 1.02f, way * .2f, White, Any(.16f, .28f), Any(.14f, .3f), -1, 2, 1, 0, after + Any(.38f, .62f));
+        }
+        Stand(Sign.Flash, at, 2.6f * size, 2 * size, one.Lightened(.4f), .22f, after);
+    }
+
+    /// <summary>Lightning from one place to several round another.</summary>
+    void Bolts(Vector3 from, Vector3 to, float wide, Color one, Color two, int n)
+    {
+        for (var i = 0; i < n; i++)
+        {
+            var a = MathF.Tau * (i + Any(0, .7f)) / n;
+            var end = to + new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * wide * Any(.65f, 1.1f);
+            Ribbon(1, from, High(end, .08f), i % 2 == 0 ? one : two, .36f, Any(.1f, .5f), Any(.45f, .65f), i * .025f);
+            Lay(Sign.Pool, end, .9f, one, .4f, -1, .08f + i * .025f);
+        }
     }
 
     // ---- sparks by the handful ----
@@ -60,7 +127,7 @@ public partial class Effects
         }
     }
 
-    static readonly Color Soot = new(.13f, .12f, .13f, .5f), Wood = new(.62f, .36f, .16f), Gold = new(1, .80f, .32f), Autumn = new(.80f, .33f, .14f), Foam = new(1, .95f, .82f), Paper = new(.97f, .90f, .72f);
+    static readonly Color Soot = new(.13f, .12f, .13f, .5f), Wood = new(.62f, .36f, .16f), Gold = new(1, .80f, .32f), Autumn = new(.80f, .33f, .14f), Red = new(1, .36f, .28f), Green = new(.42f, .92f, .68f), Violet = new(.72f, .52f, 1), Foam = new(1, .95f, .82f), Paper = new(.97f, .90f, .72f);
 
     // ---- an attack is declared ----
     sealed class Arrow { public required CardNode From; public CardNode? To; public required Color Tint; public int Place, Line; public float Since; public Vector3 A, B; public bool Seen; }
@@ -130,37 +197,74 @@ public partial class Effects
         var s = Ours;
         var a = Lies(from, false).At - from.Push; var b = to is not null ? Lies(to, false).At : a + way * far;
         var face = High(b, .5f);
+        var direct = to is null;
+        var turn = MathF.Atan2(way.Y, way.X);
+        var spin = Any(-.4f, .4f);
         switch (s.Name)
         {
             case "moonwell":
-                Arm(Mark.Moon, High(b + new Vector3(0, 1.1f, 0), 1.1f), 3.4f, 3.4f, s.Second.A(.75f), .95f, .06f);
+                var moon = b + new Vector3(0, 1.5f, 0);
+                Arm(Mark.Halo, High(moon, 1.5f), 3.6f, 3.6f, s.Second.A(.35f), .95f);
+                Prop("moon", .95f, t => Posed(High(moon, -.8f + 2.4f * Eased(t / .34f)), new(Vector3.Back, .5f + t * .5f), .72f * Whole(t, .68f, .26f)), s.Second);
                 for (int i = 0, all = Count(12); i < all; i++) Send(Bit.Petal, a + new Vector3(Any(-.6f, .6f), Any(-.6f, .6f), .2f), face, s.Main, Any(.2f, .3f), Any(.28f, .42f), Any(.3f, 1), Any(-3, 3), 0, 0);
                 break;
-            case "cinder": // It lands at .42 of its life.
-                Arm(Mark.Hammer, High(b + new Vector3(.1f, .55f, 0), .8f), 3.3f, 3.3f, s.Main, lands / .42f);
+            case "cinder":
+                // It swings round the end of its shaft, lands on the beat, springs back a little and is gone.
+                var size = direct ? 1.25f : .92f;
+                var stands = new Basis(Vector3.Back, .62f + spin * .5f);
+                Shade(b, 2.7f * size, lands);
+                Prop("hammer", lands + .42f, t =>
+                {
+                    float k = Math.Clamp(t / lands, 0, 1), after = t - lands, up = 1.75f * (1 - k * k * k) + (after > 0 ? .16f * MathF.Sin(MathF.PI * Math.Min(1, after / .2f)) + 1.2f * MathF.Pow(Math.Max(0, after - .2f) / .22f, 2) : 0);
+                    var tip = stands * new Basis(Vector3.Up, up);
+                    var end = High(b, .72f * size) + stands * new Vector3(2.2f * size, 0, 0);
+                    return Posed(end - tip * new Vector3(2.2f * size, 0, 0), tip, size * Math.Min(1, .55f + t * 6) * Whole(t, lands + .24f, .18f));
+                }, s.Main);
                 break;
             case "lanternwick":
-                for (var i = 0; i < 3; i++) Ribbon(2, High(a + new Vector3((i - 1) * .4f, 0, 0), .2f), High(b + new Vector3((i - 1) * .5f, 0, 0), .5f), i == 1 ? s.Second : s.Main, .16f, 1.1f + .3f * i, lands * 1.3f, i * .03f);
+                for (var i = 0; i < 3; i++) Ribbon(2, High(a + new Vector3((i - 1) * .4f, 0, 0), .2f), High(b + new Vector3((i - 1) * .7f, 0, 0), .9f), i == 1 ? s.Second : s.Main, .16f, 1.1f + .3f * i, lands * 1.3f, i * .03f);
                 break;
             case "pearlwater":
-                Mark_(Mark.Roller, (a + b) / 2 + way * .4f, (b - a).Length() + 2, 2.6f, s.Main, lands * 2.2f, .06f, MathF.Atan2(way.Y, way.X));
+                Rise(Swell.Roller, (a + b) / 2 + way * .35f, (b - a).Length() / 2 + 1.1f, direct ? 2 : 1.35f, 1.15f, s.Main, lands * 2, .02f, turn);
                 break;
             case "corsair":
-                Arm(Mark.Powder, High(a + way * .5f, .35f), 1.4f, 1.4f, s.Main.A(.9f), .5f, .04f);
-                Send(Bit.Ball, High(a, .4f), High(b, .3f), new(.34f, .35f, .40f), .5f, lands - .05f, 1.1f, 0, .05f, 0);
+                Blaze(a + way * .55f, .55f, s.Main, 7, .02f, .6f);
+                Shade(b, 1.5f, lands);
+                Prop("ball", lands, t => { var k = t / lands; return Posed(High(a + (b - a) * k, .35f + 1.9f * 4 * k * (1 - k) * .6f), new(Vector3.Right, -t * 14), .24f); }, s.Main);
                 break;
             case "astral":
-                Ribbon(2, High(b + new Vector3(-3.4f, 3.6f, 0), 5), High(b, .2f), s.Main, .5f, .2f, lands * 1.25f);
+                var sky = High(b + new Vector3(-3.2f, 3.4f, 0), 5.4f);
+                Ribbon(2, sky, High(b, .25f), s.Main, .55f, .2f, lands * 1.25f);
+                Shade(b, 1.7f, lands);
+                Prop("rock", lands, t => { var k = Math.Clamp(t / lands, 0, 1); k = k * k * (3 - 2 * k); return Posed(sky.Lerp(High(b, .25f), k) + new Vector3(0, 0, .2f * 4 * k * (1 - k)), new Basis(new Vector3(.6f, .7f, .2f).Normalized(), t * 16), .30f); }, s.Main, 1.4f);
                 break;
             case "candlemere":
                 Lay(Sign.Circle, a, 2.9f, s.Main, .75f, 6);
-                for (int i = 0, all = Count(16); i < all; i++) Send(i % 3 == 0 ? Bit.Star : Bit.Glow, a + new Vector3(Any(-.8f, .8f), Any(-.8f, .8f), .3f), face, i % 2 == 0 ? s.Main : s.Second, Any(.14f, .3f), Any(.24f, .36f), Any(.2f, 1.2f), Any(-2, 2));
+                Arm(Mark.Halo, High(b, 1.35f), 2.6f, 2.6f, s.Main.A(.7f), lands * 2.6f);
+                // A book that opens over the target; the spell comes out of it.
+                Prop("book", lands + .55f, t => Posed(High(b, 1.5f + .12f * MathF.Sin(t * 5)), new Basis(Vector3.Back, .9f * MathF.Pow(1 - Math.Min(1, t / lands), 2)) * new Basis(Vector3.Right, .62f) * new Basis(Vector3.Up, .16f + .10f * MathF.Sin(t * 7)), (direct ? 1.35f : 1.15f) * Eased(t / lands * 1.2f) * Whole(t, lands + .36f, .18f)), s.Main);
+                for (int i = 0, all = Count(16); i < all; i++) Send(i % 3 == 0 ? Bit.Star : Bit.Glow, a + new Vector3(Any(-.8f, .8f), Any(-.8f, .8f), .3f), High(b, 1.5f), i % 2 == 0 ? s.Main : s.Second, Any(.14f, .3f), Any(.24f, .36f), Any(.2f, 1.2f), Any(-2, 2));
                 break;
             case "badger":
-                Arm(Mark.Tankards, High(b + new Vector3(0, .55f, 0), .8f), 2.6f, 2.6f, White, lands / .42f);
+                if (direct)
+                {
+                    Shade(b, 2.4f, lands);
+                    Prop("keg", lands, t => { var k = t / lands; return Posed(High(a + (b - a) * k, .5f + 1.5f * 4 * k * (1 - k) * .5f), new Basis(Vector3.Back, turn + MathF.PI / 2) * new Basis(Vector3.Right, -t * 13) * new Basis(Vector3.Up, MathF.PI / 2), .85f); }, s.Second, .3f);
+                    break;
+                }
+                Shade(b, 2.6f, lands);
+                foreach (var side in new[] { -1f, 1f })
+                    Prop("tankard", lands + .40f, t =>
+                    {
+                        float k = Math.Clamp(t / lands, 0, 1), after = Math.Max(0, t - lands), gap = Mathf.Lerp(1.9f, .46f, k * k) + .32f * MathF.Sin(MathF.PI * Math.Min(1, after / .4f) * .5f);
+                        // Tipped back so that one sees its side, leaning in as they meet; the handle is outside.
+                        var pose = new Basis(Vector3.Right, -.62f) * new Basis(Vector3.Up, -side * Mathf.Lerp(-.45f, .30f, k * k)) * (side > 0 ? Basis.Identity : new Basis(Vector3.Back, MathF.PI));
+                        return Posed(High(b, .75f + .35f * MathF.Sin(MathF.PI * k)) + new Vector3(side * gap, -.35f, 0), pose, .98f * Math.Min(1, .5f + t * 6) * Whole(t, lands + .22f, .18f));
+                    }, s.Second, .25f);
                 break;
         }
     }
+    static float Eased(float k) { k = 1 - Math.Clamp(k, 0, 1); return 1 - k * k * k; }
 
     // ---- the blow ----
     CardNode? _hit; Vector3 _hitWay; float _hitAt = -99;
@@ -192,47 +296,48 @@ public partial class Effects
         switch (s.Name)
         {
             case "moonwell":
-                Mark_(Mark.Crescent, High(at, .16f), 3.5f * big, s.Second, .55f, 0, turn - .35f, above: true);
-                Mark_(Mark.Crescent, High(at, .18f), 2.9f * big, s.Main, .5f, .07f, turn + 2.7f, above: true);
+                Blade(High(at, .95f * big), 3.7f * big, s.Second, .55f, turn - .35f, .48f);
+                Blade(High(at, .95f * big), 3.1f * big, s.Main, .5f, turn + 2.6f, -.55f, .07f);
                 Lay(Sign.Ripples, at, 5 * big, s.Second.A(.8f), .9f);
-                if (direct) Mark_(Mark.Whirl, at, 6, s.Main.A(.8f), 1);
+                if (direct) Mark_(Mark.Whirl, at, 5.4f, s.Main.A(.5f), 1);
                 Fling(Bit.Petal, at, way, 34 * big, s.Main, new(1, .85f, .91f), 3.4f, 2.6f, -.7f, 1.25f);
                 Fling(Bit.Star, at, default, 8, s.Second, White, 2, 2, -.4f);
                 break;
             case "cinder":
                 Mark_(Mark.Lava, at, 4 * big, s.Main, 1.35f);
                 Lay(Sign.Wave, at, 4.8f * big, s.Main, .55f);
-                Column(at, 2.6f * big, 2.6f * big, s.Main, .75f, true);
+                Rise(Swell.Fountain, at, 1.5f * big, 1.5f * big, 1.7f * big, s.Main, .75f);
+                Blaze(at, .8f * big, s.Main, 9);
+                for (var i = 0; i < 5; i++) Chunk(at, big);
                 Fling(Bit.Glow, at, way * .4f, 40 * big, s.Main, s.Second, 2.8f, 5, -6, .95f, .75f);
                 Fling(Bit.Splinter, at, default, 14 * big, new(.30f, .20f, .20f), new(.42f, .27f, .24f), 2.6f, 4, -8, .9f, 1.2f, light: 0);
                 Fling(Bit.Smoke, at, default, 5, Soot, Soot, .7f, 1.4f, .5f, 1.2f);
                 break;
             case "lanternwick":
-                Arm(Mark.Firework, High(at, .8f), 3.8f * big, 3.8f * big, s.Main, .95f);
-                Arm(Mark.Firework, High(at + new Vector3(-.9f, .5f, 0) * big, 1), 2.4f * big, 2.4f * big, new(1, .38f, .30f), .85f, .10f);
-                Arm(Mark.Firework, High(at + new Vector3(1, .2f, 0) * big, 1.2f), 2.5f * big, 2.5f * big, new(.42f, .90f, .70f), .85f, .18f);
+                Firework(High(at, 1.1f), 1.7f * big, s.Second, s.Main);
+                Firework(High(at + new Vector3(-1.1f, .5f, 0) * big, 1.5f), 1.2f * big, Red, s.Second, .10f);
+                Firework(High(at + new Vector3(1.15f, .2f, 0) * big, 1.7f), 1.25f * big, Green, Violet, .18f);
                 Lay(Sign.Wave, at, 4.4f * big, s.Second, .5f);
                 Fling(Bit.Leaf, at, way, 18 * big, new(.93f, .64f, .24f), Autumn, 3, 2.4f, -.8f, 1.2f);
                 Fling(Bit.Star, at, default, 12 * big, s.Second, s.Main, 3, 3, -2, .9f, .8f);
                 break;
             case "pearlwater":
-                Mark_(Mark.Splash, High(at, .15f), 3.7f * big, s.Main, .62f * big, 0, 0, above: !direct);
+                Rise(Swell.Crown, at, 1.75f * big, 1.75f * big, 1.45f * big, s.Main, .72f);
                 Lay(Sign.Ripples, at, 5.6f * big, s.Main, 1);
-                Column(at, 2.8f * big, 2.4f * big, s.Main.A(.85f), .7f, false);
-                if (direct) Mark_(Mark.Roller, at - way * .5f, 5, 9, s.Main, .95f, 0, turn);
+                Rise(Swell.Crown, at, 1.1f * big, 1.1f * big, 2.2f * big, s.Main.Lightened(.2f), .6f, .05f);
                 Fling(Bit.Drop, at, way * .5f, 44 * big, s.Second, new(.45f, .88f, 1), 2.8f, 4.6f, -8, .85f, 1.1f);
                 Fling(Bit.Bubble, at, default, 14 * big, s.Second, s.Main, 1.7f, 1.5f, 1.1f, 1.3f);
                 break;
             case "corsair":
                 Mark_(Mark.Shot, at, 3.7f * big, s.Main, 1.3f);
-                Arm(Mark.Powder, face, 2.7f * big, 2.7f * big, s.Main, .8f);
+                Blaze(at, big, s.Main, 20);
                 Stand(Sign.Flash, face, 4.4f * big, 2.8f * big, s.Second, .26f);
                 Lay(Sign.Wave, at, 4.8f * big, s.Second.A(.7f), .5f);
                 if (direct)
                     foreach (var (x, wait) in new[] { (-1.9f, .12f), (1.8f, .22f) })
                     {
                         var beside = at + new Vector3(x, x * .1f, 0);
-                        Mark_(Mark.Shot, beside, 2.6f, s.Main, 1.1f, wait); Arm(Mark.Powder, High(beside, .4f), 2, 2, s.Main, .75f, wait);
+                        Mark_(Mark.Shot, beside, 2.6f, s.Main, 1.1f, wait); Blaze(beside, .8f, s.Main, 11, wait);
                     }
                 Fling(Bit.Splinter, at, way * .6f, 28 * big, Wood, Wood.Lightened(.25f), 3.6f, 4, -7, .95f, 1.35f, light: 0);
                 Fling(Bit.Coin, at, default, 9 * big, Gold, Gold.Lightened(.3f), 2.4f, 4.6f, -7, 1.1f);
@@ -254,7 +359,8 @@ public partial class Effects
                 break;
             case "candlemere":
                 Lay(Sign.Circle, at, 3.7f * big, s.Main, .85f, 6);
-                Arm(Mark.Bolts, face, 3.7f * big, 3.7f * big, s.Main, .5f);
+                Bolts(High(at, 1.5f), at, 1.35f * big, s.Main, s.Second, direct ? 8 : 6);
+                Arm(Mark.Halo, High(at, 1.5f), 2.4f, 2.4f, s.Main, .4f);
                 Lay(Sign.Wave, at, 4.6f * big, s.Second.A(.8f), .55f);
                 if (direct) Lay(Sign.Circle, at, 7.4f, s.Second.A(.8f), 1, 8);
                 Fling(Bit.Star, at, way * .4f, 26 * big, s.Main, s.Second, 3.4f, 2.8f, -.4f, 1.1f);
@@ -262,9 +368,9 @@ public partial class Effects
                 break;
             case "badger":
                 Mark_(Mark.Spill, at, 3.7f * big, s.Main.A(.9f), 1.25f);
+                Rise(Swell.Crown, at, 1.35f * big, 1.35f * big, 1.1f * big, s.Main, .62f);
                 Lay(Sign.Wave, at, 4.6f * big, s.Second.A(.75f), .5f);
                 Stand(Sign.Flash, High(at, .7f), 3.4f * big, 2.2f * big, s.Second.A(.8f), .24f);
-                if (direct) Mark_(Mark.Roller, at - way * .5f, 5, 8, s.Main.A(.55f), .95f, 0, turn);
                 Fling(Bit.Drop, at, way * .4f, 36 * big, s.Main, new(1, .78f, .40f), 2.9f, 4.4f, -8, .9f, 1.15f);
                 Fling(Bit.Bubble, at, default, 22 * big, Foam, White, 2.1f, 2.6f, -1.4f, 1.1f, .95f);
                 if (direct) Fling(Bit.Splinter, at, default, 20, Wood, Wood.Darkened(.2f), 3.4f, 4, -7, .95f, 1.5f, light: 0);
@@ -272,6 +378,14 @@ public partial class Effects
         }
         // Low draws few signs, so there a plain ring helps the eye.
         if (_made == 0) Lay(Sign.Wave, at, 4.6f * big, s.Main, .55f);
+    }
+
+    /// <summary>A piece of rock that is thrown up, turns and falls back.</summary>
+    void Chunk(Vector3 at, float big)
+    {
+        float a = Turned(), far = Any(.9f, 2.1f) * big, high = Any(.9f, 1.9f) * big, takes = Any(.5f, .72f), size = Any(.10f, .19f) * big;
+        var (way, axis) = (new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * far, new Vector3(Any(-1, 1), Any(-1, 1), .3f).Normalized());
+        Prop("rock", takes + .25f, t => { var k = Math.Min(1, t / takes); return Posed(High(at + way * k, .08f + high * 4 * k * (1 - k)), new(axis, k * 9), size * Whole(t, takes + .08f)); }, Ours.Main);
     }
 
     // ---- a card is destroyed ----
@@ -312,17 +426,17 @@ public partial class Effects
                 break;
             case "lanternwick":
                 Mark_(Mark.Whirl, p.At, 3.6f, s.Main.A(.7f), 1);
-                if (alone) Arm(Mark.Firework, High(p.At, .7f), 2.9f, 2.9f, s.Main, .85f, .05f);
+                if (alone) Firework(High(p.At, 1), 1.15f, s.Second, s.Main, .05f);
                 Fling(Bit.Leaf, p.At, way, 24 * much, new(.93f, .64f, .24f), Autumn, 1.8f, 2.4f, .1f, 1.35f);
                 break;
             case "pearlwater":
                 Mark_(Mark.Whirl, p.At, 3.5f, s.Main, 1);
-                if (alone) Mark_(Mark.Splash, High(p.At, .14f), 3, s.Main, .65f, 0, 0, above: true);
+                if (alone) Rise(Swell.Crown, p.At, 1.7f, 1.7f, 1.1f, s.Main, .65f);
                 Fling(Bit.Bubble, p.At, default, 26 * much, s.Second, s.Main, 1.3f, 1.6f, 1.3f, 1.3f);
                 Fling(Bit.Drop, p.At, default, 14 * much, s.Second, s.Main, 2, 3.4f, -7, .8f);
                 break;
             case "corsair":
-                if (alone) { Mark_(Mark.Shot, p.At, 3, s.Main, 1.2f); Arm(Mark.Powder, High(p.At, .35f), 2.2f, 2.2f, s.Main, .75f); }
+                if (alone) { Mark_(Mark.Shot, p.At, 3, s.Main, 1.2f); Blaze(p.At, .8f, s.Main, 13); }
                 Fling(Bit.Splinter, p.At, way, 22 * much, Wood, Wood.Lightened(.25f), 2.8f, 3.4f, -7, .95f, 1.3f, light: 0);
                 Fling(Bit.Coin, p.At, default, 7, Gold, Gold.Lightened(.3f), 1.8f, 4, -7, 1.05f);
                 break;
@@ -338,7 +452,7 @@ public partial class Effects
                 Fling(Bit.Star, p.At, default, 16 * much, s.Second, s.Main, 1.4f, 2.2f, .2f, 1.1f, .8f);
                 break;
             case "badger":
-                if (alone) Mark_(Mark.Spill, p.At, 3, s.Main, 1.2f);
+                if (alone) { Mark_(Mark.Spill, p.At, 3, s.Main, 1.2f); Rise(Swell.Crown, p.At, 1.5f, 1.5f, .9f, s.Main, .6f); }
                 Fling(Bit.Splinter, p.At, way, 18 * much, Wood, Wood.Lightened(.2f), 2.6f, 3.4f, -7, .95f, 1.4f, light: 0);
                 Fling(Bit.Bubble, p.At, default, 22 * much, Foam, White, 1.6f, 2.4f, -1, 1.2f);
                 Fling(Bit.Drop, p.At, default, 14 * much, s.Main, new(1, .78f, .40f), 2, 3.4f, -7, .85f);

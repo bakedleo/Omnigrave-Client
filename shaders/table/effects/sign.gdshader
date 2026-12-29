@@ -103,7 +103,7 @@ void fragment() {
 			float n = pow(mist(vec2(x * 2.6 + 3., 0.)), 3.) * 1.6 + .25;
 			a = n * pow(1. - y, 1.3) * stay(u, .25, .35) * (.8 + .2 * sin(x * 3. + t * 5.)); hot = .25 * n;
 		}
-		a *= smoothstep(1., .75, abs(p.x));
+		a *= smoothstep(1., .75, abs(p.x)) * smoothstep(0., .16, y);
 	}
 	else if (kind < 10.5) { // rays
 		float w = atan(p.y, p.x), n = pow(mist(vec2(w * 5. + t * .5, own * 9.)), 2.) + .8 * pow(mist(vec2(w * 11. - t * .7, 4.)), 3.);
