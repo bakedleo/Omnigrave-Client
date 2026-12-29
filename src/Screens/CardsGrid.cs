@@ -207,7 +207,7 @@ public partial class CardTile : Control
     {
         if ((_wait -= delta) > 0) return;
         SetProcess(false);
-        if (Visible) _art.Show(_path); else _path = "";
+        if (Visible) { _art.Show(_path); QueueRedraw(); } else _path = "";
     }
 
     static readonly StyleBoxFlat Shade = new() { DrawCenter = false, ShadowColor = Colors.Black.A(.42f), ShadowSize = 7, ShadowOffset = new(0, 4), AntiAliasing = true };
@@ -218,10 +218,14 @@ public partial class CardTile : Control
         var r = (int)(CardShape.Of(_game).Round * f.X);
         Shade.SetCornerRadiusAll(r);
         DrawStyleBox(Shade, new(Vector2.Zero, f));
+        // The picture covers the rest.
+        if (_path != "" && Art.Had(_path) is not null) return;
         if (Blank is not null) { Blank(this, f); return; }
         var plain = LookTheme.Flat(Look.Pn2, Look.Line2);
         plain.SetCornerRadiusAll(r); plain.AntiAliasing = true;
         DrawStyleBox(plain, new(Vector2.Zero, f));
+        // Nobody reads the name of a card that flies past.
+        if (IsProcessing()) return;
         var font = Look.Sans(700);
         var size = f.X < 60 ? 9 : f.X < 110 ? 11 : 13;
         var high = font.GetMultilineStringSize(Title, HorizontalAlignment.Center, f.X - 12, size).Y;

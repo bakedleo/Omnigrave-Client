@@ -245,7 +245,7 @@ public partial class DeckCard : Control
     public J Deck { get; private set; }
     /// <summary>It was just dragged: letting go opens nothing.</summary>
     public bool Dragged;
-    readonly DeckArt _art = new();
+    readonly DeckArt _art = null!;
     readonly Label _name = null!, _line = null!, _foot = null!;
     readonly Label _flag = Ui.Text("", Look.Gold2, 11, 700);
     readonly PanelContainer _flagBox = new() { MouseFilter = MouseFilterEnum.Ignore, Visible = false };
