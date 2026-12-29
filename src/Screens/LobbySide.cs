@@ -27,7 +27,7 @@ public static class LobbySide
         var key = $"{duel.Game}.side.{Mark(first):x}";
         void Keep(Zones now)
         {
-            if (now.Same(first)) Settings.More.Remove(key);
+            if (Alike(first, now)) Settings.More.Remove(key);
             else Settings.More[key] = J.Text(new Body { ["moves"] = DeckBook.SideMoves(first, now).Select(m => new Body { ["card"] = m.Card, ["from"] = m.From, ["to"] = m.To }).ToList() });
             Settings.Save();
         }
@@ -40,6 +40,9 @@ public static class LobbySide
             Surrender = duel.Surrender
         };
     }
+
+    /// <summary>The same cards in every part, in any order.</summary>
+    public static bool Alike(Zones a, Zones b) => a.Keys.Union(b.Keys).All(k => (a.TryGetValue(k, out var x) ? x : []).Order(StringComparer.Ordinal).SequenceEqual((b.TryGetValue(k, out var y) ? y : []).Order(StringComparer.Ordinal)));
 
     // The same number for the same deck, on every start of the app.
     static ulong Mark(Zones z)
@@ -105,7 +108,7 @@ public partial class SideBoard : Control
     J Seat => _room["seats"].FirstOrDefault(s => s["seat"].Int == _me);
     J Other => _room["seats"].FirstOrDefault(s => s["seat"].Int != _me);
     bool Ready_ => _sent || Seat["ready"].Bool;
-    bool Changed => !_first.Same(Deck);
+    bool Changed => !LobbySide.Alike(_first, Deck);
     int CameIn => DeckBook.SideMoves(_first, Deck).Count(m => DeckBook.IsSide(m.From) && !DeckBook.IsSide(m.To));
 
     // ---- the parts of a deck ----

@@ -38,11 +38,13 @@ partial class Plate : BoxContainer
         _cost = Ui.Text("", Look.Muted, flat ? 12 : 13, 600);
         _keys = Ui.Row(flat ? 0 : 4);
         Pool = Ui.Row(flat ? 3 : 5, Symbols.Icon("aember", flat ? 16 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
-        var top = Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time = Ui.Text("", Look.Muted, 12, 700), _houses);
+        // On a phone held upright the houses stand in the second line, so that the name has room.
+        var top = Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time = Ui.Text("", Look.Muted, 12, 700), bar ? null : _houses);
         var low = Ui.Row(flat ? 6 : 8, Pool, bar ? null : Ui.Space(), _keys);
-        if (bar) AddChild(Ui.Pad(Ui.Row(6, top.Grow(), low), 10, 0, 8, 0)); else if (flat) AddChild(Ui.Pad(Ui.Col(1, top, low), 10, 2, 8, 2)); else this.With(top, low);
-        _more = Ui.Row(14);
-        AddChild(flat ? Ui.Pad(_more, 10, 0, 8, 0) : _more);
+        _more = Ui.Row(bar ? 10 : 14);
+        if (bar) AddChild(Ui.Pad(Ui.Col(0, Ui.Row(6, top.Grow(), low), Ui.Row(10, _houses, _more.Grow())), 10, 0, 8, 0));
+        else if (flat) { AddChild(Ui.Pad(Ui.Col(1, top, low), 10, 2, 8, 2)); AddChild(Ui.Pad(_more, 10, 0, 8, 0)); }
+        else this.With(top, low, _more);
         if (flat) Alignment = AlignmentMode.Center;
         foreach (var c in GetChildren().OfType<Control>()) Pass(c);
     }
@@ -122,14 +124,15 @@ partial class Plate : BoxContainer
     void Rise(int by)
     {
         var l = Ui.Text(by > 0 ? "+" + by : by.ToString(), by > 0 ? Look.Green : Look.Red2, 14, 800);
-        l.TopLevel = true; l.MouseFilter = MouseFilterEnum.Ignore;
-        Pool.AddChild(l);
-        var at = Pool.GlobalPosition + new Vector2(26, -13);
-        l.GlobalPosition = at + new Vector2(0, 6);
+        l.MouseFilter = MouseFilterEnum.Ignore;
+        // It hangs on the count and moves along when the panel does. Small plates have room before it, large ones over the cost.
+        _pool.AddChild(l);
+        var at = _flat ? new Vector2(-52, 5) : new Vector2(_pool.Size.X + 4, -5);
+        l.Position = at + new Vector2(0, 6);
         var t = l.CreateTween();
-        t.TweenProperty(l, "global_position", at, .18);
+        t.TweenProperty(l, "position", at, .18);
         t.TweenInterval(.7);
-        t.TweenProperty(l, "global_position", at - new Vector2(0, 14), .37);
+        t.TweenProperty(l, "position", at - new Vector2(0, _flat ? 5 : 14), .37);
         t.Parallel().TweenProperty(l, "modulate:a", 0, .37);
         t.TweenCallback(Callable.From(l.QueueFree));
     }

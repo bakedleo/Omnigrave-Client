@@ -215,10 +215,12 @@ sealed class KeyForgeDuel : DuelGame
         Sort();
         if (_ask is not { } p || Prompt is not { } asked) return null;
         var title = B.Title == "" ? p.Naming ? "Name a Card" : "Choose" : B.Title;
-        if (p.Naming) return Duel.Choose(title, About, [], [], false, new NamePicker(p, Choose, id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id)), _cards, _typed, t => _typed = t));
+        // The card that asks is often in the title already.
+        var about = title.StartsWith(About, StringComparison.OrdinalIgnoreCase) ? "" : About;
+        if (p.Naming) return Duel.Choose(title, about, [], [], false, new NamePicker(p, Choose, id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id)), _cards, _typed, t => _typed = t));
         var order = p.Kind == "order";
         if (_live.Count == 0 || !order && (p.Menu || _live.All(OnTheTable))) return null;
-        return Duel.Choose(title, About, [.. p.Options.Where(o => o.OnCard).Select(o =>
+        return Duel.Choose(title, about, [.. p.Options.Where(o => o.OnCard).Select(o =>
         {
             var c = _byKey.GetValueOrDefault(o.Target);
             var name = c is null ? o.Label : _cards.NameOf(c) is { Length: > 0 } n ? n : o.Label;
@@ -265,8 +267,8 @@ sealed class KeyForgeDuel : DuelGame
     }
 
     // ---- plates and phases ----
+    public override string Score => Duel.Board is null ? "" : $"{B.Sides[Me].Keys.Count}-{B.Sides[1 - Me].Keys.Count} Keys";
     readonly Dictionary<int, Plate> _plates = [];
-    object? _landed;
     public override Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs)
     {
         if (Duel.Board is null) return null;
@@ -284,6 +286,7 @@ sealed class KeyForgeDuel : DuelGame
     public override Action? EndTurn { get { if (Duel.Board is null) return null; Sort(); return _ask?.End is { } end && Prompt?.Options.Find(o => o.Id == end.Id) is { } o ? () => Duel.Confirmed(Settings.ConfirmPhase, "End Your Turn?", "End Turn", o) : null; } }
 
     // ---- the rail ----
+    public override bool Sides => false;
     public override float RailWide(float w) => Math.Clamp(w * .175f, App.Touch ? 266 : 248, 340);
     public override Control? Section()
     {
@@ -319,7 +322,7 @@ sealed class KeyForgeDuel : DuelGame
         if (Now(look) is not { } c) return;
         if (PreviewImage(look) is { Length: > 0 } image)
         {
-            var tall = Math.Clamp(App.It.Size.Y * .34f, 150, 520);
+            var tall = Math.Min(Math.Clamp(App.It.Size.Y * .34f, 150, 520), (RailWide(App.It.Size.X) - 32) * 1.4f);
             box.AddChild(new CardArt(image) { CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
         }
         foreach (var part in InPlay.About(c, _cards, Turned(look), DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(part);

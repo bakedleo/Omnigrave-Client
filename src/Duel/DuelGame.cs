@@ -91,6 +91,8 @@ public abstract class DuelGame
     public virtual int Life(int seat) => 0;
     public virtual int FullLife => 8000;
     public virtual string LifeName => "LP";
+    /// <summary>How the duel stands, in a replay's title: the viewer's side first.</summary>
+    public virtual string Score => $"{Life(Me):N0} · {Life(1 - Me):N0} {LifeName}";
     /// <summary>Below the life in a player's plate. Return true when the game fills the whole plate itself, life included.</summary>
     public virtual bool Plate(int seat, VBoxContainer box) => false;
     /// <summary>A plate that stays between paints, for one with motion of its own: the whole of it, name included. The game keeps it and brings it up to date here. `time`: what is left on the clock, or empty.</summary>
@@ -104,6 +106,8 @@ public abstract class DuelGame
     public virtual bool Quiet => false;
     /// <summary>What the question panel holds while a question is open.</summary>
     public virtual void Question(VBoxContainer box) { }
+    /// <summary>The game has a side deck: cards change places between two games of a match.</summary>
+    public virtual bool Sides => true;
     /// <summary>The rail's width for a window `w` wide.</summary>
     public virtual float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
     /// <summary>The previewed card: picture, name, line, text. `box` scrolls.</summary>
