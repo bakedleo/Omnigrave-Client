@@ -117,6 +117,8 @@ public partial class DuelScreen : Screen
         Settings.Changed -= Changed;
         Rooms.Changed -= RoomChanged;
         Report.About = null;
+        // Whoever watches and goes is no longer among the spectators. After the last game they stay in the lobby.
+        if (Parts.Contains("watch") && _state["phase"].Str != "waiting") _ = Rooms.StopWatching(Room);
         Arena?.QueueFree();
         if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
     }
