@@ -46,7 +46,7 @@ public class CardGame(string id)
 /// <summary>A game's part of the card library. It lives as long as the player's search does; Fill is called for every new frame (a turned phone, another theme, coming back).</summary>
 public interface ILibraryPart
 {
-    /// <summary>Reads the card data. Called once.</summary>
+    /// <summary>Reads the card data. Called again when the game has new cards, before the next Fill.</summary>
     Task Load();
     void Fill(CardLibrary frame);
 }
@@ -54,7 +54,7 @@ public interface ILibraryPart
 /// <summary>A game's part of the deck builder. The same rules as <see cref="ILibraryPart"/>.</summary>
 public interface IBuilderPart
 {
-    /// <summary>Reads the card data. Called once, before the deck is opened.</summary>
+    /// <summary>Reads the card data. Called before the deck is opened, and again when the game has new cards, before the next Fill.</summary>
     Task Load();
     /// <summary>The deck is there. Called once.</summary>
     void Opened() { }

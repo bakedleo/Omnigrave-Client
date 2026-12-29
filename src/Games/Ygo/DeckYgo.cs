@@ -35,7 +35,7 @@ sealed class DeckBuilding(DeckEditor editor) : IBuilderPart
     DeckFrame? _frame;
     readonly Dictionary<string, DeckZone> _zones = [];
 
-    public async Task Load() => _all = await Catalog.Load();
+    public async Task Load() { _all = await Catalog.Load(); if (_picked is { } p) _picked = _all.Get(p.Id); }
 
     Format? Format => _all.FormatOf(editor.Deck.Format);
     string First(Zones z) => _all.InOrder([.. z.GetValueOrDefault("extra") ?? [], .. z.GetValueOrDefault("main") ?? []]).Select(id => _all.Get(id)?.Image ?? "").FirstOrDefault("");
