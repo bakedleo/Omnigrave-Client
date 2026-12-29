@@ -42,6 +42,7 @@ public partial class Home : Screen
     {
         _form = FormNow;
         _splits.Clear();
+        _page = null;
         _strip = null;
         if (Settings.More.GetValueOrDefault("last.game") != Game) { Settings.More["last.game"] = Game; Settings.Save(); }
         _deck = Settings.More.GetValueOrDefault(DeckKey, "");
@@ -70,8 +71,10 @@ public partial class Home : Screen
             Control stats = row ? Ui.Row(low ? 12 : 16, _recent, _week) : Ui.Col(16, _recent, _week);
             Control first = low ? Ui.Row(12, _shelf, Lobby().Wide(300)) : Ui.Col(16, Lobby(), _shelf);
             AddChild(_page = Ui.Scroll(Ui.Pad(Ui.Col(low ? 12 : 16, _hero, first, stats), App.Phone ? 12 : 20, 0, App.Phone ? 12 : 20, 20)).Fill());
+            if (App.Touch) _page.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever;
         }
         Hero();
+        _page?.Through();
         News();
     }
 
@@ -141,7 +144,8 @@ public partial class Home : Screen
         var wide = tall * _shape.Ratio;
         var size = Mathf.Clamp(App.It.Size.X * .02f, 26, 40);
         var name = Ui.Title(deck.None ? GameInfo["name"].Str : deck["name"].Str, (int)size);
-        name.AutowrapMode = TextServer.AutowrapMode.WordSmart; name.MaxLinesVisible = _form == Form.Low ? 1 : 2; name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        if (_form == Form.Low) name.ClipText = true; else { name.AutowrapMode = TextServer.AutowrapMode.WordSmart; name.MaxLinesVisible = 2; }
+        name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         name.AddThemeConstantOverride("line_spacing", -2);
         name.Lit(8).Grow();
         var named = Ui.Col(6, name);
@@ -190,9 +194,10 @@ public partial class Home : Screen
         foreach (var old in col.GetChildren().Skip(1)) { col.RemoveChild(old); old.QueueFree(); }
         inside.RemoveChild(body);
         col.AddChild(body);
+        if (App.Touch) body.Through();
         var (row, was) = (inside.GetChild(0).GetChild(0), bar.GetChild(0));
         foreach (var old in was.GetChildren().Skip(2)) { was.RemoveChild(old); old.QueueFree(); }
-        foreach (var n in row.GetChildren().Skip(2)) { row.RemoveChild(n); was.AddChild(n); }
+        foreach (var n in row.GetChildren().Skip(2)) { row.RemoveChild(n); was.AddChild(n); if (App.Touch) ((Control)n).Through(); }
         inside.QueueFree();
     }
 
@@ -232,14 +237,17 @@ public partial class Home : Screen
         else
         {
             var list = Ui.Col(0);
+            var plays = duels.Take(30).Any(r => r.Replay != "");
             foreach (var r in duels.Take(30))
             {
                 var row = Ui.Row(App.Upright ? 8 : 12, HomeParts.Cell(r.Won ? "W" : r.Lost ? "L" : "D", App.Upright ? 20 : 30, r.Won ? Look.Green : r.Lost ? Look.Red2 : Look.Muted, 800),
                     Ui.Text(r.Opponent, null, 13, 700, cut: true), Ui.Text(r.Deck, Look.Muted, 13, 500, cut: true), HomeParts.Cell(HomeData.Ago(r.At), 78, Look.Muted, right: true),
-                    r.Replay == "" ? new Control { CustomMinimumSize = new(App.Touch ? 32 : 28, 0) } : Ui.IconButton("play", "Replay", () => Route.Go($"/{Game}/replay/{r.Replay}"), Step.Small));
+                    !plays ? null : r.Replay == "" ? new Control { CustomMinimumSize = new(App.Touch ? 32 : 28, 0) } : Ui.IconButton("play", "Replay", () => Route.Go($"/{Game}/replay/{r.Replay}"), Step.Small));
                 list.With(Ui.Pad(row, 16, 0, 12, 0).High(App.Touch ? 44 : Short ? 34 : 44), Ui.Line());
             }
-            body = Ui.Scroll(list);
+            var scroll = Ui.Scroll(list);
+            if (App.Touch) scroll.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever;
+            body = scroll;
         }
         Into(_recent!, "Recent Duels", body, Ui.Button("All Replays", () => Route.Go("/replays"), size: Step.Small));
     }
@@ -259,7 +267,10 @@ public partial class Home : Screen
         Fact("Going Second", w.Second.ToString());
         Fact("Average Length", w.Minutes is { } m ? m + " min" : "–");
         var all = Ui.Pad(Ui.Col(Short ? 10 : 16, facts, Ui.Col(6, Ui.Caps("Last 7 Days"), new WeekBars(w.Days, false).High(Short ? 74 : 96))), 16, Short ? 8 : 12);
-        Into(_week!, "This Week", _form == Form.Page && App.Upright ? all : Ui.Scroll(all));
+        if (_form == Form.Page && App.Upright) { Into(_week!, "This Week", all); return; }
+        var scroll = Ui.Scroll(all);
+        if (App.Touch) scroll.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever;
+        Into(_week!, "This Week", scroll);
     }
 
     // ---- friends and the lobby ----
@@ -296,7 +307,7 @@ public partial class DashButton : BaseButton
     public DashButton(string text, string icon) { (_text, _icon) = (text, icon); AccessibilityName = text; TooltipText = text; MouseDefaultCursorShape = CursorShape.PointingHand; FocusMode = FocusModeEnum.All; MouseEntered += QueueRedraw; MouseExited += QueueRedraw; Resized += QueueRedraw; FocusEntered += QueueRedraw; FocusExited += QueueRedraw; }
     public override void _Draw()
     {
-        var on = IsHovered() || HasFocus();
+        var on = IsHovered() || HasFocus(true);
         var edge = on ? Look.Gold : Look.Metal1;
         Vector2 a = new(.5f, .5f), c = Size - new Vector2(.5f, .5f), b = new(c.X, a.Y), d = new(a.X, c.Y);
         foreach (var (p, q) in new[] { (a, b), (b, c), (c, d), (d, a) }) DrawDashedLine(p, q, edge, 1, 4);

@@ -156,9 +156,9 @@ public partial class Splits : Container
                 _mark.QueueRedraw();
             }
         }
-        else if (e is InputEventMouseMotion && _moving == p)
+        else if (e is InputEventMouseMotion m && _moving == p)
         {
-            var at = GetLocalMousePosition();
+            var at = m.GlobalPosition - GlobalPosition;
             _onto = _parts.Find(o => o != p && o.It.GetRect().HasPoint(at));
             p.It.Modulate = new(1, 1, 1, _onto is null ? 1 : .55f);
             _mark.QueueRedraw();

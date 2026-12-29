@@ -34,7 +34,7 @@ static class HomeParts
     }
 
     /// <summary>What a panel says while it has nothing to show.</summary>
-    public static Control None(string text) => Ui.Pad(Ui.Text(text, Look.Dim), 16, 14).Do(c => c.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin);
+    public static Control None(string text) => Ui.Pad(Ui.Text(text, Look.Dim).Do(l => l.VerticalAlignment = VerticalAlignment.Top), 16, 14);
 
     /// <summary>A main button with its icon right beside the word, both in the middle.</summary>
     public static Button Open(string text, string icon, Action press)
@@ -50,7 +50,15 @@ static class HomeParts
     /// <summary>Lets a finger that starts on a button scroll what the button lies in.</summary>
     public static T Drags<T>(this T c) where T : Control { c.MouseFilter = Control.MouseFilterEnum.Pass; return c; }
 
-    /// <summary>Two rows of text about a deck, or a table: a label of a fixed width.</summary>
+    /// <summary>Lets a finger that starts anywhere on these panels scroll the page they lie on: a panel of its own keeps every touch.</summary>
+    public static T Through<T>(this T c) where T : Control
+    {
+        if (c is PanelContainer or Godot.BaseButton && c.MouseFilter == Control.MouseFilterEnum.Stop) c.MouseFilter = Control.MouseFilterEnum.Pass;
+        foreach (var k in c.GetChildren()) if (k is Control kc) kc.Through();
+        return c;
+    }
+
+    /// <summary>One cell of a table: a label of a fixed width.</summary>
     public static Label Cell(string text, float width, Color? color = null, int weight = 500, bool right = false, int size = 13)
     {
         var l = Ui.Text(text, color, size, weight, cut: true).Wide(width);
@@ -169,7 +177,7 @@ public partial class DeckTile : BaseButton
         _format.Position = new(0, y); _format.Size = new(Math.Max(0, w - side - 6), 17);
     }
 
-    public override void _Draw() { if (HasFocus()) DrawRect(new(Vector2.Zero, Size), Look.Gold2, false, 1); }
+    public override void _Draw() { if (HasFocus(true)) DrawRect(new(Vector2.Zero, Size), Look.Gold2, false, 1); }
 }
 
 /// <summary>Decks in one row that scrolls sideways, each as tall as the row. Drag one, or hold it with a finger, to put it elsewhere.</summary>
@@ -183,7 +191,7 @@ public partial class DeckStrip : Container
     readonly Action<List<string>>? _arrange;
     DeckTile? _held;
     Control? _ghost;
-    Vector2 _down, _grip;
+    Vector2 _down, _grip, _at;
     List<Control>? _before;
     ulong _downAt;
     bool _pressed;
@@ -224,9 +232,10 @@ public partial class DeckStrip : Container
     {
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b)
         {
-            if (b.Pressed) { _pressed = true; Dragged = false; _held = t; _down = GetGlobalMousePosition(); _grip = b.Position; _downAt = Time.GetTicksMsec(); SetProcess(true); }
+            if (b.Pressed) { _pressed = true; Dragged = false; _held = t; _down = _at = b.GlobalPosition; _grip = b.Position; _downAt = Time.GetTicksMsec(); SetProcess(true); }
             else { _pressed = false; End(true); }
         }
+        else if (e is InputEventMouseMotion m) _at = m.GlobalPosition;
         else if (e is InputEventKey { Pressed: true, CtrlPressed: true, Keycode: Key.Left or Key.Right } key)
         {
             var decks = _tiles.OfType<DeckTile>().ToList();
@@ -270,7 +279,7 @@ public partial class DeckStrip : Container
     public override void _Process(double delta)
     {
         if (_held is null || !IsInstanceValid(_held) || !_pressed) { SetProcess(false); return; }
-        var at = GetGlobalMousePosition();
+        var at = _at;
         if (_ghost is null)
         {
             var far = at.DistanceTo(_down) > 6;

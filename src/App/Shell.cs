@@ -7,7 +7,7 @@ public partial class Shell : Control
 {
     public const float Bar = 52;
     static readonly (string Id, string Name, string Icon)[] Tabs = [("home", "Home", "home"), ("play", "Play", "swords"), ("decks", "Decks", "deck"), ("cards", "Cards", "cards")];
-    static bool Windowed => !OS.HasFeature("mobile");
+    static bool Windowed => !App.Touch;
 
     readonly Stage _stage = new();
     MarginContainer _safe = null!;
@@ -161,7 +161,7 @@ public partial class Shell : Control
     }
 
     /// <summary>A game's logo.</summary>
-    public static Control GameMark(string id, float size) => new CardArt(Session.Game(id)["icon"] is { IsText: true } at && at.Str.StartsWith('/') ? at.Str : $"/content/games/{id}/{Session.Game(id)["version"].Str}/icon") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+    public static Control GameMark(string id, float size) => new CardArt(Session.Game(id)["icon"] is { IsText: true } at && at.Str.StartsWith('/') ? at.Str : $"/content/games/{id}/{Session.Game(id)["version"].Str}/client/icon.png") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
 
     // ---- the window ----
     static void Maximize() => DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Maximized ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Maximized);

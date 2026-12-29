@@ -61,6 +61,7 @@ public partial class Library : Screen
         if (App.Upright) col.AddChild(Version().Do(v => v.SizeFlagsHorizontal = SizeFlags.ShrinkCenter));
         var most = Math.Max(0, (App.It.Size.X - 1800) / 2);
         AddChild(_page = Ui.Scroll(Ui.Pad(col, Side + most, 0, Side + most, 20)).Fill());
+        _page.Through();
         if (App.Touch) _page.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever;
         if (at > 0) Callable.From(() => { if (IsInstanceValid(_page)) _page.ScrollVertical = at; }).CallDeferred();
     }
@@ -75,7 +76,9 @@ public partial class Library : Screen
         var name = Ui.Title(_game["name"].Str, size).Lit(12);
         var words = Ui.Col(4, name, Ui.Text("Pack " + _game["version"].Str, null, 14).Lit(), duels is { Count: > 0 } ? Ui.Text("Last Played · " + HomeData.Ago(duels[0].At), null, 14).Lit() : null);
         words.Alignment = BoxContainer.AlignmentMode.Center;
-        var mark = Shell.GameMark(_of, App.Upright ? 74 : 92);
+        // A wide logo takes the width it needs.
+        var mark = (CardArt)Shell.GameMark(_of, App.Upright ? 74 : 92);
+        mark.ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional;
         var open = HomeParts.Open("Open", "play", () => Route.Go($"/{_of}/home"));
         if (App.Upright) open.Grow(); else open.Wide(190).SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
 
@@ -149,7 +152,7 @@ public partial class Library : Screen
     {
         if (duels is not { Count: > 0 }) return Headed("Recent Duels", "swords", HomeParts.None(_noDuels ? "Duels unavailable" : duels is null ? "Loading" : "No duels yet"));
         var list = Ui.Col(0);
-        var (first, last) = (App.Upright ? 44f : 62f, App.Upright ? 78f : 90f);
+        var (first, last) = (App.Upright ? 50f : 62f, App.Upright ? 78f : 90f);
         Control Line(Control a, Control b, Control c, Control d) => Ui.Pad(Ui.Row(12, a, b, c, d), 16, 0).High(32);
         Label Head(string s) { var l = Ui.Caps(s); l.Grow(); l.ClipText = true; return l; }
         list.AddChild(Line(Head("Result").Wide(first).Do(l => l.SizeFlagsHorizontal = SizeFlags.Fill), Head("Opponent"), Head("Deck"), Head("Played").Wide(last).Do(l => { l.SizeFlagsHorizontal = SizeFlags.Fill; l.HorizontalAlignment = HorizontalAlignment.Right; })));
@@ -207,7 +210,7 @@ public partial class GameTile : BaseButton
             Brush.Corner(on, all, 18, Look.Gold);
         }
         else if (IsHovered()) Brush.Fill(on, all, Look.Wash);
-        if (HasFocus()) Brush.Frame(on, all, Look.Gold2);
+        if (HasFocus(true)) Brush.Frame(on, all, Look.Gold2);
     }
 }
 
