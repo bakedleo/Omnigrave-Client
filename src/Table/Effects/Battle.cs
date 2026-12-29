@@ -380,6 +380,63 @@ public partial class Effects
         if (_made == 0) Lay(Sign.Wave, at, 4.6f * big, s.Main, .55f);
     }
 
+    /// <summary>Life is lost: the arena itself breaks over that player's edge of the table. `inward` 1 from the own side, -1 from the other.</summary>
+    void Surge(Style s, Vector3 e, float inward, float big)
+    {
+        var way = new Vector3(0, inward, 0);
+        var turn = inward * MathF.PI / 2;
+        Vector3 Along(float x, float y = 0) => e + new Vector3(x * Wide * .9f, y * inward, 0);
+        Lay(Sign.Wave, e, 4 + 6 * big, s.Main.A(.4f), .8f);
+        // Spread along the edge from its middle outward: place -1 to 1, and when.
+        IEnumerable<(float X, float After)> Row(int n) => Enumerable.Range(0, n).Select(i => (n == 1 ? 0 : -1 + 2f * i / (n - 1), .16f * Math.Abs(-1 + 2f * i / Math.Max(1, n - 1)) + Any(0, .04f)));
+        var many = _made < 2 ? 5 : 7;
+        switch (s.Name)
+        {
+            case "moonwell":
+                foreach (var (x, after) in Row(5)) { Lay(Sign.Ripples, Along(x, .4f), 3.2f + big, s.Second.A(.7f), 1, -1, after); Curtain(Along(x, .3f), .9f, 1 + 1.2f * big, s.Main.A(.55f), .9f, 0, after); }
+                Blade(High(Along(-.55f, .5f), .9f), 3.4f, s.Second, .6f, turn - .5f, .5f); Blade(High(Along(.55f, .5f), .9f), 3.4f, s.Main, .6f, turn + .5f, -.5f, .08f);
+                foreach (var (x, _) in Row(5)) Fling(Bit.Petal, Along(x), way * .7f, 20 * big, s.Main, new(1, .85f, .91f), 2.2f, 2.6f, -.6f, 1.4f);
+                break;
+            case "cinder":
+                foreach (var (x, after) in Row(many))
+                {
+                    var f = Any(.75f, 1.15f);
+                    Mark_(Mark.Lava, Along(x, .3f), 3 * f, s.Main, 1.3f, after); Rise(Swell.Fountain, Along(x, .3f), 1.1f * f, 1.1f * f, (.8f + 1.1f * big) * f, s.Main, .8f, after);
+                    if (_made > 1 || Math.Abs(x) < .4f) Blaze(Along(x, .3f), .5f + .3f * big, s.Main, 4, after);
+                }
+                Fling(Bit.Glow, Along(0), way * .6f, 34 * big, s.Main, s.Second, 5, 4.5f, -5, 1.1f);
+                break;
+            case "lanternwick":
+                foreach (var (x, after) in Row(5)) { var y = Any(.3f, .9f); Firework(High(Along(x, y), 1 + y), .8f + .5f * big, Math.Abs(x) > .7f ? Red : x == 0 ? s.Second : x < 0 ? Green : Violet, s.Main, after * 1.6f); }
+                Mark_(Mark.Whirl, Along(0, .4f), 5, s.Main.A(.5f), 1);
+                foreach (var (x, _) in Row(3)) Fling(Bit.Leaf, Along(x), way * .6f, 12 * big, new(.93f, .64f, .24f), Autumn, 3, 2.6f, -.7f, 1.3f);
+                break;
+            case "pearlwater":
+                Rise(Swell.Roller, Along(0, .9f), 1.7f, Wide * 1.05f, .9f + .9f * big, s.Main, 1.05f, 0, turn);
+                foreach (var (x, _) in Row(3)) { Fling(Bit.Drop, Along(x), way, 14 * big, s.Main, White, 3, 4, -6, .9f); Fling(Bit.Bubble, Along(x), way * .4f, 5, s.Second, White, 2, 1.4f, .3f, 1.4f); }
+                break;
+            case "corsair":
+                // A broadside, gun after gun.
+                foreach (var (x, _) in Row(many)) { var after = (x + 1) * .16f; Mark_(Mark.Shot, Along(x, .3f), 2.2f, s.Main, 1, after); Blaze(Along(x, .3f), .55f + .35f * big, s.Main, 8, after); }
+                foreach (var (x, _) in Row(3)) Fling(Bit.Splinter, Along(x), way * .6f, 9 * big, Wood, Wood.Lightened(.2f), 2.8f, 4, -7, 1, 1.5f, light: 0);
+                break;
+            case "astral":
+                // Lightning from one end of the edge to the other, and small comets that strike it.
+                for (var i = 0; i < many - 1; i++) { float p = -1 + 2f * i / (many - 1), q = -1 + 2f * (i + 1) / (many - 1); for (var k = 0; k < 2; k++) Ribbon(1, High(Along(p, .3f), .2f), High(Along(q, .3f), .2f), k == 0 ? s.Main : s.Second, .34f, Any(.1f, .6f), .6f, .05f * i + .12f * k); }
+                foreach (var (x, after) in Row(3)) { var to = High(Along(x * .8f, .4f), .1f); Ribbon(2, to + new Vector3(-1.6f, 1.5f * inward, 4), to, x == 0 ? s.Second : s.Main, .3f, .1f, .42f, after); Lay(Sign.Wave, to, 2.8f, s.Main, .5f, -1, after + .3f); Lay(Sign.Pool, to, 2.6f, s.Main.A(.8f), .5f, -1, after + .3f); }
+                foreach (var (x, _) in Row(3)) Fling(Bit.Star, Along(x), way * .5f, 9 * big, s.Main, s.Second, 2.6f, 2.8f, -1, 1.1f);
+                break;
+            case "candlemere":
+                foreach (var (x, after) in Row(5)) { Lay(Sign.Circle, Along(x, .4f), 2.2f + .8f * big, x == 0 ? s.Second : s.Main, 1.05f, 6, after); Curtain(Along(x, .4f), .8f, .9f + 1.1f * big, s.Main.A(.8f), .9f, 1, after); }
+                foreach (var (x, _) in Row(3)) { Fling(Bit.Page, Along(x), way * .4f, 4 * big, Paper, Paper.Darkened(.12f), 2, 3, -.5f, 1.4f); Fling(Bit.Star, Along(x), way * .5f, 8 * big, s.Second, s.Main, 2.4f, 2.6f, -.4f, 1.2f); }
+                break;
+            case "badger":
+                Rise(Swell.Roller, Along(0, .9f), 1.6f, Wide * 1.05f, .8f + .8f * big, s.Main, 1, 0, turn);
+                foreach (var (x, after) in Row(3)) { Mark_(Mark.Spill, Along(x * .8f, .5f), 3.2f, s.Main.A(.85f), 1.3f, .2f + after); Fling(Bit.Bubble, Along(x), way * .6f, 10 * big, Foam, White, 2.6f, 2.4f, -.8f, 1.3f); Fling(Bit.Drop, Along(x), way, 10 * big, s.Main, Foam, 3, 4, -6, .9f); }
+                break;
+        }
+    }
+
     /// <summary>A piece of rock that is thrown up, turns and falls back.</summary>
     void Chunk(Vector3 at, float big)
     {

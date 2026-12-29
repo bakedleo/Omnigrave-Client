@@ -66,6 +66,6 @@ void fragment() {
 		c = mix(vec3(.05, .012, .01), ink.rgb * .95, smoothstep(.12, .42, heat)); c = mix(c, vec3(1., .56, .13) * 1.25, smoothstep(.42, .75, heat)); c = mix(c, vec3(1., .90, .55) * 1.35, smoothstep(.78, 1.12, heat)); c *= mix(.72, 1.1, sun);
 		k = smoothstep(1.02, .62, v + .7 * (n2 - .45) + .3 * u) * smoothstep(0., .10, v) * (1. - smoothstep(.55, 1., u));
 	}
-	k = clamp(k * ink.a, 0., 1.);
+	k = clamp(k * ink.a * (kind > 1.5 ? 1. : smoothstep(0., .22, dot(n, eye))), 0., 1.); // its outline is soft
 	ALBEDO = c * k; ALPHA = k;
 }

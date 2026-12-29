@@ -90,8 +90,49 @@ void fragment() {
 	}
 	else if (kind < 8.5) { // light that sweeps over the whole table to one side
 		float y = p.y * (own > 1.5 ? -1. : 1.), front = mix(-1.25, 1.15, soft(u * 1.15)), d = front - y;
-		float n = .75 + .25 * mist(vec2(p.x * 9., t * 2.));
+		float n = .75 + .25 * mist(vec2(p.x * 9., t * 2.)), style = floor(own / 10.) - 1.;
+		if (style > -.5) { // the line in the manner of the arena: x along it, v before (+) and behind (-) it, both in the table's measure
+			y = p.y * (mod(own, 10.) > 1.5 ? -1. : 1.); d = front - y;
+			float x = p.x * reach.x, v = -d * reach.y, f = fwidth(v) + .01, line = 0., glow = exp(-abs(v) * 2.2) * .30 + step(0., d) * exp(-d * 5.) * .16; vec3 pale = mix(ink.rgb, vec3(1.), .6);
+			if (style < .5) { // moonlight on water: threads that swing round each other, small moons in between
+				float a1 = .22 * sin(x * 1.3 + t * 3.), k = fract(x / 2.4) - .5; vec2 m = vec2(k * 2.4, v); float ph = hash(vec2(floor(x / 2.4), 3.)) * .3 - .15;
+				line = smoothstep(.05 + f, .0, abs(v - a1)) + .7 * smoothstep(.04 + f, .0, abs(v + a1)) + smoothstep(f, -f, length(m) - .20) * smoothstep(-f, f, length(m - vec2(.10 + ph, .05)) - .17) * 1.2;
+			}
+			else if (style < 1.5) { // a crack that runs through hot stone, side cracks behind it
+				float a1 = (mist(vec2(x * 1.1, 2.)) - .5) * .9 + (mist(vec2(x * 3.7, 7.)) - .5) * .35, z = v - a1, side = 1. - abs(2. * clouds(vec2(x, y * reach.y) * .9) - 1.);
+				line = smoothstep(.13, .0, abs(z)) * 1.3 + smoothstep(.93, .99, side) * step(z, 0.) * exp(z * 1.1); pale = vec3(1., .88, .5);
+			}
+			else if (style < 2.5) { // a garland with lanterns
+				float k = fract(x / 1.5) - .5, sag = v + .20 - k * k * .9; vec2 m = vec2(k * 1.5, v + .42); float lamp = length(m * vec2(1., .82));
+				line = smoothstep(.035 + f, .0, abs(sag)) * .8 + smoothstep(.17 + f, .17 - f, lamp) * 1.1; glow += exp(-lamp * 4.) * .55;
+			}
+			else if (style < 3.5) { // the lace a wave leaves on the sand
+				float a1 = .20 * sin(x * .9 + t * 2.) + (clouds(vec2(x * .7, t * .6)) - .5) * .7, z = v - a1, lace = 1. - abs(2. * mist(vec2(x, y * reach.y) * 1.7) - 1.);
+				line = smoothstep(.10 + f, 0., abs(z)) + smoothstep(.84, .95, lace) * step(z, 0.) * exp(z * .9) * .75;
+			}
+			else if (style < 4.5) { // a course on the chart: dashes, a compass star every so often
+				float k = fract(x / 3.) - .5; vec2 m = vec2(k * 3., v); float star = length(m) - .30 * pow(abs(cos(2. * atan(m.y, m.x))), 6.) - .05;
+				line = smoothstep(.05 + f, .05 - f, abs(v)) * smoothstep(.30, .26, abs(fract(x * 2.) - .5)) * step(.42, length(m)) + smoothstep(f, -f, star) + smoothstep(.02 + f, 0., abs(length(m) - .34)) * .7;
+			}
+			else if (style < 5.5) { // a constellation: stars at different heights joined by lines
+				float g = x / 1.3, i = floor(g), k = g - i, h0 = hash(vec2(i, 5.)) - .5, h1 = hash(vec2(i + 1., 5.)) - .5, way = v - mix(h0, h1, k); vec2 m = vec2((k < .5 ? k : k - 1.) * 1.3, v - (k < .5 ? h0 : h1)); float l = length(m);
+				line = smoothstep(.022 + f, 0., abs(way)) * .7 + smoothstep(.09 + f, .02, l) * 1.4 + exp(-abs(m.x) * 9. - abs(m.y) * 60.) + exp(-abs(m.y) * 9. - abs(m.x) * 60.);
+			}
+			else if (style < 6.5) { // runes between two lines
+				float i = floor(x / .62), k = (fract(x / .62) - .5) * .62; float r1 = hash(vec2(i, 1.)), r2 = hash(vec2(i, 2.)), r3 = hash(vec2(i, 4.)); vec2 m = vec2(k, v);
+				float rune = seg(m, vec2(0., -.17), vec2(0., .17)); rune = min(rune, seg(m, vec2(0., .17), vec2(r1 > .5 ? .13 : -.13, .17 * (r2 * 2. - 1.)))); rune = min(rune, seg(m, vec2(0., -.17 * r3), vec2(r2 > .5 ? .13 : -.13, .17 - .3 * r1)));
+				line = smoothstep(.022 + f, .0, rune) * 1.1 + smoothstep(.022 + f, 0., abs(abs(v) - .30)) * .9; pale = mix(ink.rgb, vec3(1., .9, .66), .7);
+			}
+			else { // ale with froth on it
+				float a1 = .16 * sin(x * 1.1 + t * 2.4) + (clouds(vec2(x * .8, t * .7)) - .5) * .6, z = v - a1; vec2 c1 = vec2(x, y * reach.y) * 2.2, e = floor(c1); vec2 m = fract(c1) - .5 - (vec2(hash(e + 4.), hash(e + 8.)) - .5) * .4; float b = .08 + .20 * hash(e);
+				line = smoothstep(.16 + f, .04, abs(z + .08)) + smoothstep(.05 + f, 0., abs(length(m) - b)) * step(z, 0.) * exp(z * .8) * .6 * step(.45, hash(e + 2.)); pale = vec3(1., .94, .80);
+			}
+			float on = (1. - smoothstep(.78, 1., u)) * smoothstep(1., .8, abs(p.x)) * smoothstep(0., .06, u);
+			a = (line + glow) * on; hot = clamp(line, 0., 1.) * .55; c = mix(c, pale, clamp(line, 0., 1.) * .7);
+		}
+		else {
 		a = (exp(-pow(d / .035, 2.)) * .8 + step(0., d) * exp(-d * 5.) * .34) * n * (1. - smoothstep(.7, 1., u)) * smoothstep(1., .7, abs(p.x)); hot = exp(-pow(d / .02, 2.)) * .4;
+		}
 	}
 	else if (kind < 9.5) { // fire along a player's edge; own > 0: it soothes instead
 		float y = p.y * .5 + .5, x = p.x * reach.x;

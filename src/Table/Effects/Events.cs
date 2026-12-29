@@ -294,7 +294,7 @@ public partial class Effects
             Lay(Sign.Wave, at, 12, second, 1);
             Lay(Sign.Wave, at, 7, ink, .8f, -1, .1f);
             Stand(Sign.Flash, High(at, .8f), 10, 5, second, .5f);
-            if (side > 0) Lens(0, new(1, .30f, .16f), .45f, .8f);
+            if (side > 0) Hurt(1, 1);
             Table.Shake(.09f);
             for (int i = 0, all = Count(110); i < all; i++) { var a = Turned(); Spark(i % 4 == 0 ? Bit.Splinter : i % 4 == 1 ? Bit.Glow : Bit.Streak, High(at, .3f), new Vector3(MathF.Cos(a), MathF.Sin(a), 0) * Any(1.2f, 7) + new Vector3(0, 0, Any(.6f, 5)), i % 2 == 0 ? ink : second, i % 4 < 2 ? Any(.14f, .26f) : Any(.06f, .11f), Any(.5f, 1.3f), -5, 1.3f, i % 4 == 0 ? .3f : 1, i % 4 > 1 ? .5f : 0); }
         });
@@ -306,14 +306,8 @@ public partial class Effects
         var e = Edge(fx.Side);
         // Large blows look larger: life runs from about 20 (Force of Will: 4000) to 8000.
         var big = Math.Clamp(MathF.Log10(Math.Max(10, fx.Amount)) / 4, .35f, 1);
-        var ink = new Color(1, .17f, .12f);
-        var turn = fx.Side >= 0 ? 0 : MathF.PI;
-        Lay(Sign.Flames, e + new Vector3(0, fx.Side >= 0 ? .9f : -.9f, 0), Wide * 2, 1.6f + 1.5f * big, ink.A(.6f + .4f * big), .85f, 0, 0, turn);
-        Lay(Sign.Wave, e, 4 + 7 * big, ink.A(.45f), .8f);
-        for (int i = 0, all = Count(36 * big); i < all; i++) Spark(i % 3 == 0 ? Bit.Splinter : Bit.Glow, e + new Vector3(Any(-Wide, Wide) * .75f, 0, .1f), new Vector3(Any(-.8f, .8f), Any(.4f, 2.2f) * (fx.Side >= 0 ? 1 : -1), Any(.8f, 3)), i % 2 == 0 ? ink : new(1, .6f, .3f), Any(.12f, .24f), Any(.5f, 1.1f), i % 3 == 0 ? -5 : -.5f, 1.4f, i % 3 == 0 ? .3f : 1);
-        var ours = Ours;
-        Fling(ours.Throws, e, new(0, fx.Side >= 0 ? .5f : -.5f, 0), 14 * big, ours.Throws == Bit.Page ? Paper : ours.Main, ours.Second, 3.4f, 2.6f, ours.Throws is Bit.Petal or Bit.Page ? -.6f : -5, 1.2f);
-        if (fx.Side > 0) { Lens(0, ink, .16f + .34f * big, .7f); Table.Shake(.02f + .05f * big); }
+        Surge(Ours, e, fx.Side >= 0 ? 1 : -1, big);
+        if (fx.Side > 0) { Hurt(.45f + .55f * big, .95f); Table.Shake(.02f + .05f * big); }
         else Table.Shake(.015f + .02f * big);
     }
 
@@ -327,8 +321,7 @@ public partial class Effects
     void Pay(Fx fx)
     {
         var e = Edge(fx.Side);
-        var ink = new Color(1, .42f, .28f);
-        for (int i = 0, all = Count(16); i < all; i++) Gather(Bit.Glow, e + new Vector3(Any(-3, 3), 0, .05f), e * .55f + new Vector3(0, 0, .4f), i % 2 == 0 ? ink : new(1, .8f, .5f), Any(.12f, .22f), Any(.45f, .8f), Any(-1, 1), 1, .15f);
+        Fling(Bit.Glow, e, new(0, fx.Side >= 0 ? .4f : -.4f, 0), 16, Ours.Main, Ours.Second, 1.8f, 2.2f, -.5f, 1);
     }
 
     void Draw(Fx fx)
@@ -345,11 +338,30 @@ public partial class Effects
 
     void Turn(int side)
     {
-        var ink = side >= 0 ? Table.Arena.Accent : new Color(1, .45f, .36f);
-        // The light goes over to whose turn it is.
-        Lay(Sign.Sweep, default, 17.6f, 11.6f, ink.A(.55f), 1.05f, side >= 0 ? 2 : 1);
-        var e = Edge(side);
-        for (int i = 0, all = Count(20); i < all; i++) Spark(Bit.Star, e + new Vector3(Any(-Wide, Wide) * .9f, 0, .05f), new(0, 0, Any(.3f, 1.1f)), ink, Any(.12f, .26f), Any(.6f, 1.1f), .1f, 1, 1, 0, .55f + Any(0, .3f));
+        // The arena's own line goes over to whose turn it is; what belongs to it flies up where it passes.
+        var s = Ours; var way = side >= 0 ? -1f : 1; const float life = 1.25f, far = 5.8f;
+        var ink = side >= 0 ? s.Main : s.Main.Lerp(s.Second, .6f);
+        Lay(Sign.Sweep, default, 17.6f, far * 2, ink.A(.85f), life, 10 * (s.Line + 1) + (side >= 0 ? 2 : 1));
+        if (s.Name is "pearlwater" or "badger") Rise(Swell.Roller, new(0, way * .6f, 0), far * 1.05f, Wide * 1.05f, .55f, ink.A(.7f), life * 1.05f, 0, way * MathF.PI / 2);
+        for (int i = 0, all = Count(54); i < all; i++)
+        {
+            // Where the line is when, turned round: see "sweeps" in sign.gdshader.
+            float k = Any(.12f, .95f), when = (.5f - MathF.Sin(MathF.Asin(1 - 2 * k) / 3)) / 1.15f * life;
+            var at = new Vector3(Any(-Wide, Wide) * .95f, (-1.25f + 2.4f * k) * far * way, .08f);
+            var up = new Vector3(Any(-.3f, .3f), way * Any(.5f, 1.8f), Any(.4f, 1.5f));
+            var (bit, tint, falls) = s.Name switch
+            {
+                "moonwell" => (i % 3 == 0 ? Bit.Star : Bit.Petal, i % 3 == 0 ? s.Second : s.Main, -.4f),
+                "cinder" => (i % 4 == 0 ? Bit.Smoke : Bit.Glow, i % 4 == 0 ? Soot : i % 2 == 0 ? s.Main : s.Second, .3f),
+                "lanternwick" => (i % 3 == 0 ? Bit.Glow : Bit.Leaf, i % 2 == 0 ? s.Main : Autumn, -.5f),
+                "pearlwater" => (i % 3 == 0 ? Bit.Drop : Bit.Bubble, s.Second, i % 3 == 0 ? -4 : .2f),
+                "corsair" => (i % 3 == 0 ? Bit.Coin : Bit.Glow, i % 3 == 0 ? new(1, .80f, .36f) : s.Second, i % 3 == 0 ? -4 : -.2f),
+                "candlemere" => (i % 6 == 0 ? Bit.Page : Bit.Star, i % 6 == 0 ? Paper : i % 2 == 0 ? s.Second : s.Main, -.2f),
+                "badger" => (i % 4 == 0 ? Bit.Drop : Bit.Bubble, i % 4 == 0 ? s.Main : Foam, i % 4 == 0 ? -4 : .2f),
+                _ => (i % 2 == 0 ? Bit.Star : Bit.Glow, i % 3 == 0 ? s.Second : s.Main, -.1f),
+            };
+            Spark(bit, at, up, tint, Large(bit) * Any(.5f, .95f), Any(.5f, 1), falls, 1.4f, Shine(bit), Long(bit), when);
+        }
     }
 
     void End(bool won)

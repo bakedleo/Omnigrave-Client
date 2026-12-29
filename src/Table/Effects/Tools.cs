@@ -186,11 +186,14 @@ public partial class Effects
     }
 
     /// <summary>Light at the edges of the whole picture. `kind`: 0 pain, 1 victory, 2 defeat.</summary>
-    void Lens(int kind, Color tint, float power, float life)
+    /// <summary>This player loses life: the rim of the picture turns into what the arena is made of.</summary>
+    void Hurt(float power, float life) => Lens(10 + Ours.Line, Ours.Main, power, life, Ours.Second);
+
+    void Lens(int kind, Color tint, float power, float life, Color? second = null)
     {
         if (_made == 0) return;
         var look = new ShaderMaterial { Shader = Shaders.File("table/effects/lens"), RenderPriority = 20 };
-        look.SetShaderParameter("birth", _now); look.SetShaderParameter("life", life); look.SetShaderParameter("kind", (float)kind); look.SetShaderParameter("power", power); look.SetShaderParameter("ink", tint);
+        look.SetShaderParameter("birth", _now); look.SetShaderParameter("life", life); look.SetShaderParameter("kind", (float)kind); look.SetShaderParameter("power", power); look.SetShaderParameter("ink", tint); look.SetShaderParameter("second", second ?? tint);
         var node = new MeshInstance3D { Mesh = new QuadMesh { Size = Vector2.One }, MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new(new(-14, -10, -2), new(28, 20, 12)) };
         Root.AddChild(node);
         _things.Add(new(node, look, _now + life, node.QueueFree));
