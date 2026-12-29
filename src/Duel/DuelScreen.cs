@@ -442,6 +442,16 @@ public partial class DuelScreen : Screen
         Paint();
     }
 
+    Vector2 _rightAt = new(-99, -99);
+    // The right button turns the camera; a click with it takes a payment back, wherever the pointer is.
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Right } b) return;
+        if (b.Pressed) { _rightAt = b.GlobalPosition; return; }
+        if ((b.GlobalPosition - _rightAt).Length() < 5 && !Omnigrave.App.Covered && Rules is not null && !Kept && _undo is null && Rules.TakeBack()) Change();
+        _rightAt = new(-99, -99);
+    }
+
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k || k.CtrlPressed || k.AltPressed || k.MetaPressed || App.Covered || Rules is null) return;

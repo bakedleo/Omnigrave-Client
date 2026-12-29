@@ -311,6 +311,12 @@ public partial class DuelScreen
             col.AddChild(Ui.Row(6, Ui.IconButton("min", "Zoom Out", () => Table.ZoomBy(.89f)), zoom, Ui.IconButton("plus", "Zoom In", () => Table.ZoomBy(1.12f)), Ui.IconButton("undo", "Reset Camera", () => { Table.Home(); Callable.From(Fill).CallDeferred(); })));
             _turned = () => { if (IsInstanceValid(zoom)) zoom.Text = $"{Mathf.RoundToInt(Table.Zoom * 100)}%"; };
             if (Table.Eye.Box is null) col.AddChild(Row("Tilt", Ui.Slider(Table.Tilt, v => Table.Tilt = (float)v), 128));
+            if (_form is "" or "wide" && !Kept) col.AddChild(Ui.Button(_railAway ? "Show Preview" : "Hide Preview", () => { PutRailAway(); Callable.From(Fill).CallDeferred(); }));
+            // A camera to come back to, as the player keeps it.
+            string Number(float v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            var kept = Settings.More.GetValueOrDefault("duel.camera", "").Split(' ').Select(v => float.TryParse(v, System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : float.NaN).ToArray();
+            col.AddChild(Ui.Row(6, Ui.Button("Save Camera", () => { var (t, z, p) = Table.Camera; Set(() => Settings.More["duel.camera"] = string.Join(' ', new[] { t, z, p.X, p.Y }.Select(Number)), true); }).Grow(),
+                Ui.Button("Recall Camera", () => { Table.Camera = (kept[0], kept[1], new(kept[2], kept[3])); Set(() => { }, true); }).Grow().Do(b => b.Disabled = kept.Length != 4 || kept.Any(float.IsNaN))));
             foreach (var c in Rules.ArenaRows()) col.AddChild(c);
             col.AddChild(Row("Animation Speed", Ui.Select(new[] { .5, .75, 1, 1.25, 1.5, 2 }.Select(s => (s, s.ToString(System.Globalization.CultureInfo.InvariantCulture) + "×")), Settings.Speed, s => Set(() => Settings.Speed = s))));
             col.AddChild(Row("Quality", Ui.Select([(0, "Low"), (1, "Medium"), (2, "High"), (3, "Cinematic")], Settings.Quality, q => Set(() => Settings.Quality = q))));

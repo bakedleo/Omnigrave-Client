@@ -85,6 +85,7 @@ public partial class DuelScreen
         // Its words wrap once it has its width; then it is as low as they need.
         _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
 
+        if (RailAway) { Bare(); return; }
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
         var col = Ui.Col(0);
@@ -338,7 +339,28 @@ public partial class DuelScreen
         if (image != "") _cardHead.AddChild(Ui.IconButton("zoom", "Zoom", () => Zoom(image), Step.Small, "Ghost"));
         _card.Clear();
         Rules.Preview(_card, Viewed);
-        if (_card.GetParent()?.GetParent() is ScrollContainer s) s.ScrollVertical = 0;
+        if (_card.GetParent()?.GetParent() is ScrollContainer s) { s.ScrollVertical = 0; Fit(s); }
+    }
+
+    /// <summary>The picture gives way to the text, down to a size that still shows which card it is: then nothing has to scroll.</summary>
+    void Fit(ScrollContainer s)
+    {
+        if (_card!.GetChildren().OfType<CardArt>().FirstOrDefault() is not { } art) return;
+        var (full, box) = (art.CustomMinimumSize, _card);
+        void Shrink()
+        {
+            if (!IsInstanceValid(art) || !art.IsInsideTree() || !IsInstanceValid(s) || s.Size.Y < 1) return;
+            var rest = ((Control)box.GetParent()).GetCombinedMinimumSize().Y - art.CustomMinimumSize.Y;
+            var tall = MathF.Floor(Math.Clamp(s.Size.Y - rest, Math.Min(110, full.Y), full.Y));
+            if (Math.Abs(tall - art.CustomMinimumSize.Y) > 1) art.CustomMinimumSize = full * (tall / full.Y);
+        }
+        // Words that wrap know their height only once they have their width.
+        void Soon() => Callable.From(Shrink).CallDeferred();
+        box.MinimumSizeChanged += Soon;
+        s.Resized += Soon;
+        art.TreeExiting += () => { box.MinimumSizeChanged -= Soon; if (IsInstanceValid(s)) s.Resized -= Soon; };
+        Shrink();
+        Soon();
     }
 
     /// <summary>A card's picture as large as the window allows.</summary>
@@ -405,6 +427,8 @@ public partial class DuelScreen
         if (!low && !Watching)
         {
             var end = Over is null && _undo is null ? Rules.EndTurn : null;
+            // Beside the table without a rail it stands only while it does something.
+            if (RailAway && end is null) return;
             foot.AddChild(Ui.Pad(Ui.Button(Rules.EndName, end, primary: end is not null).Do(b => { b.Disabled = end is null; b.CustomMinimumSize = new(0, 38); b.Grow(); if (end is null) b.Modulate = new(1, 1, 1, .5f); }), 12, 8, 12, 12));
         }
     }

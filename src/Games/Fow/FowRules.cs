@@ -6,7 +6,7 @@ using Omnigrave.Tables;
 namespace Omnigrave.Games.Fow;
 
 /// <summary>Force of Will at the shared duel screen: hands <see cref="FowDuel"/> what comes in and shows what it says.</summary>
-public sealed class FowRules : DuelGame
+public sealed partial class FowRules : DuelGame
 {
     public FowDuel D { get; private set; } = null!;
     J _skin;
@@ -48,15 +48,15 @@ public sealed class FowRules : DuelGame
     public override object Read(J board) => FowBoard.Read(board);
     public override TableLayout Layout(object board, string form)
     {
-        var saved = _mat?.Saved;
+        var was = _mat;
         _mat = new FowMat(_skin, form);
-        foreach (var (key, at) in saved ?? []) _mat.Saved[key] = at;
+        _mat.Take(was);
         if (Duel.Table is { } table && table != _table)
         {
             _table = table;
             // Cards of the own field lie where the player puts them.
-            table.Slides = key => !Duel.Watching && _items.Any(p => p.Key == key && p.Zone == "field" && p.Side == 1 && p.Host is null);
-            table.Slid += (key, at) => { _mat!.Saved[key] = _mat.Point(at.X, at.Y); Duel.Mark(); };
+            table.Slides = key => Duel.Watching || D.Pay is not null ? null : _mat!.Family(key);
+            table.Slid += (key, at) => Laid_(_mat!.Let(key, at));
         }
         return _mat;
     }
@@ -69,7 +69,7 @@ public sealed class FowRules : DuelGame
         D.Watching = Duel.Watching;
         D.Person = Duel.RoomState["seats"].FirstOrDefault(s => s["seat"].Int != Me) is { None: false } s && s["bot"].Str == "" && !s["bot"].Bool && !s["isBot"].Bool;
         // Another game uses the keys of its cards anew.
-        if (_game != (_game = Duel.View["game"].Int)) _mat!.Saved.Clear();
+        if (_game != (_game = Duel.View["game"].Int)) _mat!.Forget();
         if (b != D.Board) D.View(b, new(Duel.View["seat"].IntOr(-1), Duel.View["turnSeat"].IntOr(-1), Duel.View["phase"].Str, Duel.View["turn"].Int), before is null);
         // While an answer is on its way, and while passing goes on by itself, the cards that were lit stay as they are.
         var offers = D.Passing ? [] : D.Offers();
@@ -78,6 +78,7 @@ public sealed class FowRules : DuelGame
         _mat!.Paying = pay is not null;
         var was = _items;
         (_items, _shown, _piles) = FowPieces.Of(D.Cards, b, new(Me, Duel.Watching, b.Of(Me).Hand.Count > 0 || !Duel.Watching) { Live = _live, Picked = D.Picked, Hint = _hint, CanCall = D.Call is not null, Pay = pay });
+        Arrange();
         if (before is not FowBoard old) return FowPieces.Laid(_items, [], []);
         var told = Told(news);
         var laid = FowPieces.Laid(_items, FowMoves.Plan(was, _items, old, b, FowMoves.Read(told)), FowMoves.Strikes(told, old.Battle));
@@ -199,6 +200,7 @@ public sealed class FowRules : DuelGame
         var card = _shown.TryGetValue(key, out var seen) ? seen.Key : key;
         if (seen is not null) Look(seen);
         if (offers.TryGetValue(card, out var options)) Card(card, options, at);
+        else if (Together(card) != "") { _menu = []; Duel.OpenMenu(card, at); }
         else if (_piles.TryGetValue(key, out var pile)) Duel.OpenPile(pile.Seat, pile.Pile);
         else if (key == Me + "-Stone deck" && D.Call is { } call) D.Choose(call);
     }
@@ -217,7 +219,7 @@ public sealed class FowRules : DuelGame
         return true;
     }
     public override string MenuName(string key) => D.Board?.Find(key)?.Name ?? "Card";
-    public override IEnumerable<Control> Menu(string key) => FowPanels.Menu(D, key, _menu ?? [], D.Choose);
+    public override IEnumerable<Control> Menu(string key) => FowPanels.Menu(D, key, _menu ?? [], D.Choose).Concat(StackRow(key));
 
     // ---- the preview ----
     void Look(FowSeen c) => Duel.Show(c, D.Board?.Pay is not null || D.Board?.Choices.Count > 0 ? null : c.Name);
@@ -231,7 +233,8 @@ public sealed class FowRules : DuelGame
         if (look is not FowSeen seen) return;
         var side = SideOf(seen);
         var tall = Math.Min(Math.Clamp(App.It.Size.Y * .33f, 150, 460), (Duel.RailWide - 26) / .717f);
-        if (side is not null) box.AddChild(new FowFace(D.Cards, FowSeen.Of(D.Cards, side.Id, 0), tall));
+        if (PreviewImage(seen) is { Length: > 0 } image) box.AddChild(new CardArt(image) { CustomMinimumSize = new(tall * .717f, tall), StretchMode = TextureRect.StretchModeEnum.Scale, SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of("fow").Cut });
+        else if (side is not null) box.AddChild(new FowFace(D.Cards, FowSeen.Of(D.Cards, side.Id, 0), tall));
         foreach (var c in FowPanels.Card(D, seen, _turned is { } t && t.Id == seen.Id ? t.Side : null, f => { _turned = (seen.Id, f); Duel.Change(); }, DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(c);
     }
 
@@ -306,6 +309,12 @@ public sealed class FowRules : DuelGame
         if (Duel.Focus is not null || Duel.Pile is not null) return false;
         if (D.Picks.Count > 0) { D.Mark([]); return true; }
         return false;
+    }
+    public override bool TakeBack()
+    {
+        if (D?.Pay is null || !D.Asked || D.Options.Find(o => o.Kind == "cancel") is not { } cancel) return false;
+        D.Choose(cancel);
+        return true;
     }
     public override bool KeyDown(Key key)
     {

@@ -18,14 +18,15 @@ public partial class TableView
     public Func<string, Spot, Vector2, bool>? Dropped;
     /// <summary>Where each card of the own hand may be dropped.</summary>
     public Dictionary<string, List<Spot>>? Drops;
-    /// <summary>Cards of the field that the player may lay elsewhere, and where one was laid. The game's layout then puts it there.</summary>
-    public Func<string, bool>? Slides;
+    /// <summary>The cards of the field that move when the player drags this one, the one they lie on first; null when it can't be moved. And where that one was laid: the game's layout then puts it there.</summary>
+    public Func<string, IReadOnlyList<string>?>? Slides;
     public event Action<string, Vector2>? Slid;
     CardNode? _slid;
+    readonly List<CardNode> _along = [];
     void Slide(Vector2 p)
     {
         var way = Eye.OnTable(p) - Eye.OnTable(_from);
-        (_slid!.Push, _slid.PushStart) = (new Vector3(way.X, way.Y, .16f), -1);
+        foreach (var c in _along.Prepend(_slid!)) if (IsInstanceValid(c)) (c.Push, c.PushStart) = (new Vector3(way.X, way.Y, .16f), -1);
         Stir();
     }
     /// <summary>The player moved the camera.</summary>
@@ -49,6 +50,12 @@ public partial class TableView
 
     // ---- camera ----
     public float Tilt { get => _tilt; set { _tilt = Math.Clamp(value, 0, 1); Settings.Tilt = _tilt; Turned?.Invoke(); } }
+    /// <summary>How the camera stands: its height, how near, and how far it is moved aside.</summary>
+    public (float Tilt, float Zoom, Vector2 Pan) Camera
+    {
+        get => (_tilt, _zoom, _pan);
+        set { _zoom = Math.Clamp(value.Zoom, .6f, 3); _pan = value.Pan.Clamp(-Vector2.One * .9f, Vector2.One * .9f); Tilt = value.Tilt; }
+    }
     public float Zoom => Eye.Box is null && Arena.Data.Mini ? _zoom / .8f : _zoom;
     public void ZoomBy(float k) { _zoom = Math.Clamp(_zoom * k, .6f, 3); if (_zoom <= 1) _pan = default; Turned?.Invoke(); }
     public void Home(float tilt = Seat.Home) { Tilt = tilt; _zoom = Arena.Data.Mini && Eye.Box is null ? .8f : 1; _pan = default; Turned?.Invoke(); }
@@ -119,7 +126,7 @@ public partial class TableView
             _moved = true;
             if (_long) { Held?.Invoke(_pressed.Key, false); _long = false; }
             if (_pressed is { Hand: true, Piece.Side: > 0 } && !Still) { _held = _pressed; _heldAt = _hand.IndexOf(_held); Sound.Play("lift", Eye.OnTable(p).X); Carry(p); return; }
-            if (_pressed is { Hand: false, Flying: false, PushStart: < 0 } && Slides?.Invoke(_pressed.Key) == true) { _slid = _pressed; Sound.Play("lift", Eye.OnTable(p).X); Slide(p); return; }
+            if (_pressed is { Hand: false, Flying: false, PushStart: < 0 } && Slides?.Invoke(_pressed.Key) is { Count: > 0 } all && _cards.TryGetValue(all[0], out var lead)) { _slid = lead; _along.Clear(); _along.AddRange(all.Skip(1).Select(k => _cards.GetValueOrDefault(k)).OfType<CardNode>()); Sound.Play("lift", Eye.OnTable(p).X); Slide(p); return; }
         }
         if (App.Touch && _pressed is null) return;
         var c = At(p);
@@ -200,8 +207,8 @@ public partial class TableView
             _slid = null;
             if (!IsInstanceValid(laid) || laid.Berth is not { } b) return;
             var to = new Vector2(b.X + laid.Push.X, b.Y + laid.Push.Y);
-            (laid.Now.At, laid.Push) = (laid.Now.At + laid.Push, default);
-            Fly(laid, 0, 200, 0);
+            foreach (var c in _along.Prepend(laid)) { if (!IsInstanceValid(c) || c.Berth is null) continue; (c.Now.At, c.Push) = (c.Now.At + c.Push, default); Fly(c, 0, 200, 0); }
+            _along.Clear();
             Slid?.Invoke(laid.Key, to);
             if (App.Touch) Hover(null);
             return;
@@ -261,7 +268,7 @@ public partial class TableView
                 {
                     // A second finger: it was no press on a card.
                     if (_long && _pressed is not null) Held?.Invoke(_pressed.Key, false);
-                    if (_slid is not null && IsInstanceValid(_slid)) Shove(_slid, default, 160);
+                    if (_slid is not null) foreach (var c in _along.Prepend(_slid)) if (IsInstanceValid(c)) Shove(c, default, 160);
                     _pressed = _held = _slid = null; _loose = null; _long = false; _moved = true; Hover(null); Lit();
                 }
                 break;
