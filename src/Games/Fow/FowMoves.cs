@@ -26,7 +26,7 @@ public static class FowMoves
             var key = p["card"]["key"].Str;
             if (kind == "draw" && p.Has("seat") && p["seat"].Int is 0 or 1) all.Add(new Draw(p["seat"].Int, key == "" ? null : key));
             else if (kind == "discard" && p["from"].Str == "hand" && p["to"].Str == "graveyard" && p.Has("owner") && key != "") all.Add(new Discard(p["owner"].Int, key));
-            else if (kind is "play" or "enter" or "move" or "discard" && p["fromKey"].Str != "" && key != "" && Open.Contains(p["from"].Str)) all.Add(new Goes(p["fromKey"].Str, key));
+            else if (kind is "play" or "enter" or "move" or "discard" && Was(p) != "" && key != "" && Open.Contains(p["from"].Str)) all.Add(new Goes(Was(p), key));
         }
         return all;
     }
@@ -135,6 +135,8 @@ public static class FowMoves
         return [.. ways, .. hands];
     }
 
+    /// <summary>The key a card had before it went: a card gets a new one with each place.</summary>
+    public static string Was(J p) => p["fromKey"].Str is { Length: > 0 } key ? key : p["was"]["key"].Str;
     /// <summary>Where a card shows on the table: itself, or the pile it lies in.</summary>
     public static string PlaceOf(FowBoard b, string key)
     {

@@ -107,13 +107,13 @@ public sealed partial class FowRules : DuelGame
                 case "enter" when now.Field.Find(c => c.Key == card["key"].Str) is { } c && D.Cards.Get(c.Id) is not ({ Stone: true } or { JRuler: true } or { Ruler: true }):
                     yield return new("summon", c.Key, null, Side(c.Controller), How: p["from"].Str is "chase" or "hand" ? "normal" : "special", Tint: Tint(c.Id)); break;
                 case "destroy": yield return new("destroy", card["key"].Str, gone.GetValueOrDefault(card["key"].Str) is { } at ? FowMoves.PlaceOf(now, at) : null, Side(p["seat"].Int), Tint: Tint(card["id"].Str)); break;
-                case "move" or "discard" when !broken.Contains(p["fromKey"].Str) && old.Field.Find(c => c.Key == p["fromKey"].Str) is { } c:
+                case "move" or "discard" when !broken.Contains(FowMoves.Was(p)) && (old.Field.Find(c => c.Key == FowMoves.Was(p)) ?? (p["from"].Str == "field" && FowMoves.Was(p) == "" ? old.Field.Find(c => c.Id == card["id"].Str && now.Field.All(o => o.Key != c.Key)) : null)) is { } c:
                     yield return new(p["to"].Str switch { "removed" => "banish", "hand" or "deck" => "return", _ => "send" }, c.Key, FowMoves.PlaceOf(now, card["key"].Str), Side(c.Controller), Tint: Tint(c.Id)); break;
                 case "attack": yield return new("attack", card.Str, p["target"].Str is ['p', ..] or "" ? null : p["target"].Str, now.Find(card.Str) is { } a ? Side(a.Controller) : 0, Tint: now.Find(card.Str) is { } by ? Tint(by.Id) : null); break;
                 case "block" when now.Find(card.Str) is { } c: yield return new("ward", c.Key, null, Side(c.Controller), Tint: Tint(c.Id)); break;
                 case "life" when p["delta"].Int > 0: yield return new("heal", null, null, Side(p["seat"].Int), p["delta"].Int); break;
                 case "draw" when p.Has("seat"): drawn[p["seat"].Int & 1]++; break;
-                case "counter" when now.Find(card.Str) is { } c: yield return new(p["counter"].Str.StartsWith('-') ? "weaken" : "boost", c.Key, null, Side(c.Controller), Tint: Tint(c.Id)); break;
+                case "counter" when now.Find(card.Str) is { } c: yield return new(p["counter"].Str.StartsWith('-') != p["n"].IntOr(1) < 0 ? "weaken" : "boost", c.Key, null, Side(c.Controller), Tint: Tint(c.Id)); break;
                 case "damage" when p.Has("seat"): yield return new("damage", null, null, Side(p["seat"].Int), p["amount"].Int); break;
                 case "turn": yield return new("turn", null, null, Side(p["seat"].Int), p["turn"].Int); break;
             }
