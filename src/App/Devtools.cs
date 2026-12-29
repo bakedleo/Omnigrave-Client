@@ -146,14 +146,12 @@ static class Devtools
                     int asked = 0, taken = 0;
                     var windows = new HashSet<string>();
                     async Task Shot(string name) { await Draw(3); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{++taken:00}.png"); GD.Print("shot ", taken, " ", name); }
-                    ulong quiet = Time.GetTicksMsec(), drew = 0; var (last_, same) = ("", 0); var ended = false;
+                    ulong quiet = Time.GetTicksMsec(); var (last_, same) = ("", 0); var ended = false;
                     while (Time.GetTicksMsec() < until && Route.Now is Duel.DuelScreen duel)
                     {
                         await Wait(.12);
                         if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
-                        // Some pictures, as KeyForge's card backs, are drawn by the app itself and wait for a frame.
-                        else if (Time.GetTicksMsec() - quiet > 3000 && Time.GetTicksMsec() - drew > 5000) { drew = Time.GetTicksMsec(); await Draw(2); }
-                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
+                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked, ": ", duel.Waits, ", frames ", Engine.GetProcessFrames()); await Shot("hang"); break; }
                         if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
@@ -164,7 +162,7 @@ static class Devtools
                         same = what == last_ ? same + 1 : 0; last_ = what;
                         if (same == 12) { GD.Print("stuck: ", what[..Math.Min(300, what.Length)]); await Shot("stuck"); }
                         if (w.Length > 5 && asked > 12 && p.Kind == w[5]) break; // auto … SEED KIND: stops at a later question of this kind
-                        if (windows.Add(p.Kind) || asked % (int)N(3) == 0) await Shot(p.Kind);
+                        if (windows.Add(p.Kind) || asked % (int)N(3) == 0) { await Shot(p.Kind); quiet = Time.GetTicksMsec(); } // a picture can take a minute without a graphics card
                         var can = p.Options.Where(o => o.Kind is not ("shuffle" or "surrender")).ToList();
                         if (can.Count == 0 || p.Many && p.Min == 0 && pick.Next(3) == 0) { duel.Send(); continue; }
                         if (can.Count > 1 && pick.Next(5) > 0) can.RemoveAll(o => o.Kind is "end" or "pass" or "cancel" or "main2" or "back" or "resolve" || o.Label.Contains(" Set", StringComparison.Ordinal));

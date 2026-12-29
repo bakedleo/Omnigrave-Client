@@ -235,7 +235,7 @@ public partial class DuelScreen
         var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
-        var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        var words = Ui.Row(4, Ui.Text(Board is null ? "" : life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Board is null ? "" : Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
         words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(_form == "tall" ? 110 : Away(seat) || Left(seat) is not null ? 72 : 84, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
@@ -339,9 +339,13 @@ public partial class DuelScreen
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
         if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        // Held sideways the numbers may need scrolling: the way out stands before them.
+        var narrow = _form == "low";
+        if (narrow) Leave();
         if (over["stats"]["counts"] is { IsList: true } stats)
         {
-            var grid = new GridContainer { Columns = 3 }.Grow();
+            var grid = new GridContainer { Columns = 3 };
+            if (_form == "tall" && App.It.Size.X >= 600) { grid.Wide(340); grid.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; } else grid.Grow();
             grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
             static Label Right(Label l) { l.HorizontalAlignment = HorizontalAlignment.Right; l.SizeFlagsHorizontal = SizeFlags.Fill; return l; }
             var played = TimeSpan.FromSeconds(over["stats"]["seconds"].Num);
@@ -355,8 +359,12 @@ public partial class DuelScreen
             }
             col.AddChild(grid);
         }
-        if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
-        else col.AddChild(Ui.Button("Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true));
+        if (!narrow) Leave();
+        void Leave()
+        {
+            if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
+            else col.AddChild(Ui.Button("Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true));
+        }
     }
 
     static string EndWords(string reason) => reason switch

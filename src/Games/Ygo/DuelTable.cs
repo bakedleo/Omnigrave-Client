@@ -59,9 +59,10 @@ static class Ground
         var all = new List<Piece>();
         var glow = live.Select(PileOf).Where(p => p != "").ToHashSet();
         var steps = b.Chain.GroupBy(c => c.Key).ToDictionary(g => g.Key, g => (IReadOnlyList<int>)[.. g.Select(c => c.Link)]);
-        Piece Card(BoardCard c, string zone, int side)
+        Piece Card(BoardCard c, string zone, int side, bool under = false)
         {
-            var open = c.Id != "" && (c.Up || zone is "hand" or "grave");
+            // A material has no position of its own: known, it lies open.
+            var open = c.Id != "" && (under || c.Up || zone is "hand" or "grave");
             var card = open ? cards.Get(c.Id) : null;
             var art = card?.Image ?? "";
             var note = notes.GetValueOrDefault(c.Key);
@@ -85,7 +86,7 @@ static class Ground
             {
                 if (c is null || Of(c.Key, me, b.Columns) is not { } at) continue;
                 all.Add(Card(c, at.Zone, side) with { Slot = at.Index });
-                foreach (var u in c.Under) all.Add(Card(u, at.Zone, side) with { Slot = at.Index, Host = c.Key, Down = u.Id == "", Turned = c.Sideways, Title = "" });
+                foreach (var u in c.Under) all.Add(Card(u, at.Zone, side, true) with { Slot = at.Index, Host = c.Key, Down = u.Id == "", Turned = c.Sideways, Title = "" });
             }
             void Pile(string name, string zone, int count, BoardCard? top, string key, int? said = null)
             {

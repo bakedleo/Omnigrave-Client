@@ -53,7 +53,7 @@ partial class Question : VBoxContainer
         // A wrapping button doesn't say how high it has to be.
         b.Resized += () => { if (b.AutowrapMode != TextServer.AutowrapMode.Off) b.CustomMinimumSize = new(40, Math.Max(34, b.GetThemeFont("font").GetMultilineStringSize(b.Text, HorizontalAlignment.Center, Math.Max(20, b.Size.X - 22), b.GetThemeFontSize("font_size")).Y + 14)); };
         // Raising the tide costs three chains.
-        if (o.Kind == "tide") { b.Icon = Symbols.Get("tide", 16); b.AddChild(Ui.Row(3, Symbols.Icon("chain", 14, true), Ui.Text("3", Look.Muted, 13, 700)).Do(r => { r.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight); r.GrowHorizontal = GrowDirection.Begin; r.OffsetRight = -9; Ui.Quiet(r); })); }
+        if (o.Kind == "tide") { b.Icon = Symbols.Get("tide", 16); b.AddChild(Ui.Row(3, Symbols.Icon("chain", 14, true, Look.Light ? Look.Muted : null), Ui.Text("3", Look.Muted, 13, 700)).Do(r => { r.SetAnchorsAndOffsetsPreset(LayoutPreset.CenterRight); r.GrowHorizontal = GrowDirection.Begin; r.OffsetRight = -9; Ui.Quiet(r); })); }
         return b;
     }
 

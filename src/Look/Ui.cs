@@ -99,6 +99,8 @@ public static class Ui
             float sep = b.GetThemeConstant("h_separation"), wide = icon.GetWidth(), left = box.GetMargin(Side.Left), room = b.Size.X - left - box.GetMargin(Side.Right) - wide - sep;
             var words = b.GetThemeFont("font").GetStringSize(b.Text, fontSize: b.GetThemeFontSize("font_size")).X;
             var x = b.Alignment == HorizontalAlignment.Center ? Math.Max(0, (room - words) / 2) : 0;
+            // With the icon on the right Godot leaves the room for it there.
+            if (b.IconAlignment == HorizontalAlignment.Right) x += words + sep;
             b.DrawTexture(icon, new Vector2(left + x, (b.Size.Y - icon.GetHeight()) / 2).Round(), colors[state]);
         };
     }

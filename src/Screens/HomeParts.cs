@@ -162,6 +162,10 @@ public partial class DeckTile : BaseButton
         var tall = Math.Min(Cover(Size.Y) - 6, (w - 4) / _shape);
         _face.Position = new(0, 5 - _lift);
         _face.Size = new(tall * _shape, tall);
+        // A word wider than the tile is cut at its end, not broken into two lines.
+        var font = _name.GetThemeFont("font"); var px = _name.GetThemeFontSize("font_size");
+        _name.AutowrapMode = _name.Text.Split(' ').Any(x => font.GetStringSize(x, fontSize: px).X > w) ? TextServer.AutowrapMode.Off : TextServer.AutowrapMode.WordSmart;
+        _name.ClipText = _name.AutowrapMode == TextServer.AutowrapMode.Off;
         _name.Position = new(0, tall + 13); _name.Size = new(w, 34 * HomeParts.Type);
         float line = 17 * HomeParts.Type, y = tall + 13 + (_name.GetLineCount() > 1 ? 2 : 1) * line;
         var side = _record.Text == "" ? 0 : _record.GetCombinedMinimumSize().X;

@@ -37,8 +37,9 @@ sealed class LibraryPart : ILibraryPart
     public void Fill(CardLibrary frame)
     {
         CardFilters top = null!;
+        if (App.Touch) frame.Pane.Most = .52f;
         frame.Use(_look, () => List(true));
-        frame.SetTools(App.Phone ? null : KeyForge.DeckPage.Credit("Card data from Decks of KeyForge"));
+        frame.SetTools(KeyForge.DeckPage.Credit("Card data from Decks of KeyForge"));
         frame.Grid.Pick += i => { _picked = _found[i]; frame.Grid.Again(); Card(); frame.OpenCard(); };
         Controls();
         List(true);
@@ -58,7 +59,7 @@ sealed class LibraryPart : ILibraryPart
             top.Count = _by.Count;
             _found = _by.Pick(_index.Find(_by.Words), Enum.Parse<Sort>(_look.Sort, true));
             if (_picked is null && _found.Count > 0) { _picked = _found[0]; }
-            frame.Tally = _found.Count == _all.Cards.Count ? $"{_found.Count:N0}" : $"{_found.Count:N0} of {_all.Cards.Count:N0}";
+            frame.Tally = $"{_found.Count} of {_all.Cards.Count}";
             frame.Grid.Show(_found.Count, (i, t) =>
             {
                 var c = _found[i];

@@ -177,6 +177,7 @@ public partial class CardArt : TextureRect
     {
         if (_path == path) return;
         _path = path;
+        if (_none) { _none = false; Visible = true; }
         Texture = path == "" ? null : Art.Had(path);
         if (path == "" || Texture is not null) return;
         var t = await Art.Get(path);
@@ -198,5 +199,5 @@ public partial class CardArt : TextureRect
     /// <summary>What stands in the card's place when there is no picture of it.</summary>
     public string Says = "";
     /// <summary>Without a picture there is no place for one either.</summary>
-    public bool Bare;
+    public bool Bare { get; set { field = value; if (value && _none) Visible = false; } }
 }
