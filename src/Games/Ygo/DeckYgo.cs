@@ -241,7 +241,10 @@ partial class DeckPicture : Control
     Card? _card;
     Action<Control, Vector2>? _mark;
     bool _on;
-    Vector2 _down = new(-1, -1);
+    Vector2 _down = new(-1, -1), _at;
+    ulong _since;
+    bool _carried;
+    float _way;
 
     public DeckPicture() { }
     public DeckPicture(Catalog all, string part, Action<Card> pick, Action<string> remove)
@@ -250,6 +253,7 @@ partial class DeckPicture : Control
         MouseFilter = MouseFilterEnum.Pass;
         MouseDefaultCursorShape = CursorShape.PointingHand;
         AddChild(_art.Fill()); AddChild(_over);
+        SetProcess(false); SetProcessInput(false);
         _over.Draw += () =>
         {
             _mark?.Invoke(_over, Size);
@@ -282,19 +286,48 @@ partial class DeckPicture : Control
         if (e is not InputEventMouseButton m) return;
         if (m is { ButtonIndex: MouseButton.Right, Pressed: true } && !App.Touch) { _remove(_id); AcceptEvent(); }
         if (m.ButtonIndex != MouseButton.Left) return;
-        if (m.Pressed) { _down = m.GlobalPosition; return; }
+        if (m.Pressed) { (_down, _at, _since) = (m.GlobalPosition, m.GlobalPosition, Time.GetTicksMsec()); SetProcess(App.Touch); SetProcessInput(true); return; }
+        SetProcess(false); SetProcessInput(false);
         if (_down.X >= 0 && _down.DistanceTo(m.GlobalPosition) <= 8 && _card is not null) _pick(_card);
         _down = new(-1, -1);
     }
+
+    /// <summary>A finger that moves at once scrolls; one that rests takes the card up.</summary>
+    public override void _Process(double delta)
+    {
+        if (_carried)
+        {
+            // Near the top or the bottom the page comes along.
+            Node? n = this; while (n is not null and not ScrollContainer) n = n.GetParent();
+            if (n is not ScrollContainer page) return;
+            var (y, r) = (_at.Y, page.GetGlobalRect());
+            _way += (y < r.Position.Y + 48 ? -600 : y > r.End.Y - 48 ? 600 : 0) * (float)delta;
+            if (Math.Abs(_way) >= 1) { page.ScrollVertical += (int)_way; _way -= (int)_way; }
+            return;
+        }
+        if (_down.X < 0 || _down.DistanceTo(_at) > 8) { SetProcess(false); return; }
+        if (Time.GetTicksMsec() - _since < 350) return;
+        // From here on the page under it keeps still.
+        MouseFilter = MouseFilterEnum.Stop;
+        ForceDrag(Carry(out var shown), shown);
+    }
+    public override void _Input(InputEvent e) { if (e is InputEventMouseMotion m) _at = m.GlobalPosition; }
+    public override void _Notification(int what) { if (what != NotificationDragEnd || !_carried) return; _carried = false; SetProcess(false); SetProcessInput(false); MouseFilter = MouseFilterEnum.Pass; }
 
     DeckZone? Zone { get { Node? n = this; while (n is not null and not DeckZone) n = n.GetParent(); return n as DeckZone; } }
     public override Variant _GetDragData(Vector2 at)
     {
         if (App.Touch) return default;
-        _down = new(-1, -1);
+        var data = Carry(out var shown);
+        SetDragPreview(shown);
+        return data;
+    }
+    string Carry(out Control shown)
+    {
+        _down = new(-1, -1); _carried = true; _way = 0; SetProcess(true);
         var p = CardUi.Picture(Catalog.Game, _card?.Image ?? "");
         p.Size = Size; p.Position = -Size / 2;
-        SetDragPreview(new Control { MouseFilter = MouseFilterEnum.Ignore }.With(p));
+        shown = new Control { MouseFilter = MouseFilterEnum.Ignore }.With(p);
         return $"{_part}:{_id}";
     }
     public override bool _CanDropData(Vector2 at, Variant data) => Zone?.Can(data) == true;

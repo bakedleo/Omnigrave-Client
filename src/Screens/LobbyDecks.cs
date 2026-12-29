@@ -46,7 +46,7 @@ public partial class RowsInSight : ScrollContainer
     {
         if (i < 0 || i >= _rows.Count) return;
         var at = _rows[i].At;
-        if (_sideways) { if (at.Position.X < ScrollHorizontal || at.End.X > ScrollHorizontal + Size.X) SetDeferred("scroll_horizontal", (int)Math.Max(0, at.Position.X - (Size.X - at.Size.X) / 2)); }
+        if (_sideways) { if (at.Position.X < ScrollHorizontal || at.End.X > ScrollHorizontal + Size.X) SetDeferred("scroll_horizontal", (int)Math.Max(0, at.Position.X - Math.Max(0, (Size.X - at.Size.X) / 2))); }
         else if (at.Position.Y < ScrollVertical || at.End.Y > ScrollVertical + Size.Y) SetDeferred("scroll_vertical", (int)Math.Max(0, at.Position.Y - Size.Y / 2));
     }
 
@@ -109,8 +109,8 @@ public partial class LobbyDecks : Control
         SizeFlagsHorizontal = SizeFlags.ExpandFill; SizeFlagsVertical = SizeFlags.ExpandFill;
     }
 
-    public override void _EnterTree() { MyDecks.Changed += Again; }
-    public override void _ExitTree() { MyDecks.Changed -= Again; }
+    public override void _EnterTree() { DeckBook.Changed += Again; }
+    public override void _ExitTree() { DeckBook.Changed -= Again; }
 
     public override void _Ready()
     {
@@ -121,7 +121,7 @@ public partial class LobbyDecks : Control
         Container all;
         if (_shape == Shape.Beside)
         {
-            var library = Ui.Panel("Decks", Ui.Col(0, Ui.Pad(search, 10, 10), _list, Ui.Pad(manage.Do(b => b.SizeFlagsHorizontal = SizeFlags.ExpandFill), 10, 10)), _count);
+            var library = Ui.Panel("Decks", Ui.Col(0, Ui.Pad(search, 10, 10), _list, App.It.Size.Y < 500 ? null : Ui.Pad(manage.Do(b => b.SizeFlagsHorizontal = SizeFlags.ExpandFill), 10, 10)), _count);
             library.SizeFlagsHorizontal = SizeFlags.Fill;
             all = Ui.Row(10, library.Wide(Mathf.Clamp(App.It.Size.X * .22f, 200, 320)), _browse.Grow(true));
         }
@@ -137,7 +137,7 @@ public partial class LobbyDecks : Control
         var timer = new Timer { WaitTime = 60, Autostart = true };
         timer.Timeout += () => Load(true);
         AddChild(timer);
-        if (MyDecks.Loaded) Again();
+        if (DeckBook.Known) Again();
         else { List(); Browse(); }
         Load(false);
     }
@@ -146,7 +146,7 @@ public partial class LobbyDecks : Control
 
     async void Load(bool quiet)
     {
-        try { await MyDecks.Load(); } catch (ApiError e) { if (!quiet) App.Say(e.Message, true); }
+        try { await DeckBook.Load(); } catch (ApiError e) { if (!quiet) App.Say(e.Message, true); }
         if (IsInstanceValid(this) && !_loaded) Again();
     }
 
@@ -161,16 +161,15 @@ public partial class LobbyDecks : Control
     void Again()
     {
         if (!IsNodeReady()) return;
-        _loaded = MyDecks.Loaded;
+        _loaded = DeckBook.Known;
         _decks = MyDecks.Of(_game);
         _fit.Ask(_decks);
-        var before = Selected;
         if (Selected is not null && !_locked) Selected = MyDecks.Get(Selected.Id) is { } now && Fits(now) ? now : null;
         // The deck shown on Home is the one chosen here, until the player takes another.
         if (Selected is null && !_locked && MyDecks.Get(Settings.More.GetValueOrDefault(_game + ".home.deck", "")) is { } last && last.Game == _game && Fits(last)) Selected = last;
         List();
         Browse();
-        if (before != Selected || true) Picked?.Invoke();
+        Picked?.Invoke();
     }
 
     /// <summary>Takes a deck without asking, for a lobby that was already ready when it was opened again.</summary>
@@ -179,6 +178,7 @@ public partial class LobbyDecks : Control
         Settings.More[_game + ".home.deck"] = d.Id;
         Settings.Save();
         Selected = d; _zone = _filter = _focus = _face = "";
+        if (!IsNodeReady()) return;
         List();
         Browse();
         Picked?.Invoke();
@@ -188,7 +188,7 @@ public partial class LobbyDecks : Control
     bool _revealed;
     void List()
     {
-        var shown = _decks.OrderBy(d => !Fits(d)).Where(d => $"{d.Name} {d.Line}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
+        var shown = _decks.OrderBy(d => !Fits(d)).Where(d => $"{d.Name} {d.Data["line"].Str}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
         _count.Text = _decks.Count(Fits).ToString();
         var synced = _decks.Any(d => d.Source != "");
         List<(Rect2, Func<Control>)> rows = [];
@@ -226,7 +226,7 @@ public partial class LobbyDecks : Control
     Control Row(MyDeck d)
     {
         var (on, why, can) = (d.Id == Selected?.Id, _fit.Why(d), Fits(d));
-        var under = why != "" ? why : d.Source != "" ? "Synced · " + d.Source : d.Line != "" ? d.Line : d.Cards + " cards";
+        var under = why != "" ? why : d.Source != "" ? "Synced · " + d.Source : d.Data["line"].Str is { Length: > 0 } line ? line : d.Zones.Cards + " cards";
         var words = Ui.Col(1, _shape == Shape.Beside ? Ui.Text(d.Name, on ? Look.Gold2 : null, 13, 700, true) : TwoLines(d.Name, on ? Look.Gold2 : null, 700, d.Source != "" || why != "" ? 1 : 2),
             _shape == Shape.Beside || d.Source != "" || why != "" ? Ui.Text(under, Look.Muted, 12, 500, true) : null).Grow().Middle();
         var row = Ui.Item(Ui.Row(10, Cover(d, _shape == Shape.Beside ? 32 : 28), words, on ? Ui.Icon("check", 15, Look.Gold) : null), () => { if (!_locked && Fits(d)) Choose(d); }, on);
@@ -242,9 +242,10 @@ public partial class LobbyDecks : Control
 
     static Control Cover(MyDeck d, float wide)
     {
+        var none = d.Data["cover"].Str == "" && !Games.For(d.Game).DrawsDecks;
         var box = new PanelContainer { CustomMinimumSize = new(wide, wide * CardArt.Tall), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
-        box.AddThemeStyleboxOverride("panel", d.Cover != "" ? new StyleBoxEmpty() : LookTheme.Flat(Look.Bg1));
-        return box.With(d.Cover != "" ? Ui.Card(d.Game, d.Cover) : Ui.Icon("deck", 16, Look.Dim));
+        box.AddThemeStyleboxOverride("panel", none ? LookTheme.Flat(Look.Bg1) : new StyleBoxEmpty());
+        return box.With(none ? Ui.Icon("deck", 16, Look.Dim) : new DeckArt(d.Game, d.Data));
     }
 
     // ---- what is in it ----
@@ -263,10 +264,10 @@ public partial class LobbyDecks : Control
         {
             if (d.Sided is not null)
             {
-                head.AddChild(Ui.Chip("Sided " + MyDecks.CameIn(d), Ui.Tone.On));
+                head.AddChild(Ui.Chip("Sided " + DeckBook.SidedBy(d.Data), Ui.Tone.On));
                 head.AddChild(Ui.Button("Restore", () => { if (!_locked) App.Try(() => MyDecks.KeepSide(d, null)); }, "undo", size: Step.Small).Do(b => b.Disabled = _locked));
             }
-            head.AddChild(Ui.Button("Side Deck", () => LobbySide.Open(d), "swap", size: Step.Small).Do(b => b.Disabled = _locked));
+            head.AddChild(Ui.Button("Side Deck", () => LobbySide.Open(d.Data), "swap", size: Step.Small).Do(b => b.Disabled = _locked));
         }
         if (Size.X > 500 || Size.X == 0) head.AddChild(Ui.Row(5, Ui.Icon("lock", 12, Look.Muted), Ui.Muted("Only You", 11)));
         var bar = new PanelContainer { CustomMinimumSize = new(0, 46) };

@@ -72,6 +72,7 @@ public partial class Decks : Screen
     List<Control> Tools()
     {
         List<Control> all = [];
+        if (!Fixed) all.Add(LibrarySync.Button(game: Game, changed: Look_).Do(b => b.ThemeTypeVariation = "Glass"));
         if (AiDecks.On(Game) && !Fixed) all.Add(Small("Claude", "sparkle", () => AiDecks.Open(Game, "", _ => { })));
         if (!Fixed)
         {
@@ -146,7 +147,7 @@ public partial class Decks : Screen
             synced != "" ? App.MenuItem($"{synced}'s Profile", () => Route.Go("/profile/" + Uri.EscapeDataString(synced)), "friends") : null,
             synced == "" ? App.MenuItem("Public Link", () => DeckLink.Open(d), "link") : null,
             synced == "" && g.CardBack is not null ? App.MenuItem("Card Back", () => DeckBack.Open(Game, d), "cards") : null,
-            side ? App.MenuItem("Side Deck", () => { if (MyDecks.Get(id) is { } m) LobbySide.Open(m); }, "swap") : null,
+            side ? App.MenuItem("Side Deck", () => { if (DeckBook.Get(id) is { } m) LobbySide.Open(m); }, "swap") : null,
             DeckBook.Sided(d) is not null ? App.MenuItem("Restore Original", () => App.Try(() => DeckBook.Side(id, [])), "undo") : null,
             synced == "" ? App.MenuItem("History", () => DeckHistory.Open(Game, d), "clock") : null,
             Fixed ? null : App.MenuItem("Copy", () => App.Try(() => Copy(d)), "deck"),

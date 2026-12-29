@@ -139,6 +139,7 @@ public partial class DeckShelf : ScrollContainer
     {
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Left } b)
         {
+            if (b.Pressed && c.OnMenu(b.Position)) return;
             if (b.Pressed) { (_held, _down, _at, _grip, _since) = (c, b.GlobalPosition, b.GlobalPosition, b.Position, Time.GetTicksMsec()); SetProcess(!_plain); }
             else if (_held is not null) End(true);
         }
@@ -277,11 +278,13 @@ public partial class DeckCard : Control
         this.With(_art, _name, _line, _foot, _flagBox.With(_flag), _menu);
         Resized += Place;
         MouseEntered += () => { _hover = true; _menu.Visible = true; QueueRedraw(); };
-        MouseExited += () => { if (_menu.GetGlobalRect().HasPoint(GetGlobalMousePosition()) && GetGlobalRect().HasPoint(GetGlobalMousePosition())) return; _hover = false; _menu.Visible = Always; QueueRedraw(); };
-        _menu.MouseExited += () => { if (!GetGlobalRect().HasPoint(GetGlobalMousePosition())) { _hover = false; _menu.Visible = Always; QueueRedraw(); } };
+        MouseExited += () => { _hover = false; _menu.Visible = Always; QueueRedraw(); };
+        // The pointer over the menu button is still over the deck.
+        _menu.MouseFilter = MouseFilterEnum.Pass;
         FocusEntered += QueueRedraw; FocusExited += QueueRedraw;
     }
     /// <summary>Small tiles show the menu under the pointer only; a finger can't hover.</summary>
+    public bool OnMenu(Vector2 at) => _menu.Visible && _menu.GetRect().HasPoint(at);
     bool Always => View != "S" || App.Touch;
 
     public static float High(float w, float tall, string view) => MathF.Round(w * tall) + (view == "S" ? 44 : 66);
@@ -377,7 +380,7 @@ public partial class DeckCard : Control
         if (e is not InputEventMouseButton m) return;
         if (m is { ButtonIndex: MouseButton.Right, Pressed: true } && !App.Touch) { Menu?.Invoke(this, _menu); AcceptEvent(); }
         if (m.ButtonIndex != MouseButton.Left) return;
-        if (m.Pressed) { _down = m.GlobalPosition; Dragged = false; return; }
+        if (m.Pressed) { _down = OnMenu(m.Position) ? new(-1, -1) : m.GlobalPosition; Dragged = false; return; }
         var tap = !Dragged && _down.X >= 0 && _down.DistanceTo(m.GlobalPosition) <= 8;
         _down = new(-1, -1);
         if (tap) Open?.Invoke(this);
