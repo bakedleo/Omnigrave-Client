@@ -201,12 +201,7 @@ public partial class DuelScreen
     {
         if (!on) { if (_side is not null && IsInstanceValid(_side)) _side.QueueFree(); _side = null; return; }
         if (_side is not null && IsInstanceValid(_side)) { _side.Room(_state, Me); return; }
-        var first = Zones.From(FirstDeck);
-        _side = new SideBoard(Game, first, first)
-        {
-            Go = (deck, goFirst) => Omnigrave.Play.Ask("room.ready", new Body { ["roomId"] = Room, ["deckName"] = "", ["deck"] = deck, ["errata"] = Settings.More.GetValueOrDefault("errata", "on"), ["goFirst"] = goFirst }),
-            Unready = () => Omnigrave.Play.Ask("room.unready", Here), Surrender = Surrender
-        };
+        _side = LobbySide.Between(this);
         _side.Room(_state, Me);
         AddChild(_side.Fill());
     }
