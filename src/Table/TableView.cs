@@ -377,7 +377,7 @@ public partial class TableView : Node3D
             if (_mats.ContainsKey(key)) continue;
             var both = next.Mats.Count > 1;
             var size = new Vector2(15.4f, both ? 4.9f : 9.4f);
-            var look = new ShaderMaterial { Shader = Shaders.File("table/mat") };
+            var look = new ShaderMaterial { Shader = Shaders.File("table/mat"), RenderPriority = -10 };
             var node = new MeshInstance3D { Mesh = new QuadMesh { Size = size }, MaterialOverride = look, Position = new(0, both ? -m.Side * 2.3f : 0, .0012f), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = -2 };
             _mats[key] = node;
             AddChild(node);

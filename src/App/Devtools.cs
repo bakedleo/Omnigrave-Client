@@ -89,6 +89,12 @@ static class Devtools
                     if (b is null) { if (w[0] == "press") GD.PrintErr("no button ", string.Join(" or ", texts)); } else { if (b.ToggleMode) b.ButtonPressed = true; b.EmitSignal(BaseButton.SignalName.Pressed); }
                     await Wait(.1);
                     break;
+                case "choose": // the first visible dropdown that offers this text takes it
+                    var entry = line[7..];
+                    if (app.FindChildren("*", "OptionButton", true, false).OfType<OptionButton>().Where(x => x.IsVisibleInTree()).Select(x => (Box: x, At: Enumerable.Range(0, x.ItemCount).FirstOrDefault(i => x.GetItemText(i) == entry, -1))).FirstOrDefault(x => x.At >= 0) is { Box: { } box, At: var chosen }) { box.Select(chosen); box.EmitSignal(OptionButton.SignalName.ItemSelected, chosen); }
+                    else GD.PrintErr("no choice ", entry);
+                    await Wait(.3);
+                    break;
                 case "shot":
                     await Draw(4);
                     app.GetViewport().GetTexture().GetImage().SavePng(w[1]);
