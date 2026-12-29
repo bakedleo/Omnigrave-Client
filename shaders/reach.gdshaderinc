@@ -6,7 +6,7 @@
 #include "res://shaders/noise.gdshaderinc"
 
 const vec2 CARDS = vec2(7.8, 4.8);
-const vec2 CLOTH = vec2(8.2, 5.4);
+const vec2 CLOTH_EDGE = vec2(8.2, 5.4);
 
 // Light that is laid over a picture the way a painter would, not a lens: as much brighter to the eye on dark cloth as `c` is by itself.
 vec3 laid(vec3 c) {
@@ -17,7 +17,7 @@ vec3 laid(vec3 c) {
 // 0 where cards lie and past the cloth's cut corners, 1 on the band.
 float band(vec2 p) {
 	vec2 q = abs(p);
-	float out_ = max(q.x - CARDS.x, q.y - CARDS.y), past = max(max(q.x - CLOTH.x + .03, q.y - CLOTH.y + .03), q.x + q.y - CLOTH.x - CLOTH.y + .5);
+	float out_ = max(q.x - CARDS.x, q.y - CARDS.y), past = max(max(q.x - CLOTH_EDGE.x + .03, q.y - CLOTH_EDGE.y + .03), q.x + q.y - CLOTH_EDGE.x - CLOTH_EDGE.y + .5);
 	return smoothstep(.03, .35, out_) * step(past, 0.);
 }
 
@@ -56,7 +56,7 @@ float ripples(vec2 p) {
 }
 float smoulders(vec2 p) {
 	float n = g_noise(vec2(p.y * .55 + 7. * step(0., p.x), arena_time * .22)) * .6 + g_noise(vec2(p.y * 1.7, arena_time * .5 + p.x)) * .4;
-	return smoothstep(CARDS.x - .2, CLOTH.x, abs(p.x) - .25 * n) * (.12 + 1.7 * n * n);
+	return smoothstep(CARDS.x - .2, CLOTH_EDGE.x, abs(p.x) - .25 * n) * (.12 + 1.7 * n * n);
 }
 float ropes(vec2 p, vec2 at, float r) {
 	float s = .55 * sin(arena_time * .55) + .2 * sin(arena_time * .9);

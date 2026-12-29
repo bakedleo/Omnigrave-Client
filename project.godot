@@ -69,3 +69,19 @@ arena_haze_way={
 "type": "vec2",
 "value": Vector2(90, 1000)
 }
+arena_stir_0={
+"type": "vec4",
+"value": Vector4(0, 0, -99, 0)
+}
+arena_stir_1={
+"type": "vec4",
+"value": Vector4(0, 0, -99, 0)
+}
+arena_stir_2={
+"type": "vec4",
+"value": Vector4(0, 0, -99, 0)
+}
+arena_stir_3={
+"type": "vec4",
+"value": Vector4(0, 0, -99, 0)
+}
