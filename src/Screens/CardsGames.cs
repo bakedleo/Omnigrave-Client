@@ -81,6 +81,7 @@ public static class Games
     static readonly Dictionary<string, Func<CardGame>> Lines = new()
     {
         ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
+        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
         ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
         ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
     };

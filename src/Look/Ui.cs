@@ -94,6 +94,13 @@ public static class Ui
             b.AddThemeStyleboxOverride(state, Slim(Look.Sheet.GetStylebox(state, kind ?? "Button")));
         return b;
     }
+    /// <summary>Less room left and right of a button's words, for narrow rows.</summary>
+    public static Button Tight(this Button b, float pad = 7)
+    {
+        foreach (var state in new[] { "normal", "hover", "pressed", "disabled", "hover_pressed" })
+            b.AddThemeStyleboxOverride(state, ((StyleBox)b.GetThemeStylebox(state, b.ThemeTypeVariation == "" ? "Button" : b.ThemeTypeVariation).Duplicate()).Do(x => x.ContentMarginLeft = x.ContentMarginRight = pad));
+        return b;
+    }
     static StyleBox Slim(StyleBox from) { var b = (StyleBox)from.Duplicate(); b.ContentMarginLeft = b.ContentMarginRight = 0; return b; }
 
     public static LineEdit Input(string placeholder = "", string text = "", Action<string>? changed = null, bool secret = false)

@@ -199,7 +199,9 @@ public partial class TableView : Node3D
             if (card.Berth is { } b) card.Rest = Rest(p, b);
             var landing = ghosts.Where(g => g.Move.To == key).ToList();
             if (landing.Count > 0 && old is not null) { card.Later = p; card.Start = -1; }
-            else { card.Later = null; card.Wear(p); }
+            // Only marks have changed while a card is still on its way to this pile.
+            else if (card.Later is not null && !still && _going.Any(g => g.Piece.Zone == p.Zone && g.Piece.Side == p.Side)) card.Later = p;
+            else { card.Later = null; card.Visible = true; card.Wear(p); }
             if (landing.Count > 0 && old is null) { card.Visible = false; card.Later = p; }
             if (still) { card.Start = -1; card.Push = default; card.PushStart = -1; }
             else if (!card.Flying && turns) Fly(card, wait, TurnTime, .35f);

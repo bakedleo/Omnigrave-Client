@@ -40,7 +40,7 @@ static class Devtools
                 case "wait": await Wait(N(1)); break;
                 case "size": DisplayServer.WindowSetSize(new((int)N(1), (int)N(2))); await Wait(.3); break;
                 case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
-                case "key": Input.ParseInputEvent(new InputEventKey { Pressed = true, Keycode = OS.FindKeycodeFromString(w[1]) }); Input.ParseInputEvent(new InputEventKey { Pressed = false, Keycode = OS.FindKeycodeFromString(w[1]) }); break;
+                case "key": /* also ctrl+z */ if (w[1].StartsWith("ctrl+")) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Pressed = down, CtrlPressed = true, Keycode = OS.FindKeycodeFromString(w[1][5..]) }); break; } Input.ParseInputEvent(new InputEventKey { Pressed = true, Keycode = OS.FindKeycodeFromString(w[1]) }); Input.ParseInputEvent(new InputEventKey { Pressed = false, Keycode = OS.FindKeycodeFromString(w[1]) }); break;
                 case "tap":
                     var at = new Vector2(N(1), N(2)) * App.Scale;
                     Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
@@ -77,16 +77,42 @@ static class Devtools
                     Input.ParseInputEvent(new InputEventScreenTouch { Position = t2, Pressed = false });
                     await Wait(.6);
                     break;
-                case "press": // the first visible button with this text
-                    var text = line[6..];
-                    var b = app.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().LastOrDefault(x => x.IsVisibleInTree() && !x.Disabled && (x is Button t && t.Text == text || x.TooltipText == text || x.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == text)));
-                    if (b is null) GD.PrintErr("no button ", text); else { if (b.ToggleMode) b.ButtonPressed = true; b.EmitSignal(BaseButton.SignalName.Pressed); }
+                case "press": // the first visible button with this text; waits for it up to 12 seconds. "A|B" takes either.
+                case "try": // the same, once and without complaint
+                    var texts = line[(w[0].Length + 1)..].Split('|');
+                    BaseButton? Button() => app.FindChildren("*", "BaseButton", true, false).OfType<BaseButton>().LastOrDefault(x => x.IsVisibleInTree() && !x.Disabled && texts.Any(text => x is Button t && t.Text == text || x.TooltipText == text || x.FindChildren("*", "Label", true, false).OfType<Label>().Any(l => l.Text == text)));
+                    var b = Button();
+                    for (var i = 0; i < 48 && b is null && w[0] == "press"; i++) { await Wait(.25); b = Button(); }
+                    if (b is null) { if (w[0] == "press") GD.PrintErr("no button ", string.Join(" or ", texts)); } else { if (b.ToggleMode) b.ButtonPressed = true; b.EmitSignal(BaseButton.SignalName.Pressed); }
                     await Wait(.1);
                     break;
                 case "shot":
                     await Draw(4);
                     app.GetViewport().GetTexture().GetImage().SavePng(w[1]);
                     GD.Print("shot ", w[1]);
+                    break;
+                case "auto": // auto SECONDS PREFIX EVERY: plays a duel by chance and takes a picture at every EVERY-th question, at each window and at the end
+                    var until = Time.GetTicksMsec() + N(1) * 1000;
+                    var pick = new Random(w.Length > 4 ? int.Parse(w[4]) : 7);
+                    int asked = 0, taken = 0;
+                    var windows = new HashSet<string>();
+                    async Task Shot(string name) { await Draw(3); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{++taken:00}.png"); GD.Print("shot ", taken, " ", name); }
+                    while (Time.GetTicksMsec() < until && Route.Now is Duel.DuelScreen duel)
+                    {
+                        await Wait(.12);
+                        if (duel.Over is not null) { await Wait(1.5); await Shot("over"); break; }
+                        if (duel.Prompt is not { } p) continue;
+                        await Wait(.25);
+                        if (duel.Prompt != p) continue;
+                        asked++;
+                        if (windows.Add(p.Kind) || asked % (int)N(3) == 0) await Shot(p.Kind);
+                        var can = p.Options.Where(o => o.Kind is not ("shuffle" or "surrender")).ToList();
+                        if (can.Count == 0 || p.Many && p.Min == 0 && pick.Next(3) == 0) { duel.Send(); continue; }
+                        if (can.Count > 1 && pick.Next(5) > 0) can.RemoveAll(o => o.Kind is "end" or "pass" or "cancel" or "main2" or "back" or "resolve" || o.Label.Contains(" Set", StringComparison.Ordinal));
+                        if (can.Count == 0) can = p.Options;
+                        if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
+                        else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
+                    }
                     break;
                 case "say": GD.Print(line[4..]); break;
                 case "quit": app.GetTree().Quit(); return;

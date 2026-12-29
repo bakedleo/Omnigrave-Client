@@ -6,7 +6,12 @@ namespace Omnigrave.Games.Fow;
 public static class FowPanels
 {
     static Button Small(string text, Action press, bool primary = false) => Wrap(Ui.Button(text, press, primary: primary, size: Step.Small));
-    static Button Wrap(Button b) { b.AutowrapMode = TextServer.AutowrapMode.WordSmart; b.Grow(); return b; }
+    static Button Wrap(Button b)
+    {
+        b.CustomMinimumSize = new(Math.Min(130, b.GetCombinedMinimumSize().X), b.CustomMinimumSize.Y);
+        b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        return b.Grow();
+    }
 
     /// <summary>A button whose words may hold symbols.</summary>
     static Button Worded(string text, Action press, bool primary = false)

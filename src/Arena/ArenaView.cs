@@ -23,6 +23,7 @@ public partial class ArenaView : Node3D
     {
         var data = await ArenaData.Load(id, mini);
         var v = new ArenaView { Data = data, Quality = quality };
+        for (var i = 0; i < 4; i++) RenderingServer.GlobalShaderParameterSet("arena_stir_" + i, Vector4.Zero);
         await v.Make();
         return v;
     }
@@ -86,6 +87,15 @@ public partial class ArenaView : Node3D
 
     static Color Lin(J c) => new Color(c[0].F, c[1].F, c[2].F).LinearToSrgb();
 
+    /// <summary>Something touched the table there, `power` 0 to 1: a card that landed, a strike. Arenas answer in shaders with stirred() of shaders/stirs.</summary>
+    public void Stir(float x, float y, float power = 1)
+    {
+        if (Settings.Calm) return;
+        RenderingServer.GlobalShaderParameterSet("arena_stir_" + _stir, new Vector4(x, y, (float)Time, power));
+        _stir = (_stir + 1) % 4;
+    }
+    int _stir;
+
     /// <summary>Gives a material the arena's lamps. `plain`: the cards' own light, the same in every arena.</summary>
     public void Light(ShaderMaterial m, bool plain) => ArenaBuilder.Light(Data, m, plain, Quality);
 }
@@ -136,6 +146,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
                     var mesh = quality == 0 && p.Has("low") ? p["low"].Int : p["mesh"].Int;
                     if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
+                    // Medium: woods and boulders away from the table are made of the lighter shapes too.
+                    if (quality == 1 && p["low"].Int > 0 && p["zone"].Str != "near" && n * a.Meshes[mesh].Indices > 12000) mesh = p["low"].Int;
                     if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
                     else root.AddChild(Many(p, m, mesh, n));
                     break;
@@ -175,7 +187,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
     static string Key(J m) => string.Join('|', "shader map ink emissive cutout double transparent add fog plain key lit shade locks".Split(' ').Select(k => m[k].Raw)) + (m.Has("sway") ? "~" : "");
     static byte B(float v) => (byte)Math.Clamp((int)(v * 255 + .5f), 0, 255);
 
-    string Own(J p) => _place?.Surfaces.GetValueOrDefault(p["name"].Str) ?? "";
+    string Own(J p) => _place?.Surfaces.GetValueOrDefault(p["name"].Str == "" && _materials[p["material"].Int]["shader"].Str == "cloth" ? "cloth" : p["name"].Str) ?? "";
 
     static (byte, byte, byte, byte) KindOf(J m) => m["shader"].Str == "cel"
         ? (B(m["gloss"].F), B(m["bias"].F / 2 + .5f), B(m["skin"].Bool ? 1 : 0), B(m["cut"].FOr(99) / 32))
@@ -358,11 +370,14 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             if (m.Has("cutout")) say.Add("CUTOUT");
             if (m.Has("sway")) say.Add("SWAY_FOOT=1.");
             if (m.Has("sway")) say.Add("SWAY");
+            // Leaves and grass.
+            if (m.Has("sway") && (m.Has("cutout") || m["rough"].F == 1)) say.Add("UNTURNED");
             if (m.Has("emissive")) say.Add("EMIT");
             if (clear) say.Add("GLASS=" + m["opacity"].FOr(1).ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
             var shadows = !plain && !clear && quality > 0 && Shadow(a) is not null;
             if (shadows) say.Add("SHADOWS");
-            if (own != "") say.Add("SURFACE");
+            if (own != "") say.AddRange(["SURFACE", "QUALITY=" + quality]);
+            if (own != "" && quality == 0) say.Add("LOW");
             r.Shader = Shaders.Get("paint", (shadows ? "ambient_light_disabled,fog_disabled," : "unshaded,") + cull + (clear ? ",depth_draw_never" : ""), own, [.. say]);
             Light(a, r, plain, quality);
             if (m.Has("emissive")) r.SetShaderParameter("emit", V(m["emissive"]));
@@ -372,7 +387,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         else if (kind == "cel")
         {
             if (m["locks"].Num > 0) say.Add("LOCKS=" + m["locks"].Num.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture));
-            r.Shader = Shaders.Get("cel", "unshaded," + cull, [.. say]);
+            if (own != "") say.AddRange(["SURFACE", "QUALITY=" + quality]);
+            r.Shader = Shaders.Get("cel", "unshaded," + cull, own, [.. say]);
             r.SetShaderParameter("key", V(m["key"]).Normalized()); r.SetShaderParameter("lit", V(m["lit"])); r.SetShaderParameter("shade", V(m["shade"]));
         }
         else
@@ -521,8 +537,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         r.SetShaderParameter("sun_light", Three(sun, l => C(l)));
         var lamp = plain ? lamps.Take(7).ToList() : lamps.Take(8).ToList();
         r.SetShaderParameter("lamps", lamp.Count);
-        var at = new Vector3[8]; var light = new Vector3[8]; var reach = new Vector2[8];
-        for (var i = 0; i < lamp.Count; i++) { at[i] = V(lamp[i]["at"]); light[i] = C(lamp[i]); reach[i] = new(lamp[i]["range"].FOr(1e4f), lamp[i]["decay"].FOr(2)); }
+        var at = new Vector3[8]; var light = new Vector3[8]; var reach = new Vector3[8];
+        for (var i = 0; i < lamp.Count; i++) { at[i] = V(lamp[i]["at"]); light[i] = C(lamp[i]); reach[i] = new(lamp[i]["range"].FOr(1e4f), lamp[i]["decay"].FOr(2), plain ? 0 : lamp[i]["flicker"].F); }
         r.SetShaderParameter("lamp_at", at); r.SetShaderParameter("lamp_light", light); r.SetShaderParameter("lamp_reach", reach);
         static Vector3[] Three(List<J> l, Func<J, Vector3> f) { var v = new Vector3[3]; for (var i = 0; i < Math.Min(3, l.Count); i++) v[i] = f(l[i]); return v; }
     }
