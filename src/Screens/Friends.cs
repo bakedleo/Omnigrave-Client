@@ -8,7 +8,7 @@ public static class Friends
     /// <summary>Home shows the list beside its panels: no button and no drawer for the same list. Home sets it, and clears it on leaving.</summary>
     public static bool Beside { get => _beside; set { if (_beside == value) return; _beside = value; if (value) Close(); Count(); } }
     static bool _beside;
-    static Button? _button;
+    static Button? _button, _tab;
     static bool _small;
     static FriendsLayer? _layer;
 
@@ -47,13 +47,35 @@ public static class Friends
         return _button;
     }
 
+    /// <summary>The last of a phone's tabs. It takes the place of the title bar's button.</summary>
+    public static Button Tab()
+    {
+        _tab = new Button { ThemeTypeVariation = "Item", ToggleMode = true, CustomMinimumSize = new(0, 54), TooltipText = "Friends and Invites" }.Grow();
+        _tab.Pressed += Toggle;
+        Count();
+        return _tab;
+    }
+
     static void Count()
     {
+        var tab = GodotObject.IsInstanceValid(_tab) && !_tab!.IsQueuedForDeletion() ? _tab : null;
+        if (tab is not null)
+        {
+            var asked = FriendsInbox.Pending;
+            var n = asked > 0 ? asked : FriendsLine.Unread > 0 ? FriendsLine.Unread : FriendsLine.Online;
+            tab.SetPressedNoSignal(Shown);
+            var color = Shown || New ? Look.Gold2 : Look.Muted;
+            var inside = Ui.Col(3, Ui.Row(4, Ui.Icon(asked > 0 ? "mail" : "friends", 20, color), n > 0 ? Ui.Text(n.ToString(), color, 12, 700) : null).Do(r => r.Alignment = BoxContainer.AlignmentMode.Center),
+                Ui.Text(asked > 0 ? "Invites" : "Friends", color, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
+            inside.Alignment = BoxContainer.AlignmentMode.Center;
+            Ui.Quiet(inside);
+            tab.Clear().AddChild(inside.Fill());
+        }
         if (GodotObject.IsInstanceValid(_button) && _button is { } b)
         {
             var asked = FriendsInbox.Pending;
             var n = asked > 0 ? asked : FriendsLine.Online;
-            b.Visible = !_beside;
+            b.Visible = !_beside && tab is null;
             b.Icon = Look.Icon(asked > 0 ? "mail" : "friends", 16);
             b.Text = _small ? n.ToString() : $"{(asked > 0 ? "Invites" : "Friends")}  {n}";
             if (New)
@@ -67,8 +89,8 @@ public static class Friends
     }
 
     public static bool Shown => _layer is { Drawer: true };
-    public static void Toggle() { Start(); _layer!.Show(!_layer.Drawer); }
-    public static void Close() => _layer?.Show(false);
+    public static void Toggle() { Start(); _layer!.Show(!_layer.Drawer); Count(); }
+    public static void Close() { if (!Shown) return; _layer!.Show(false); Count(); }
 
     /// <summary>The same list as in the drawer, filling the space it gets.</summary>
     public static Control Panel() => new FriendsList(null);

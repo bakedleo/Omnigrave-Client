@@ -123,9 +123,11 @@ public partial class Shell : Control
             var inside = Ui.Col(3, Ui.Icon(icon, 20, on ? Look.Gold2 : Look.Muted), Ui.Text(name, on ? Look.Gold2 : Look.Muted, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
             inside.Alignment = BoxContainer.AlignmentMode.Center;
             Ui.Quiet(inside);
-            b.Pressed += () => Route.Go($"/{s!.Game}/{id}");
+            // Over the page lies the list of friends: its own tab only takes that away.
+            b.Pressed += () => { if (on && Screens.Friends.Shown) { Screens.Friends.Close(); return; } Screens.Friends.Close(); Route.Go($"/{s!.Game}/{id}"); };
             row.AddChild(b.With(inside.Fill()));
         }
+        row.AddChild(Screens.Friends.Tab());
         _foot.AddChild(row);
     }
 
