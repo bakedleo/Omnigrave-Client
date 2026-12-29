@@ -320,8 +320,15 @@ sealed class ArenaBuilder(ArenaData a, int quality)
     {
         var node = new MeshInstance3D { Mesh = Shape(l, false), CastShadow = l.Cast ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off };
         if (l.Moves) node.CustomAabb = new Aabb(new(-90, -90, -30), new(180, 180, 90));
+        else if (l.Cast && _place?.WholeShade == true && l.M.Has("cutout"))
+        {
+            node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            node.AddChild(new MeshInstance3D { Mesh = node.Mesh, MaterialOverride = Whole, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
+        }
         return node;
     }
+    static StandardMaterial3D Whole => _whole ??= new() { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+    static StandardMaterial3D? _whole;
 
     ArrayMesh Shape(Lump l, bool many)
     {
@@ -383,7 +390,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         return new MultiMeshInstance3D
         {
             Multimesh = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true, UseCustomData = true, Mesh = one, InstanceCount = n, Buffer = to },
-            CastShadow = p["cast"].Bool && quality > 1 ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
+            CastShadow = p["cast"].Bool && quality > 1 && (_place?.CrownsCast != false || !m.Has("cutout")) ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         };
     }
 

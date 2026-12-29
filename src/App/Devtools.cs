@@ -146,14 +146,23 @@ static class Devtools
                     int asked = 0, taken = 0;
                     var windows = new HashSet<string>();
                     async Task Shot(string name) { await Draw(3); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{++taken:00}.png"); GD.Print("shot ", taken, " ", name); }
+                    ulong quiet = Time.GetTicksMsec(), drew = 0; var (last_, same) = ("", 0); var ended = false;
                     while (Time.GetTicksMsec() < until && Route.Now is Duel.DuelScreen duel)
                     {
                         await Wait(.12);
-                        if (duel.Over is not null) { await Wait(1.5); await Shot("over"); break; }
+                        if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
+                        // Some pictures, as KeyForge's card backs, are drawn by the app itself and wait for a frame.
+                        else if (Time.GetTicksMsec() - quiet > 3000 && Time.GetTicksMsec() - drew > 5000) { drew = Time.GetTicksMsec(); await Draw(2); }
+                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
+                        if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
                         if (duel.Prompt != p) continue;
                         asked++;
+                        // The same question again and again is one the app can't answer, or shows wrongly.
+                        var what = p.Kind + " " + string.Join(",", p.Options.Select(o => o.Kind + o.Label));
+                        same = what == last_ ? same + 1 : 0; last_ = what;
+                        if (same == 12) { GD.Print("stuck: ", what[..Math.Min(300, what.Length)]); await Shot("stuck"); }
                         if (w.Length > 5 && asked > 12 && p.Kind == w[5]) break; // auto … SEED KIND: stops at a later question of this kind
                         if (windows.Add(p.Kind) || asked % (int)N(3) == 0) await Shot(p.Kind);
                         var can = p.Options.Where(o => o.Kind is not ("shuffle" or "surrender")).ToList();
@@ -165,6 +174,7 @@ static class Devtools
                         if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }
+                    GD.Print($"auto: {asked} questions, {(ended ? "over" : "not over")}, kinds {string.Join(",", windows)}");
                     break;
                 case "ready": // ready N [hold]: taps the Nth card of the table that can be used now; "hold" keeps the finger on it
                 case "drop": // drop N [hold]: drags the Nth hand card that can go somewhere to its first place; "hold" keeps it there
@@ -194,6 +204,18 @@ static class Devtools
                 case "frames": // frames COUNT PREFIX: a picture of each of the first frames that are drawn
                     for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
                     break;
+                case "keep": // keep KEY SECONDS [FILE]: a key that stays down, pictured before it comes up; alt+left too
+                    var alt = w[1].StartsWith("alt+"); var stays = OS.FindKeycodeFromString(alt ? w[1][4..] : w[1]);
+                    Input.ParseInputEvent(new InputEventKey { Keycode = stays, PhysicalKeycode = stays, AltPressed = alt, Pressed = true });
+                    await Wait(N(2));
+                    if (w.Length > 3) { await Draw(2); app.GetViewport().GetTexture().GetImage().SavePng(w[3]); }
+                    Input.ParseInputEvent(new InputEventKey { Keycode = stays, PhysicalKeycode = stays, AltPressed = alt });
+                    break;
+                case "wheel": // wheel X Y STEPS: up, or down with a minus
+                    for (var i = 0; i < Math.Abs(N(3)); i++) foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventMouseButton { Position = new Vector2(N(1), N(2)) * App.Scale, GlobalPosition = new Vector2(N(1), N(2)) * App.Scale, ButtonIndex = N(3) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = down });
+                    await Wait(.2);
+                    break;
+                case "tell": App.Say(line[5..], line.EndsWith("!")); break; // tell TEXT: a message, a bad one with ! at its end
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "keyboard": Keys(N(1)); await Wait(.6); break; // keyboard POINTS: as if one came up; 0 takes it away
                 case "fields": // fields POINTS NAME: writes in every text field that shows, one after another, with a keyboard this high, and tells which it covers
@@ -250,6 +272,9 @@ static class Devtools
                     ulong began = Time.GetTicksUsec(), last = began, slowest = 0; var drawn = 0;
                     while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
                     GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}");
+                    break;
+                case "kids": // kids: what stands in the app now, to see what an earlier screen left
+                    foreach (var t in new Node[] { app, app.GetTree().Root }) GD.Print($"kids {t.Name}: {string.Join(" ", t.GetChildren().Select(k => $"{k.GetType().Name}{(k is CanvasItem { Visible: false } ? "(hidden)" : "")}:{k.FindChildren("*", "", true, false).Count}"))}");
                     break;
                 case "aims": foreach (var t in app.FindChildren("*", "", true, false).OfType<Tables.TableView>()) GD.Print("aims ", t.Aims()); break; // does the pointer mean the place it shows on
                 case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers

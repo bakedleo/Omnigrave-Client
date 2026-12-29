@@ -134,7 +134,7 @@ public partial class Shell : Control
             var here = On(s!, id);
             var on = here && !Screens.Friends.Shown;
             var b = new Button { ThemeTypeVariation = "Item", CustomMinimumSize = new(0, 54) }.Grow();
-            if (on) b.Draw += () => Brush.Fold(b.GetCanvasItem(), new(0, 0, b.Size.X, 2));
+            if (on) b.Draw += () => { b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); Brush.Fold(b.GetCanvasItem(), new(0, 0, b.Size.X, 2)); };
             var inside = Ui.Col(3, Ui.Icon(icon, 20, on ? Look.Gold2 : Look.Muted), Ui.Text(name, on ? Look.Gold2 : Look.Muted, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
             inside.Alignment = BoxContainer.AlignmentMode.Center;
             Ui.Quiet(inside);

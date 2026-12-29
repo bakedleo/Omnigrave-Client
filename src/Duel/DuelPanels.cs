@@ -85,6 +85,7 @@ public partial class DuelScreen
         // Its words wrap once it has its width; then it is as low as they need.
         _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
 
+        if (RailAway) { Bare(); return; }
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
         var col = Ui.Col(0);
@@ -234,19 +235,21 @@ public partial class DuelScreen
         var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
-        var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        var words = Ui.Row(4, Ui.Text(Board is null ? "" : life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Board is null ? "" : Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
         words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(_form == "tall" ? 110 : Away(seat) || Left(seat) is not null ? 72 : 84, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
         foreach (var e in extra) col.RemoveChild(e);
-        if (phone) col.AddChild(Ui.Pad(Ui.Row(12, row.Do(r => r.SizeFlagsHorizontal = SizeFlags.Fill), words), 12, 0).Grow(true)); else { col.AddChild(row); col.AddChild(words); }
+        // The own strip of an upright phone has room beside the life; elsewhere what the game adds stands below.
+        var beside = _form == "tall" && i == 0;
+        if (phone) col.AddChild(Ui.Pad(Ui.Row(12, [row.Do(r => r.SizeFlagsHorizontal = SizeFlags.Fill), words, .. beside && extra.Count > 0 ? extra.Prepend(Ui.Space()) : []]), 12, beside && extra.Count > 0 ? 4 : 0).Grow(true)); else { col.AddChild(row); col.AddChild(words); }
         var bar = new LifeBar { Mine = i == 0, Part = _lifeShown[i] < 0 ? life / (float)Math.Max(1, Rules.FullLife) : (float)_lifeShown[i], CustomMinimumSize = new(0, phone ? 3 : 3) };
         var to = Mathf.Clamp(life / (float)Math.Max(1, Rules.FullLife), 0, 1);
         _lifeShown[i] = to;
         if (Math.Abs(bar.Part - to) > .001f) bar.CreateTween().TweenProperty(bar, nameof(LifeBar.Part), to, .5); else bar.Part = to;
         if (_form == "tall" && i == 1 && _topBar is not null) { _topBar.Clear(); _topBar.AddChild(bar); }
         else col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
-        foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 0) : e);
+        if (!beside) foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 5) : e);
     }
 
     // The turn timer: seconds left by seat when they were sent, and whose clock runs.
@@ -373,7 +376,29 @@ public partial class DuelScreen
         if (image != "") _cardHead.AddChild(Ui.IconButton("zoom", "Zoom", () => Zoom(image), Step.Small, "Ghost"));
         _card.Clear();
         Rules.Preview(_card, Viewed);
-        if (_card.GetParent()?.GetParent() is ScrollContainer s) s.ScrollVertical = 0;
+        if (_card.GetParent()?.GetParent() is ScrollContainer s) { s.ScrollVertical = 0; Fit(s); }
+    }
+
+    /// <summary>The picture gives way to the text, down to a size that still shows which card it is: then nothing has to scroll.</summary>
+    void Fit(ScrollContainer s)
+    {
+        if (_card!.GetChildren().OfType<CardArt>().FirstOrDefault() is not { } art) return;
+        var (full, box) = (art.CustomMinimumSize, _card);
+        void Shrink()
+        {
+            if (!IsInstanceValid(art) || !art.IsInsideTree() || !IsInstanceValid(s) || s.Size.Y < 1) return;
+            var rest = ((Control)box.GetParent()).GetCombinedMinimumSize().Y - art.CustomMinimumSize.Y;
+            var tall = MathF.Floor(Math.Clamp(s.Size.Y - rest, Math.Min(110, full.Y), full.Y));
+            if (Math.Abs(tall - art.CustomMinimumSize.Y) > 1) art.CustomMinimumSize = full * (tall / full.Y);
+        }
+        // Words that wrap know their height only once they have their width.
+        Action Soon = () => Callable.From(Shrink).CallDeferred();
+        box.MinimumSizeChanged += Soon;
+        s.Resized += Soon;
+        var heard = true;
+        art.TreeExiting += () => { if (!heard) return; heard = false; box.MinimumSizeChanged -= Soon; if (IsInstanceValid(s)) s.Resized -= Soon; };
+        Shrink();
+        Soon();
     }
 
     /// <summary>A card's picture as large as the window allows.</summary>
@@ -421,6 +446,7 @@ public partial class DuelScreen
         {
             var row = Ui.Row(0);
             if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{Rules.Turn}", Look.Text, 11, 700), 8, 0, 6, 0));
+            List<(Button Button, Control Inside)> names = [];
             foreach (var p in steps)
             {
                 var ink = p.On ? Look.Gold2 : p.Go is not null ? Look.Text : Look.Dim;
@@ -429,20 +455,26 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
-                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
-                // Room for the whole name: a long one takes it from the short ones.
-                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form switch { "low" => 216f, "tall" => 9999, _ => RailWide - 42 } / steps.Count), b.CustomMinimumSize.Y); };
+                names.Add((b, inside));
                 row.AddChild(b);
             }
+            // Room for the whole name: a long one takes it from the short ones. Too long together, they all give some.
+            row.Ready += () =>
+            {
+                float room = _form switch { "low" => 211, "tall" => App.It.Size.X - 32, _ => RailWide - 42 }, all = names.Sum(n => n.Inside.GetCombinedMinimumSize().X), air = Math.Clamp((room - all) / names.Count, 0, 8);
+                foreach (var (b, inside) in names) { b.Tight(1); b.CustomMinimumSize = new(MathF.Floor(inside.GetCombinedMinimumSize().X * Math.Min(1, room / all) + air), b.CustomMinimumSize.Y); }
+            };
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
         }
         if (!low && !Watching)
         {
             var end = Over is null && _undo is null ? Rules.EndTurn : null;
+            // Beside the table without a rail it stands only while it does something.
+            if (RailAway && end is null) return;
             foot.AddChild(Ui.Pad(Ui.Button(Rules.EndName, end, primary: end is not null).Do(b => { b.Disabled = end is null; b.CustomMinimumSize = new(0, 38); b.Grow(); if (end is null) b.Modulate = new(1, 1, 1, .5f); }), 12, 8, 12, 12));
         }
     }

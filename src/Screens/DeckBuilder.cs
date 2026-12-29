@@ -50,6 +50,7 @@ public partial class DeckBuilder : Screen
             if (!IsInstanceValid(this)) return;
             editor.Face = part.Face; editor.Opening = part.Open;
             if (id != "" && editor.Deck.Id != id && !editor.Open(id)) { App.Say("This deck is gone", true); Route.Go($"/{Game}/decks"); return; }
+            if (editor.Check.None) editor.Ask();
             part.Opened();
             _desk = Desks[Game] = new(editor, part) { Ready = true, Of = of };
             Show(_desk);

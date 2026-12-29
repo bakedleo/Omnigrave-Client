@@ -118,6 +118,9 @@ public partial class LobbyDecks : Control
         var search = Ui.Input("Search Decks", "", s => { _search = s.Trim(); List(); });
         var manage = Ui.Button("Manage Decks", () => Route.Go($"/{_game}/decks"), size: Step.Small);
         _list = new(_shape != Shape.Beside);
+        // Long names take a second line, which the width of the list decides.
+        var was = 0f;
+        _list.Resized += () => { if (_shape == Shape.Beside && _list.Size.X != was) { was = _list.Size.X; Callable.From(() => { if (IsInstanceValid(this) && IsInsideTree()) List(); }).CallDeferred(); } };
         _browse = Ui.Panel(null, new Control());
         Container all;
         if (_shape == Shape.Beside)
@@ -130,7 +133,7 @@ public partial class LobbyDecks : Control
         {
             var library = Ui.Panel(null, Ui.Col(6, Ui.Pad(Ui.Row(8, search, manage), 10, 8, 10, 0).Finger(), _list.High(StripHigh)));
             library.SizeFlagsVertical = SizeFlags.Fill;
-            all = Ui.Col(10, library, _browse.Grow(true).High(_shape == Shape.Page ? 400 : 0));
+            all = Ui.Col(10, library, _browse.Grow(true).High(_shape == Shape.Page ? App.It.Size.X < 600 ? 400 : 300 : 0));
         }
         AddChild(all.Fill());
         all.MinimumSizeChanged += () => CustomMinimumSize = new(0, _shape == Shape.Page ? all.GetCombinedMinimumSize().Y : 0);
@@ -208,7 +211,7 @@ public partial class LobbyDecks : Control
             {
                 var d = items[i];
                 if (d.Id == Selected?.Id) _chosen = rows.Count;
-                if (_shape == Shape.Beside) { rows.Add((new(0, y, 0, 53), () => Row(d))); y += 53; }
+                if (_shape == Shape.Beside) { var high = Long(d) ? 66 : 53; rows.Add((new(0, y, 0, high), () => Row(d))); y += high; }
                 else { rows.Add((new(x + i / 3 * 196, i % 3 * StripRow, 196, StripRow), () => Row(d))); if (i == items.Count - 1) x += (i / 3 + 1) * 196; }
             }
         }
@@ -225,11 +228,22 @@ public partial class LobbyDecks : Control
             : Ui.Col(4, Ui.Text(title, null, 13, 700), Ui.Muted(count.ToString())).Do(c => c.Alignment = BoxContainer.AlignmentMode.Center));
     }
 
+    /// <summary>A name that needs two lines in the list beside the cards. The mark of the chosen deck takes its room from every row.</summary>
+    bool Long(MyDeck d)
+    {
+        if (_list.Size.X < 120 || d.Name.Length < 14) return false;
+        var l = Ui.Text(d.Name, null, 13, 700);
+        AddChild(l);
+        var wide = l.GetMinimumSize().X;
+        RemoveChild(l); l.Free();
+        return wide > _list.Size.X - 94;
+    }
+
     Control Row(MyDeck d)
     {
         var (on, why, can) = (d.Id == Selected?.Id, _fit.Why(d), Fits(d));
         var under = why != "" ? why : d.Source != "" ? "Synced · " + d.Source : Games.For(_game).DeckLine(d.Data) is { Length: > 0 } line ? line : d.Zones.Cards + " cards";
-        var words = Ui.Col(1, _shape == Shape.Beside ? Ui.Text(d.Name, on ? Look.Gold2 : null, 13, 700, true) : TwoLines(d.Name, on ? Look.Gold2 : null, 700, d.Source != "" || why != "" ? 1 : 2),
+        var words = Ui.Col(1, _shape == Shape.Beside && !Long(d) ? Ui.Text(d.Name, on ? Look.Gold2 : null, 13, 700, true) : TwoLines(d.Name, on ? Look.Gold2 : null, 700, _shape != Shape.Beside && (d.Source != "" || why != "") ? 1 : 2),
             _shape == Shape.Beside || d.Source != "" ? Ui.Text(under, Look.Muted, 12, 500, true) : why != "" ? TwoLines(under, Look.Muted, 500).Do(l => l.AddThemeFontSizeOverride("font_size", Look.Px(11))) : null).Grow().Middle();
         var row = Ui.Item(Ui.Row(10, Cover(d, _shape == Shape.Beside ? 32 : 28), words, on ? Ui.Icon("check", 15, Look.Gold) : null), () => { if (!_locked && Fits(d)) Choose(d); }, on);
         row.Disabled = !can || _locked && !on;
@@ -276,7 +290,7 @@ public partial class LobbyDecks : Control
         bar.AddThemeStyleboxOverride("panel", LookTheme.Pad(new RuleBox(), 16));
         var col = Ui.Col(0, bar.With(head));
         _browse.AddChild(col);
-        if (d is null) { col.AddChild(new CenterContainer { MouseFilter = MouseFilterEnum.Pass }.Grow(true).With(Ui.Text("Choose a Deck", Look.Muted, 19, 650))); return; }
+        if (d is null) { col.AddChild(new CenterContainer { MouseFilter = MouseFilterEnum.Pass }.Grow(true).With(Ui.Text("Choose a Deck", null, 19, 650))); return; }
 
         var zones = d.Played.Where(z => z.Value.Count > 0).Select(z => (z.Key, Cards: z.Value.Select(CardOf).ToList())).ToList();
         if (zones.All(z => z.Key != _zone)) _zone = "";
@@ -348,7 +362,7 @@ public partial class LobbyDecks : Control
             void Fit()
             {
                 var room = _detail.GetParent<Control>().Size;
-                var w = Math.Max(70, Math.Min(Math.Min(room.X - 4, room.Y * .68f), App.It.Size.Y * .42f));
+                var w = Math.Max(70, Math.Min(Math.Min(room.X - 4, room.Y * .6f), App.It.Size.Y * .32f));
                 big.CustomMinimumSize = new(w, w * CardArt.Tall);
             }
             _detail.AddChild(big);

@@ -54,7 +54,7 @@ public static class Friends
         _tab.AddThemeStyleboxOverride("pressed", Look.Sheet.GetStylebox("normal", "Item"));
         _tab.AddThemeStyleboxOverride("hover_pressed", Look.Sheet.GetStylebox("normal", "Item"));
         var tab = _tab;
-        tab.Draw += () => { if (tab.ButtonPressed) Brush.Fold(tab.GetCanvasItem(), new(0, 0, tab.Size.X, 2)); };
+        tab.Draw += () => { if (tab.ButtonPressed) { tab.DrawRect(new(Vector2.Zero, tab.Size), Look.Wash); Brush.Fold(tab.GetCanvasItem(), new(0, 0, tab.Size.X, 2)); } };
         _tab.Pressed += Toggle;
         Count();
         return _tab;

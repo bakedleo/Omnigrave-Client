@@ -90,6 +90,8 @@ public partial class DuelScreen : Screen
         try
         {
             await Task.WhenAll(rules.Load(), OpenArena());
+            // The backs are what is seen first.
+            if (rules.Back != "") await Art.Get(rules.Back);
             if (!IsInstanceValid(this)) return;
             _ready = true;
             if (Kept) await Opened();
@@ -289,6 +291,7 @@ public partial class DuelScreen : Screen
             Dress(laid);
             DuelSounds.Heard(Game, news, Me, k => Table.Across(k), laid.Blows.Count > 0);
             Table.Lay(laid);
+            First();
             _marked = true;
         }
         Laid = null;
@@ -411,9 +414,11 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
-        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
+        First();
     }
     bool _seen;
+    // The first board of all: the camera comes down to it.
+    void First() { if (_seen) return; _seen = true; if (!Kept) Table!.Opening(); }
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)
@@ -453,6 +458,16 @@ public partial class DuelScreen : Screen
         if (!_marked) Put(false);
         _marked = false;
         Paint();
+    }
+
+    Vector2 _rightAt = new(-99, -99);
+    // The right button turns the camera; a click with it takes a payment back, wherever the pointer is.
+    public override void _Input(InputEvent e)
+    {
+        if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Right } b) return;
+        if (b.Pressed) { _rightAt = b.GlobalPosition; return; }
+        if ((b.GlobalPosition - _rightAt).Length() < 5 && !Omnigrave.App.Covered && Rules is not null && !Kept && _undo is null && Rules.TakeBack()) Change();
+        _rightAt = new(-99, -99);
     }
 
     public override void _UnhandledKeyInput(InputEvent e)
