@@ -151,12 +151,15 @@ static class AccountSections
     public static Control Password() => Plate("Password", Pad(new PageForm(Session.Me["hasPassword"].Bool ? "Change Password" : "Set Password",
         [Current("current"), new("next", "New Password", Secret: true, Hint: "At Least 10 Characters")], async v => { await Api.Post("/me/password", Send(v)); await Session.Refresh(); return "Password changed."; })));
 
+    /// <summary>What this device is called where the server has no name for it.</summary>
+    static string Here => OS.GetName() switch { "iOS" => OS.GetModelName().Contains("iPad") ? "iPad App" : "iPhone App", "Windows" => "Windows App", _ => "Omnigrave App" };
+
     public static Control Devices()
     {
         var hold = Ui.Col(0, PageParts.Loading());
         void Draw(J list) => hold.Clear().AddChild(List([.. list.Select(d =>
         {
-            var name = d["name"].Or(d["app"].Bool ? "Windows App" : "Browser");
+            var name = d["app"].Bool && d["current"].Bool ? Here : d["name"].Or(d["app"].Bool ? "Omnigrave App" : "Browser");
             var said = Ui.Text(d["current"].Bool ? "This Device" : "Last Used " + DuelText.Day(d["used"]), null, 14, 700);
             var out_ = d["current"].Bool ? null : Ui.Button("Sign Out", () => App.Ask($"Sign Out {name}?", "Sign Out", () => App.Try(async () => { await Api.Post("/me/devices/sign-out", new Body { ["id"] = d["id"].Str }); Again(); })), size: Step.Small);
             return PageParts.Narrow && out_ is not null
@@ -184,7 +187,7 @@ static class AccountSections
             }), "down"))),
             Pad(new PageForm("Delete Account", [Current("password"), me["twoStep"].Bool ? new("code", "Code", Code: true) : null], v =>
             {
-                App.Ask($"Delete the Account {me["name"].Str} for Good?", "Delete", () => App.Try(async () =>
+                App.Ask($"Delete the account {me["name"].Str} with its decks, friends and duels? This cannot be undone.", "Delete", () => App.Try(async () =>
                 {
                     await Api.Post("/me/delete", Send(v));
                     Api.Keep(null);
