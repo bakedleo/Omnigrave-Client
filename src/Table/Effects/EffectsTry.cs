@@ -135,7 +135,10 @@ public partial class EffectsTry : Screen
         foreach (var at in new[] { 180, 480, 720 })
         {
             while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
+            var flat = table.GetViewport().Disable3D;
+            table.GetViewport().Disable3D = false;
             RenderingServer.ForceDraw(false);
+            table.GetViewport().Disable3D = flat;
             table.GetViewport().GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
         }
     }

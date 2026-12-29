@@ -93,18 +93,31 @@ public sealed class FowRules : DuelGame
     {
         foreach (var key in FowMoves.Awaken(D.Cards, news)) yield return new("awaken", key, null, 0, Tint: now.Find(key) is { } c ? Tint(c.Id) : null);
         for (var i = old.Chase.Count; i < now.Chase.Count; i++) yield return new("activate", now.Chase[i].Card.Key, null, Side(now.Chase[i].Controller), i + 1, Tint: Tint(now.Chase[i].Card.Id));
+        var broken = news.Where(e => e.Kind == "destroy").Select(e => e.Payload["card"]["key"].Str).ToHashSet();
+        var gone = news.Where(e => e.Payload["fromKey"].Str != "").GroupBy(e => e.Payload["fromKey"].Str).ToDictionary(g => g.Key, g => g.Last().Payload["card"]["key"].Str);
+        var drawn = new int[2];
         foreach (var (kind, p) in news)
         {
             var card = p["card"];
             switch (kind)
             {
                 case "resolve": yield return new("resolve", card["key"].Str, Tint: Tint(card["id"].Str)); break;
-                case "destroy": yield return new("destroy", card["key"].Str, Tint: Tint(card["id"].Str)); break;
-                case "attack": yield return new("attack", card.Str, p["target"].Str is ['p', ..] or "" ? null : p["target"].Str); break;
+                // Rulers awaken instead, stones only come to lie there.
+                case "enter" when now.Field.Find(c => c.Key == card["key"].Str) is { } c && D.Cards.Get(c.Id) is not ({ Stone: true } or { JRuler: true } or { Ruler: true }):
+                    yield return new("summon", c.Key, null, Side(c.Controller), How: p["from"].Str is "chase" or "hand" ? "normal" : "special", Tint: Tint(c.Id)); break;
+                case "destroy": yield return new("destroy", card["key"].Str, gone.GetValueOrDefault(card["key"].Str) is { } at ? FowMoves.PlaceOf(now, at) : null, Side(p["seat"].Int), Tint: Tint(card["id"].Str)); break;
+                case "move" or "discard" when !broken.Contains(p["fromKey"].Str) && old.Field.Find(c => c.Key == p["fromKey"].Str) is { } c:
+                    yield return new(p["to"].Str switch { "removed" => "banish", "hand" or "deck" => "return", _ => "send" }, c.Key, FowMoves.PlaceOf(now, card["key"].Str), Side(c.Controller), Tint: Tint(c.Id)); break;
+                case "attack": yield return new("attack", card.Str, p["target"].Str is ['p', ..] or "" ? null : p["target"].Str, now.Find(card.Str) is { } a ? Side(a.Controller) : 0, Tint: now.Find(card.Str) is { } by ? Tint(by.Id) : null); break;
+                case "block" when now.Find(card.Str) is { } c: yield return new("ward", c.Key, null, Side(c.Controller), Tint: Tint(c.Id)); break;
+                case "life" when p["delta"].Int > 0: yield return new("heal", null, null, Side(p["seat"].Int), p["delta"].Int); break;
+                case "draw" when p.Has("seat"): drawn[p["seat"].Int & 1]++; break;
+                case "counter" when now.Find(card.Str) is { } c: yield return new(p["counter"].Str.StartsWith('-') ? "weaken" : "boost", c.Key, null, Side(c.Controller), Tint: Tint(c.Id)); break;
                 case "damage" when p.Has("seat"): yield return new("damage", null, null, Side(p["seat"].Int), p["amount"].Int); break;
                 case "turn": yield return new("turn", null, null, Side(p["seat"].Int), p["turn"].Int); break;
             }
         }
+        for (var i = 0; i < 2; i++) if (drawn[i] > 0) yield return new("draw", null, null, Side(i), drawn[i]);
         foreach (var s in FowMoves.Fallen(old, now)) yield return new("finish", null, null, Side(s));
     }
 
