@@ -39,7 +39,7 @@ public sealed class Lanternwick : Place
                 candles.Add(new Vector3(s * 7.24f + (j - 1) * .18f, 5.33f + (j == 1 ? .125f : -.04f), new[] { .36f, .61f, .255f }[j] + .075f) * K, .235f);
         candles.Show(v, .9f);
 
-        var reach = new Reach().Lamp(-7.4f, 5.4f, 0x5e340f, 3.2f).Lamp(7.4f, 5.4f, 0x5e340f, 3.2f)
+        var reach = new Reach().Lamp(-7.4f, 5.4f, 0xa8601c, 4.2f).Lamp(7.4f, 5.4f, 0xa8601c, 4.2f)
             .Motes(9, Reach.Down(), .045f, 0xb8562a, 0xe59a3c, 2.4f, Reach.Shape.Leaf, true)
             .Motes(34, Reach.Around(-3), .04f, 0xb8562a, 0xf0b44a, 1.5f, Reach.Shape.Leaf, true, 1)
             // Sparks go up from the hearth.
