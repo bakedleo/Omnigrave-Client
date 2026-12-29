@@ -18,6 +18,8 @@ public sealed class FowCatalog
     public List<string> Sets { get; private set; } = [];
     /// <summary>How many entries the library shows with one for each card.</summary>
     public int Entries { get; private set; }
+    /// <summary>Every printing.</summary>
+    public int Fronts => Cards.Count(c => !c.Back);
 
     readonly Dictionary<string, List<FowCard>> _printings = [], _backs = [];
     readonly Dictionary<string, List<List<FowCard>>> _versions = [];

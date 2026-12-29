@@ -61,7 +61,7 @@ public partial class FowDeckList : VBoxContainer
             Ui.Row(6, Ui.Muted("Sort", 12), Ui.Select(FowDeckView.Sorts, _view.Sort, v => Set(() => _view.Sort = v)).Wide(100)).Grow(),
             Ui.Row(6, Ui.Muted("Group", 12), Ui.Select(FowDeckView.Groups, _view.Group, v => Set(() => _view.Group = v)).Wide(100)).Grow(),
             Ui.Choice([(false, "Names"), (true, "Art")], _view.Art, v => Set(() => _view.Art = v)),
-            FowParts.Chip("Stack", _view.Stack, () => Set(() => _view.Stack = !_view.Stack)),
+            FowParts.Press("Stack", _view.Stack, () => Set(() => _view.Stack = !_view.Stack)),
             _view.Art ? Ui.Choice([("S", "S"), ("M", "M"), ("L", "L")], _view.Zoom, v => Set(() => _view.Zoom = v)) : null);
         _tools.AddChild(Ui.Pad(row.Grow(), 12, 4, 12, 8));
     }

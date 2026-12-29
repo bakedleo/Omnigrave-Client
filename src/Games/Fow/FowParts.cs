@@ -1,26 +1,31 @@
 using Godot;
+using Omnigrave.Screens;
 
 namespace Omnigrave.Games.Fow;
 
 /// <summary>Small parts that only this game's screens use.</summary>
 static class FowParts
 {
-    /// <summary>A framed word that can be pressed, such as a filter that is on or off.</summary>
-    public static Button Chip(string text, bool on, Action press, string? symbol = null)
+    /// <summary>A chip that asks for something. The screen decides what is on.</summary>
+    public static Button Press(string text, bool on, Action press) { var b = CardUi.Chip(text, on, _ => { }); b.Toggled += _ => { b.SetPressedNoSignal(on); press(); }; return b; }
+
+    /// <summary>A symbol beside the words of a button.</summary>
+    public static void SmallIcon(Button b) => b.AddThemeConstantOverride("icon_max_width", 17);
+
+    /// <summary>The costs to look for. A press on the one that is on lets go of it.</summary>
+    public static Control Costs(string now, Action<string> pick)
     {
-        var b = new Button { Text = text, ToggleMode = on, ButtonPressed = on, ThemeTypeVariation = "Choice", CustomMinimumSize = new(0, App.Touch ? 36 : 28), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
-        if (symbol is not null && FowSymbols.Picture(symbol) is { } picture)
+        var seg = Ui.Choice(FowFilters.Costs.Select(c => (c, c)), now, c => pick(c == now ? "" : c));
+        foreach (var b in seg.FindChildren("*", "Button", true, false).OfType<Button>())
         {
-            b.Icon = picture; b.ExpandIcon = false;
-            b.AddThemeConstantOverride("icon_max_width", 17);
-            foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" }) b.AddThemeColorOverride($"icon_{state}_color", Colors.White);
+            var cost = b.Text;
+            b.ButtonGroup.AllowUnpress = true;
+            if (FowSymbols.Picture(cost) is not { } t) continue;
+            b.Text = ""; b.Icon = t; b.TooltipText = "Cost " + cost;
+            SmallIcon(b);
+            foreach (var s in new[] { "normal", "hover", "pressed", "hover_pressed", "focus" }) b.AddThemeColorOverride($"icon_{s}_color", Colors.White);
         }
-        b.AddThemeStyleboxOverride("normal", LookTheme.Flat(Look.Bg2, Look.Line, 8));
-        b.AddThemeStyleboxOverride("hover", LookTheme.Flat(Look.Bg2, Look.Gold, 8));
-        foreach (var state in new[] { "pressed", "hover_pressed" }) b.AddThemeStyleboxOverride(state, LookTheme.Pad(new ChipOn(), 8));
-        // The screen decides what is on; a press only asks.
-        b.Pressed += press;
-        return b;
+        return seg;
     }
 
     /// <summary>A fact of a card: a small word and what it says.</summary>
@@ -37,17 +42,5 @@ static class FowParts
         var row = Ui.Row(1);
         foreach (var (text, picture) in FowSymbols.Split(c.Will != "" ? c.Will : $"{{{c.Cost}}}")) row.AddChild(picture is null ? Ui.Text(text, null, 13, 700) : FowSymbols.Icon(text, size));
         return row;
-    }
-}
-
-/// <summary>A chip that is on: washed in gold, framed, with a folded corner.</summary>
-public partial class ChipOn : StyleBox
-{
-    public override void _Draw(Rid on, Rect2 r)
-    {
-        Brush.Fill(on, r, Look.Bg2);
-        Brush.Fill(on, r, Look.Wash);
-        Brush.Frame(on, r, Look.Gold);
-        Brush.Corner(on, r, 6, Look.Gold);
     }
 }
