@@ -6,12 +6,12 @@ namespace Omnigrave.Screens;
 public partial class CoinFlip : ColorRect
 {
     /// <summary>Seconds the coin is in the air, and the result can be read.</summary>
-    const double Air = 1.5, Read = 1.7, Longest = 30;
+    const double Air = 1.5, Read = 1.7, Longest = 30, Settling = 3;
     static CoinFlip? _now;
     readonly J _flip;
     readonly bool _asks;
-    double _time, _waited, _least = 1;
-    int _calm;
+    double _time, _waited, _stood;
+    readonly Queue<double> _frames = [];
     bool _thrown;
     bool _landed, _answered;
     Label _said = null!;
@@ -83,11 +83,13 @@ public partial class CoinFlip : ColorRect
     bool Throw(double delta)
     {
         _waited += delta;
-        _least = Math.Min(_least, delta);
         // Without a choice the duel opens at once, under the coin; with one the lobby stays until it is made.
         var stands = _flip["picks"].Bool || Route.Now is Duel.DuelScreen ? Route.Now is Duel.DuelScreen d ? d.Stands : Arenas.ArenaView.Ready : false;
-        _calm = stands && delta < Math.Max(.04, _least * 1.6) ? _calm + 1 : 0;
-        if (_calm < 8 && _waited < Longest) return false;
+        if (stands && _frames.Count == 8) _frames.Dequeue();
+        if (stands) { _stood += delta; _frames.Enqueue(delta); }
+        // Even among themselves: a slow device has slow frames all the time, and the lobby's were lighter than the table's.
+        var even = _frames.Count == 8 && _frames.Max() < Math.Max(.04, _frames.Min() * 1.6);
+        if (!(stands && (even || _stood > Settling)) && _waited < Longest) return false;
         _said.Text = "";
         if (Devtools.On) GD.Print($"coin thrown after {_waited:0.00} s, arena {(stands ? "stands" : "missing")}");
         Sound.Play("lift");
