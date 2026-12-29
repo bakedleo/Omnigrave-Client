@@ -142,7 +142,7 @@ public partial class Profile : Screen
         {
             var id = d["id"].Str;
             var g = Session.Game(d["game"].Str);
-            var face = new DeckFace(d);
+            var face = new PageDeckFace(d);
             var b = Ui.Item(Ui.Row(10, face, Ui.Col(1, Ui.Text(d["name"].Str, null, 14, 700, cut: true), Ui.Text($"{g["name"].Or(d["game"].Str)} · {g["formats"].FirstOrDefault(f => f["id"].Str == d["format"].Str)["name"].Or(d["format"].Str)}", Look.Muted, 13, cut: true)).Grow().Do(c => c.Alignment = BoxContainer.AlignmentMode.Center)), null, height: 57);
             b.ToggleMode = true; b.ButtonGroup = group; b.ButtonPressed = id == _deckId;
             b.Toggled += on => { if (on && id != _deckId) View(id); };

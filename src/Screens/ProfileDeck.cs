@@ -4,12 +4,12 @@ using Godot;
 namespace Omnigrave.Screens;
 
 /// <summary>A small picture of a deck: its cover card over the deck sign.</summary>
-public partial class DeckFace : Control
+public partial class PageDeckFace : Control
 {
     readonly CardArt? _art;
     readonly string _path = "";
-    public DeckFace() { }
-    public DeckFace(J deck, float wide = 32)
+    public PageDeckFace() { }
+    public PageDeckFace(J deck, float wide = 32)
     {
         CustomMinimumSize = new(wide, Mathf.Round(wide * CardArt.Tall));
         SizeFlagsVertical = SizeFlags.ShrinkCenter;
