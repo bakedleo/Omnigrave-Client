@@ -65,7 +65,7 @@ public partial class App : Control
     {
         if (Session.In == _wasIn) { Shell.Refresh(); return; }
         _wasIn = Session.In;
-        if (Session.In) { Play.Start(); Screens.DeckSources.Start(); } else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
+        if (Session.In) { Play.Start(); Screens.DeckSources.Start(); Live.Start(); } else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
         Shell.Refresh();
     }
 

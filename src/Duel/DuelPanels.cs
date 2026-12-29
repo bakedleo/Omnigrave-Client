@@ -37,8 +37,6 @@ public partial class DuelScreen
     bool _logOpen, _viewOpen;
     Action? _turned;
 
-    float RailWide(float w) => Rules?.RailWide(w) ?? Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
-
     static StyleBox Side(int l, int t, int r, int b, Color? fill = null) { var s = new StyleBoxFlat { BgColor = fill ?? Look.Pn, BorderColor = Look.Line, BorderWidthLeft = l, BorderWidthTop = t, BorderWidthRight = r, BorderWidthBottom = b }; return s; }
     static PanelContainer Boxed(StyleBox s, Control? inside = null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", s); return inside is null ? p : p.With(inside); }
 
@@ -46,10 +44,11 @@ public partial class DuelScreen
     void Frame()
     {
         _rail = null; _question = null; _asking = _card = _order = _foot = _section = null; _cardHead = _orderHead = null; _over = null;
+        _besideRail.Clear(); _grip = null;
         _field = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
         _hud = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
         _windows = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
-        if (_form == "tall") Tall(); else if (_form == "low") Low(); else Wide();
+        if (_form == "tall") Tall(); else if (_form == "low") Low(); else { Wide(); MoveRail(); PlaceRail(); }
         _field.AddChild(_hud);
         if (Rules?.Over() is { } over) _hud.AddChild(_over = over.Fill());
         AddChild(_windows);
@@ -61,8 +60,9 @@ public partial class DuelScreen
     // A window or tablet: the plates lie on the table, the rail stands at the right.
     private protected virtual void Wide()
     {
-        var wide = RailWide(App.It.Size.X);
-        _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
+        var wide = RailWide;
+        _field.AnchorBottom = 1;
+        _besideRail.Add(_field);
         AddChild(_field);
         foreach (var top in new[] { true, false })
         {
@@ -87,7 +87,6 @@ public partial class DuelScreen
 
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
-        _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;
         var col = Ui.Col(0);
         _cardHead = Ui.Row(4);
         _card = Ui.Col(5);
@@ -102,7 +101,7 @@ public partial class DuelScreen
         AddChild(_rail.With(col));
     }
 
-    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34);
+    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34).Do(p => p.SetMeta("head", true));
 
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
     private protected virtual void Tall()
@@ -392,13 +391,13 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
-                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide(App.It.Size.X) - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
+                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
                 // Room for the whole name: a long one takes it from the short ones.
-                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form switch { "low" => 216f, "tall" => 9999, _ => RailWide(App.It.Size.X) - 42 } / steps.Count), b.CustomMinimumSize.Y); };
+                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form switch { "low" => 216f, "tall" => 9999, _ => RailWide - 42 } / steps.Count), b.CustomMinimumSize.Y); };
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
