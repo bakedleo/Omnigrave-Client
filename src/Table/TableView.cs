@@ -293,6 +293,7 @@ public partial class TableView : Node3D
             var t = b.To is null ? null : Find(b.To);
             var (way, hit, _) = Course(a, t);
             var from = a.Push;
+            Effects.Windup(a, t, way, hit);
             // Drawn back a little, then forward ever faster.
             Shove(a, from - way * .16f + new Vector3(0, 0, .3f), StrikeTime * .36f, () => Shove(a, way * hit + new Vector3(0, 0, .12f), StrikeTime * .64f, () =>
             {
@@ -322,8 +323,10 @@ public partial class TableView : Node3D
 
     (Vector3 Way, float Hit, float Wait) Course(CardNode a, CardNode? t)
     {
-        var from = a.Rest.At;
-        var to = t?.Rest.At ?? new Vector3(from.X * .4f, a.Piece.Side * 3.5f, 0);
+        // One that is about to leave is still met where it lies.
+        static Vector3 Where(CardNode c) => c.Flying ? c.Now.At : c.Rest.At;
+        var from = Where(a);
+        var to = t is not null ? Where(t) : new Vector3(from.X * .4f, a.Piece.Side * 3.5f, 0);
         var d = new Vector3(to.X - from.X, to.Y - from.Y, 0);
         float way = Math.Max(.01f, d.Length()), hit = t is null ? way : Math.Max(.25f, way - a.Rest.Size * .82f);
         return (d / way, hit, Math.Min(hit * .6f, .26f + way * .07f));
