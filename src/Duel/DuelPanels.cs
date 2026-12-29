@@ -139,7 +139,13 @@ public partial class DuelScreen
         _foot = Ui.Col(0);
         _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
         Edges(0);
-        AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, _question.High(66)));
+        // The question's room is always the same, or the table would change its size with every question. A longer one rises over the phases.
+        var room = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(0, Rules.AskRoom) };
+        room.AddChild(_question);
+        _question.CustomMinimumSize = new(0, Rules.AskRoom);
+        _question.SetAnchorsPreset(LayoutPreset.BottomWide);
+        _question.GrowVertical = GrowDirection.Begin;
+        AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, room));
     }
 
     // Held sideways: the table fills the height, a narrow rail has both players, the phases and the question.

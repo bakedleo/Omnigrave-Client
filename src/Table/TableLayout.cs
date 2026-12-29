@@ -75,6 +75,8 @@ public class TableLayout
     /// <summary>The outlines on the felt.</summary>
     public IReadOnlyList<Slot> Slots => _slots ??= [.. Outlines()];
 
+    protected void Redraw() => _slots = null;
+
     protected virtual IEnumerable<Slot> Outlines()
     {
         foreach (var z in Zones.Values)
