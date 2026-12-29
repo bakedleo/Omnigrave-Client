@@ -226,7 +226,7 @@ public partial class CardNode : Node3D
                     Flat(_title, new(b.X - last / 2, y, .006f + tall));
                     Flat(_hurt, new(b.X + first / 2, y, .006f + tall));
                 }
-                else Flat(_title, new(b.X, y, .006f + tall));
+                else { Flat(_title, new(b.X, y, .006f + tall)); if (Squeeze < 1) _title.Transform = _title.Transform.ScaledLocal(Vector3.One * Squeeze); }
             }
         }
         var top = Thick * Now.Size + .02f;
@@ -234,6 +234,10 @@ public partial class CardNode : Node3D
         Upright(_note, new(0, b.Size * .12f, 0), top + .03f);
         Upright(_marks, new(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, 0), top + .02f);
     }
+
+    /// <summary>How much smaller the words beside this card are, so that they don't run into those of the next.</summary>
+    public float Squeeze = 1;
+    public float TitleWide => _title is null || Piece.Title == "" ? 0 : _title.Font.GetStringSize(_title.Text, fontSize: _title.FontSize).X * _title.PixelSize;
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
     /// <summary>A word at a place of the table, whatever way the card is turned.</summary>

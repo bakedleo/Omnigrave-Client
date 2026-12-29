@@ -21,6 +21,8 @@ public partial class CoinFlip : ColorRect
 
     /// <summary>`body`: roomId, winner, names, picks and you, as room.flip has them.</summary>
     static void Show(J body) { Close(); App.It.AddChild(_now = new(body, body["picks"].Bool && !body["you"].None && body["you"].Int == body["winner"].Int)); }
+    /// <summary>The coin lies over the duel: the table waits with its news.</summary>
+    public static bool Open => _now is not null && IsInstanceValid(_now) && !_now.IsQueuedForDeletion();
     static void Close() { if (IsInstanceValid(_now)) _now!.QueueFree(); _now = null; }
 
     /// <summary>The choice is open until the server has it: it comes back with the lobby, and goes when someone else took it or left.</summary>

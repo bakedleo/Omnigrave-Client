@@ -143,6 +143,16 @@ static class Devtools
                     GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
                     GD.Print($"mem {line[3..]}: engine {OS.GetStaticMemoryUsage() >> 20} MB, C# {GC.GetTotalMemory(true) >> 20} MB, pictures {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TextureMemUsed) >> 20} MB, buffers {RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.BufferMemUsed) >> 20} MB, nodes {Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}");
                     break;
+                case "under": // under: what takes the pointer, on a grid over the whole window. Only full stretches of one control are told.
+                    var seen = new Dictionary<Control, (Vector2 A, Vector2 B)>();
+                    for (var gy = 6f; gy < app.Size.Y; gy += 24) for (var gx = 6f; gx < app.Size.X; gx += 24)
+                    {
+                        Vector2 g = new(gx, gy);
+                        app.GetViewport().PushInput(new InputEventMouseMotion { Position = g * App.Scale, GlobalPosition = g * App.Scale });
+                        if (app.GetViewport().GuiGetHoveredControl() is { } c) seen[c] = seen.TryGetValue(c, out var r) ? (r.A.Min(g), r.B.Max(g)) : (g, g);
+                    }
+                    foreach (var (c, r) in seen) if (c is not BaseButton && (r.B - r.A) is { X: > 60, Y: > 30 }) GD.Print($"under {r.A} to {r.B}: {c.GetType().Name} {c.GetPath().ToString()[^Math.Min(90, c.GetPath().ToString().Length)..]}");
+                    break;
                 case "quit": app.GetTree().Quit(); return;
             }
         }

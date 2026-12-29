@@ -227,6 +227,7 @@ public partial class TableView : Node3D
         foreach (var c in _hand.Concat(_far)) if (!c.Placed) { c.Now = Fan(c); c.Placed = true; }
         Strikes(before, next, still);
         Names(next);
+        Apart();
         Mats(next);
         Frames();
         if (!next.Fresh)
@@ -237,6 +238,18 @@ public partial class TableView : Node3D
             foreach (var fx in next.Effects) Effects.Play(fx, Meant(fx), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
         }
         Stir();
+    }
+
+    // Words in one row share the room between their cards.
+    void Apart()
+    {
+        var all = _cards.Values.Where(c => c.Berth is not null && c.Piece.Title != "").Select(c => (Card: c, At: c.Berth!, Wide: c.TitleWide)).ToList();
+        foreach (var (card, at, wide) in all)
+        {
+            var most = 1f;
+            foreach (var o in all) if (o.Card != card && o.Card.Piece.Side == card.Piece.Side && Math.Abs(o.At.Y - at.Y) < .25f && Math.Abs(o.At.X - at.X) is > .2f and var way) most = Math.Min(most, (way - .08f) * 2 / (wide + o.Wide));
+            card.Squeeze = Math.Max(.6f, most);
+        }
     }
 
     CardNode Make(Piece p) { var c = new CardNode(this); AddChild(c); c.Wear(p); return c; }
