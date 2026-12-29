@@ -291,6 +291,7 @@ public partial class DuelScreen : Screen
             Dress(laid);
             DuelSounds.Heard(Game, news, Me, k => Table.Across(k), laid.Blows.Count > 0);
             Table.Lay(laid);
+            First();
             _marked = true;
         }
         Laid = null;
@@ -413,9 +414,11 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
-        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
+        First();
     }
     bool _seen;
+    // The first board of all: the camera comes down to it.
+    void First() { if (_seen) return; _seen = true; if (!Kept) Table!.Opening(); }
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)
