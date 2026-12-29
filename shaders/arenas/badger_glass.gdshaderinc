@@ -24,7 +24,8 @@ vec3 bead(vec2 p, vec2 c, float r) {
 void fragment() {
 	vec2 p = UV + UV2 * .37, q = UV / UV2;
 	vec3 drop = vec3(0.);
-	float trail = 0.;
+	// From across the room single drops are too small to see: then the running water carries it.
+	float trail = 0., tiny = smoothstep(.026, .046, max(fwidth(UV.x), fwidth(UV.y)));
 	// Those that sit.
 	for (int i = 0; i < 2; i++) {
 		float s = i == 0 ? .78 : .43;
@@ -39,7 +40,7 @@ void fragment() {
 		float x = (fract(n) - .5) * wide - (h - .5) * .3 * wide - .09 * sin(UV.y * 2.1 + h * 40.) - .04 * sin(UV.y * 5.3 + h2 * 40.);
 		drop += bead(vec2(x, (UV.y - y) * .72), vec2(0.), .11 + .05 * h2) * step(drop.z, 0.);
 		float above = UV.y - y;
-		trail = max(trail, (1. - smoothstep(.02, .055, abs(x))) * step(0., above) * exp(-above * .32));
+		trail = max(trail, (1. - smoothstep(.015, .055 + .03 * tiny, abs(x))) * step(0., above) * exp(-above * (.32 - .12 * tiny)));
 		// It leaves beads behind.
 		float b = floor(UV.y * 2.6);
 		drop += bead(vec2(x, UV.y - (b + .5) / 2.6), vec2(0.), .055 * step(0., above) * (1. - smoothstep(2., 7., above)) * step(.35, g_hash(vec2(b, lane)))) * step(drop.z, 0.);
@@ -58,15 +59,15 @@ void fragment() {
 	vec3 c = vec3(.42, .5, .68);
 	float a = mist;
 	// A drop holds the picture upside down: the sky below, the dark above.
-	float inside = smoothstep(0., .25, drop.z);
+	float inside = smoothstep(0., .25, drop.z) * (1. - .8 * tiny);
 	vec3 water = mix(vec3(.62, .74, .95), vec3(.07, .13, .24), smoothstep(-.45, .55, drop.y));
 #ifdef LENS
 	vec3 back = textureLod(seen, SCREEN_UV - vec2(drop.x, drop.y) * vec2(.012, .02) * inside, 0.).rgb;
 	water = mix(back, water, .45);
 #endif
 	water += vec3(.62, .7, .78) * smoothstep(.34, .16, length(drop.xy - vec2(-.32, .36))) * inside;
-	c = mix(c, vec3(.6, .72, .92), step(a, trail * .4));
-	a = max(a, trail * .4);
+	c = mix(c, vec3(.6, .72, .92), step(a, trail * (.4 - .08 * tiny)));
+	a = max(a, trail * (.4 - .08 * tiny));
 	c = mix(c, water, inside);
 	a = max(a, inside * .85);
 	ALBEDO = (c * a + vec3(1., .5, .16) * shine * (.35 + inside)) / max(a, .02 + min(1., shine));

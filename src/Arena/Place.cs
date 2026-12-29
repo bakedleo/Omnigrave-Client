@@ -29,11 +29,11 @@ public abstract class Place
         Known["moonwell"] = () => new Moonwell();
         Known["cinder"] = () => new Cinder();
         Known["lanternwick"] = () => new Lanternwick();
+        Known["badger"] = () => new Badger();
         Known["astral"] = () => new Astral();
         Known["candlemere"] = () => new Candlemere();
         Known["pearlwater"] = () => new Pearlwater();
         Known["corsair"] = () => new Corsair();
-        Known["badger"] = () => new Badger();
     }
     public static Place? Of(string id) => Known.TryGetValue(id, out var make) ? make() : null;
 }

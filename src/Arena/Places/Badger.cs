@@ -13,11 +13,11 @@ public sealed partial class Badger : Place
     public override void Build(ArenaView v)
     {
         _v = v;
-        new Reach().Fire(-6.2f, 5.7f, 0xb8480c).Pane(5.2f, 5.2f, 0x2c4068).Sparks(9, -1, 5.7f).Show(v);
+        new Reach().Fire(-6.2f, 5.7f, 0xf0661a, 3.9f).Pane(5.2f, 5.2f, 0x2c4068).Sparks(9, -1, 5.7f).Show(v);
         if (v.Data.Mini) { Wood(); return; }
         _flicker = new Flicker(v);
         // The dark between the slabs of the floor.
-        _v.Put(new MeshInstance3D { Mesh = Sheet([new(-X, Aft, Floor - .5f), new(X, Aft, Floor - .5f), new(X, Far, Floor - .5f), new(-X, Far, Floor - .5f)], [default, default, default, default], [default, default, default, default], [0, 1, 2, 0, 2, 3]), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled, AlbedoColor = Color.Color8(44, 30, 34) } });
+        _v.Put(new MeshInstance3D { Mesh = Sheet([new(-X, Aft, Floor - .5f), new(X, Aft, Floor - .5f), new(X, Far, Floor - .5f), new(-X, Far, Floor - .5f)], [default, default, default, default], [default, default, default, default], [0, 1, 2, 0, 2, 3]), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, CullMode = BaseMaterial3D.CullModeEnum.Disabled, AlbedoColor = Color.Color8(92, 74, 80) } });
         Tapers(); Hearth(); Windows(); Leaks();
         _mouse = new Mouse(v);
     }
