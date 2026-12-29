@@ -38,7 +38,7 @@ public static class Play
 
     static async Task Keep(CancellationToken stop)
     {
-        var wait = 500;
+        int wait = 500, failed = 0;
         while (!stop.IsCancellationRequested)
         {
             try
@@ -56,7 +56,7 @@ public static class Play
                 }
                 _line = line;
                 await Write("hello", "", new Body { ["client"] = "OmnigraveNext " + App.Version });
-                wait = 500;
+                wait = 500; failed = 0;
                 var buffer = new byte[64 * 1024];
                 var whole = new MemoryStream();
                 while (line.State == WebSocketState.Open)
@@ -72,8 +72,8 @@ public static class Play
             catch (Exception e) when (e is WebSocketException or IOException or OperationCanceledException or System.Text.Json.JsonException) { }
             _line = null;
             In.Enqueue(null);
-            if (_nudge.Task.IsCompleted) wait = 500; else await Task.WhenAny(Task.Delay(wait, stop), _nudge.Task);
-            if (_nudge.Task.IsCompleted) { _nudge = new(TaskCreationOptions.RunContinuationsAsynchronously); wait = 500; } else wait = Math.Min(wait * 2, 4_000);
+            if (_nudge.Task.IsCompleted) wait = 500; else await Task.WhenAny(Task.Delay(wait + Random.Shared.Next(wait / 4), stop), _nudge.Task);
+            if (_nudge.Task.IsCompleted) { _nudge = new(TaskCreationOptions.RunContinuationsAsynchronously); wait = 500; failed = 0; } else wait = Math.Min(wait * 2, ++failed < 15 ? 4_000 : 60_000);
         }
     }
 
@@ -92,6 +92,7 @@ public static class Play
     {
         // After a break the line is back in a moment: what was asked meanwhile waits for it.
         for (var i = 0; i < 60 && !Open && _stop is not null; i++) await Task.Delay(100);
+        await Gate.Pass($"play {type} {(body is null ? 0 : J.Text(body).GetHashCode())}");
         var id = (++_next).ToString();
         var got = new TaskCompletionSource<J>();
         Waiting[id] = got;

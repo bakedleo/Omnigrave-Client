@@ -146,12 +146,14 @@ static class Devtools
                     int asked = 0, taken = 0;
                     var windows = new HashSet<string>();
                     async Task Shot(string name) { await Draw(3); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{++taken:00}.png"); GD.Print("shot ", taken, " ", name); }
-                    ulong quiet = Time.GetTicksMsec(); var (last_, same) = ("", 0); var ended = false;
+                    ulong quiet = Time.GetTicksMsec(), drew = 0; var (last_, same) = ("", 0); var ended = false;
                     while (Time.GetTicksMsec() < until && Route.Now is Duel.DuelScreen duel)
                     {
                         await Wait(.12);
                         if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
-                        else if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
+                        // Some pictures, as KeyForge's card backs, are drawn by the app itself and wait for a frame.
+                        else if (Time.GetTicksMsec() - quiet > 3000 && Time.GetTicksMsec() - drew > 5000) { drew = Time.GetTicksMsec(); await Draw(2); }
+                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
                         if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
@@ -201,6 +203,17 @@ static class Devtools
                     break;
                 case "frames": // frames COUNT PREFIX: a picture of each of the first frames that are drawn
                     for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
+                    break;
+                case "keep": // keep KEY SECONDS [FILE]: a key that stays down, pictured before it comes up; alt+left too
+                    var alt = w[1].StartsWith("alt+"); var stays = OS.FindKeycodeFromString(alt ? w[1][4..] : w[1]);
+                    Input.ParseInputEvent(new InputEventKey { Keycode = stays, PhysicalKeycode = stays, AltPressed = alt, Pressed = true });
+                    await Wait(N(2));
+                    if (w.Length > 3) { await Draw(2); app.GetViewport().GetTexture().GetImage().SavePng(w[3]); }
+                    Input.ParseInputEvent(new InputEventKey { Keycode = stays, PhysicalKeycode = stays, AltPressed = alt });
+                    break;
+                case "wheel": // wheel X Y STEPS: up, or down with a minus
+                    for (var i = 0; i < Math.Abs(N(3)); i++) foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventMouseButton { Position = new Vector2(N(1), N(2)) * App.Scale, GlobalPosition = new Vector2(N(1), N(2)) * App.Scale, ButtonIndex = N(3) > 0 ? MouseButton.WheelUp : MouseButton.WheelDown, Pressed = down });
+                    await Wait(.2);
                     break;
                 case "tell": App.Say(line[5..], line.EndsWith("!")); break; // tell TEXT: a message, a bad one with ! at its end
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;

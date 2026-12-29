@@ -169,7 +169,7 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Rules.PlateWide(r.Size.X) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
-        Table.HandScale = Form == "tall" ? Kept ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
+        Table.HandScale = Form == "tall" ? Kept || App.Clear.Size.X >= 600 ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
     }
@@ -240,14 +240,16 @@ public partial class DuelScreen
         if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(_form == "tall" ? 110 : Away(seat) || Left(seat) is not null ? 72 : 84, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
         foreach (var e in extra) col.RemoveChild(e);
-        if (phone) col.AddChild(Ui.Pad(Ui.Row(12, row.Do(r => r.SizeFlagsHorizontal = SizeFlags.Fill), words), 12, 0).Grow(true)); else { col.AddChild(row); col.AddChild(words); }
+        // The own strip of an upright phone has room beside the life; elsewhere what the game adds stands below.
+        var beside = _form == "tall" && i == 0;
+        if (phone) col.AddChild(Ui.Pad(Ui.Row(12, [row.Do(r => r.SizeFlagsHorizontal = SizeFlags.Fill), words, .. beside && extra.Count > 0 ? extra.Prepend(Ui.Space()) : []]), 12, beside && extra.Count > 0 ? 4 : 0).Grow(true)); else { col.AddChild(row); col.AddChild(words); }
         var bar = new LifeBar { Mine = i == 0, Part = _lifeShown[i] < 0 ? life / (float)Math.Max(1, Rules.FullLife) : (float)_lifeShown[i], CustomMinimumSize = new(0, phone ? 3 : 3) };
         var to = Mathf.Clamp(life / (float)Math.Max(1, Rules.FullLife), 0, 1);
         _lifeShown[i] = to;
         if (Math.Abs(bar.Part - to) > .001f) bar.CreateTween().TweenProperty(bar, nameof(LifeBar.Part), to, .5); else bar.Part = to;
         if (_form == "tall" && i == 1 && _topBar is not null) { _topBar.Clear(); _topBar.AddChild(bar); }
         else col.AddChild(phone ? bar : Ui.Pad(bar, 0, 5, 0, 1));
-        foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 0) : e);
+        if (!beside) foreach (var e in extra) col.AddChild(phone ? Ui.Pad(e, 12, 5) : e);
     }
 
     // The turn timer: seconds left by seat when they were sent, and whose clock runs.
@@ -337,16 +339,19 @@ public partial class DuelScreen
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
         if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
-        if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
+        if (over["stats"]["counts"] is { IsList: true } stats)
         {
             var grid = new GridContainer { Columns = 3 }.Grow();
             grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
-            grid.With(Ui.Text("").Do(l => l.Grow()), Ui.Text(Watching ? SeatName(Me) : "You", Look.Muted, 11, 600), Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Muted, 11, 600));
-            grid.With(Ui.Text("Turns", Look.Muted, 12), Ui.Text(over["stats"]["turns"].Str is { Length: > 0 } t ? t : over["stats"]["turns"].Int.ToString(), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(""));
+            static Label Right(Label l) { l.HorizontalAlignment = HorizontalAlignment.Right; l.SizeFlagsHorizontal = SizeFlags.Fill; return l; }
+            var played = TimeSpan.FromSeconds(over["stats"]["seconds"].Num);
+            var time = played.TotalSeconds < 1 ? "" : " · " + played.ToString(played.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
+            grid.With(Ui.Text($"Turn {over["stats"]["turns"].Int}{time}", Look.Muted, 12).Do(l => l.Grow()), Right(Ui.Text(Watching ? SeatName(Me) : "You", Look.Gold, 12, 600)), Right(Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Gold, 12, 600)));
             foreach (var s in stats)
             {
-                var v = s["seats"];
-                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Ui.Text(v[Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right), Ui.Text(v[1 - Me].Int.ToString("N0"), null, 12, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right));
+                var (mine, theirs) = (s["seats"][Me].Int, s["seats"][1 - Me].Int);
+                Label Count(int n, int other) => Right(Ui.Text(n.ToString("N0"), n > other ? Look.Gold2 : null, 12, n > other ? 700 : 500));
+                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Count(mine, theirs), Count(theirs, mine));
             }
             col.AddChild(grid);
         }
@@ -386,10 +391,11 @@ public partial class DuelScreen
             if (Math.Abs(tall - art.CustomMinimumSize.Y) > 1) art.CustomMinimumSize = full * (tall / full.Y);
         }
         // Words that wrap know their height only once they have their width.
-        void Soon() => Callable.From(Shrink).CallDeferred();
+        Action Soon = () => Callable.From(Shrink).CallDeferred();
         box.MinimumSizeChanged += Soon;
         s.Resized += Soon;
-        art.TreeExiting += () => { box.MinimumSizeChanged -= Soon; if (IsInstanceValid(s)) s.Resized -= Soon; };
+        var heard = true;
+        art.TreeExiting += () => { if (!heard) return; heard = false; box.MinimumSizeChanged -= Soon; if (IsInstanceValid(s)) s.Resized -= Soon; };
         Shrink();
         Soon();
     }
@@ -439,6 +445,7 @@ public partial class DuelScreen
         {
             var row = Ui.Row(0);
             if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{Rules.Turn}", Look.Text, 11, 700), 8, 0, 6, 0));
+            List<(Button Button, Control Inside)> names = [];
             foreach (var p in steps)
             {
                 var ink = p.On ? Look.Gold2 : p.Go is not null ? Look.Text : Look.Dim;
@@ -447,15 +454,19 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
-                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide - 40, "low" => 5, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
-                // Room for the whole name: a long one takes it from the short ones.
-                b.Ready += () => { b.Tight(1); if (_form == "low") { b.SizeFlagsStretchRatio = inside.GetCombinedMinimumSize().X + 8; b.CustomMinimumSize = new(0, b.CustomMinimumSize.Y); return; } b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, (_form == "tall" ? 9999 : RailWide - 42) / steps.Count), b.CustomMinimumSize.Y); };
+                names.Add((b, inside));
                 row.AddChild(b);
             }
+            // Room for the whole name: a long one takes it from the short ones. Too long together, they all give some.
+            row.Ready += () =>
+            {
+                float room = _form switch { "low" => 211, "tall" => App.It.Size.X - 32, _ => RailWide - 42 }, all = names.Sum(n => n.Inside.GetCombinedMinimumSize().X), air = Math.Clamp((room - all) / names.Count, 0, 8);
+                foreach (var (b, inside) in names) { b.Tight(1); b.CustomMinimumSize = new(MathF.Floor(inside.GetCombinedMinimumSize().X * Math.Min(1, room / all) + air), b.CustomMinimumSize.Y); }
+            };
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
         }
         if (!low && !Watching)

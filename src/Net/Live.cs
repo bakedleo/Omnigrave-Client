@@ -28,6 +28,7 @@ public partial class Live : Node
 
     static async Task Listen()
     {
+        var wait = 5000;
         while (true)
         {
             var nap = _nap.Token;
@@ -39,13 +40,15 @@ public partial class Live : Node
                 using var answer = await Line.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, nap);
                 if (answer.IsSuccessStatusCode)
                 {
+                    wait = 5000;
                     using var lines = new StreamReader(await answer.Content.ReadAsStreamAsync());
                     // A line that says nothing for this long is dead: a phone that slept, another network.
                     while (await lines.ReadLineAsync().WaitAsync(TimeSpan.FromMinutes(10), nap) is { } line) if (line.StartsWith("data:")) News.Enqueue(line[5..]);
                 }
             }
             catch (Exception e) when (e is HttpRequestException or IOException or TimeoutException or OperationCanceledException) { }
-            if (!nap.IsCancellationRequested) await Task.WhenAny(Task.Delay(5000, nap));
+            if (!nap.IsCancellationRequested) await Task.WhenAny(Task.Delay(wait + Random.Shared.Next(1000), nap));
+            wait = nap.IsCancellationRequested ? 5000 : Math.Min(wait * 2, 300_000);
         }
     }
 
