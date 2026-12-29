@@ -25,7 +25,7 @@ void fragment() {
 	if (kind < .5) { // a moon's crescent that cuts; it leaves room round itself for its glow
 		p *= 1.3; r *= 1.3;
 		float head = mix(-2.1, 2.3, quick(u * 2.8)), body = max(r - .92, .86 - length(p + vec2(.20, 0.)));
-		float seen = smoothstep(0., .25, head - w) * mix(1., smoothstep(head - 3.6 * (1. - u), head, w), smoothstep(.2, .6, u)) * (1. - smoothstep(.55, 1., u));
+		float seen = smoothstep(0., mix(.25, 1.3, smoothstep(.08, .35, u)), head - w) * mix(1., smoothstep(head - 3.6 * (1. - u), head, w), smoothstep(.2, .6, u)) * (1. - smoothstep(.55, 1., u)) * smoothstep(3.0, 2.2, abs(w)); // thin and gone where the angle begins again
 		a = (solid(body) + exp(-max(body, 0.) * 13.) * .4 * smoothstep(1.26, 1., r)) * seen; hot = smoothstep(-.02, -.10, body) * .9 + smoothstep(.3, 0., abs(head - w)) * .5;
 		a += line(r - .955, .004) * seen * .6;
 	}
@@ -77,8 +77,8 @@ void fragment() {
 		a = pow(max(0., 1. - r), 2.) * stay(u, .2, .5); hot = smoothstep(.5, 0., r) * .3;
 	}
 	if (kind < 90.) {
-		float on = kind > .5 && kind < 19.5 ? smoothstep(9.1, 8.3, abs(lies.x)) * smoothstep(6.3, 5.0, abs(lies.y)) : 1.;
-		on *= smoothstep(1., .92, max(abs(p.x), abs(p.y))); // nothing reaches the rim of its square
+		float on = kind > .5 && kind < 19.5 ? smoothstep(9.1, 8.3, abs(lies.x)) * smoothstep(5.7, 4.7, abs(lies.y)) : 1.;
+		on *= smoothstep(1., .92, max(abs(at.x), abs(at.y))); // nothing reaches the rim of its square
 		if (painted) { cover = clamp(cover * ink.a * on, 0., 1.); ALBEDO = c * cover; ALPHA = cover; }
 		else { a = max(0., a) * ink.a * on; ALBEDO = mix(c, vec3(1.), clamp(hot, 0., 1.) * .85) * a; ALPHA = clamp(a * cover, 0., 1.); }
 	}
