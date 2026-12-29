@@ -15,7 +15,7 @@ public sealed class FowDuel(FowCatalog cards)
     public FowBoard? Board { get; private set; }
     public FowMoment At { get; private set; }
     public int Me => Math.Max(0, At.Me);
-    public bool Watching { get; init; }
+    public bool Watching { get; set; }
 
     // ---- the question ----
     public int PromptId { get; private set; } = -1;
@@ -85,6 +85,12 @@ public sealed class FowDuel(FowCatalog cards)
 
     public void End() { Over = true; Clear(); Plan = null; Changed?.Invoke(); }
     public void Lost() { Clear(); Plan = null; AttackWith = null; Changed?.Invoke(); }
+    /// <summary>The answer went out by another way: a key or a window of the screen.</summary>
+    public void Away() { if (Asked) Clear(); }
+    /// <summary>Takes over which cards are marked.</summary>
+    public void Mark(List<int> picks) { if (!picks.SequenceEqual(Picks)) Picks = [.. picks]; }
+    /// <summary>Lets passing go on after an undo that was refused.</summary>
+    public void Free() { _hold = false; Wait(); }
     void Clear() { PromptId = -1; Kind = ""; Options = []; Picks = []; _run++; }
 
     // ---- what is on offer ----

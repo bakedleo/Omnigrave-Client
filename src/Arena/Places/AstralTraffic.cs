@@ -20,10 +20,10 @@ public sealed partial class Astral
 
         _ring = Body(-31);
         Show(StationMesh(q > 1 ? 36 : 20), _ring);
-        var hauler = new Ship { Body = Body(-29), Size = .085f, Round = 150, Phase = .82f, Share = .62f, From = new(-9.5f, 5.0f, -.2f), By = new(-.5f, 6.4f, 1.15f), To = new(10.5f, 4.2f, 2.3f) };
+        var hauler = new Ship { Body = Body(-29), Size = .062f, Round = 150, Phase = .82f, Share = .62f, From = new(-8, 7.5f, -.7f), By = new(0, 7.2f, .3f), To = new(9, 6.5f, 1.1f) };
         Show(Hauler(), hauler.Body);
         _ships.Add(hauler);
-        (Vector3, Vector3, Vector3, float, float)[] ways = [(new(8, 6, 3.6f), new(1.2f, 8, .9f), new(-9, 3, 1.6f), 37, .1f), (new(-7, 9, -2.6f), new(0, 7.5f, 1.4f), new(6.5f, 4, 4.4f), 53, .55f), (new(-9, -3, 2), new(-7, 2, 2.6f), new(-4, 9, .2f), 61, .3f)];
+        (Vector3, Vector3, Vector3, float, float)[] ways = [(new(6, 6, 1.4f), new(1, 8, -.7f), new(-7, 5, .5f), 37, .1f), (new(-3, 9, -2.4f), new(-1, 7.5f, 1.2f), new(8, 5, .4f), 53, .55f), (new(-9, -3, 2), new(-7, 2, 2.6f), new(-4, 9, .2f), 61, .3f)];
         var shuttle = Shuttle();
         var trail = new ArrayMesh();
         {
@@ -35,7 +35,7 @@ public sealed partial class Astral
         for (var i = 0; i < (q == 1 ? 1 : 3); i++)
         {
             var (a, b, c, round, phase) = ways[i];
-            var s = new Ship { Body = Body(-27), Trail = Streak("TRAIL", -28), Size = .026f, Round = round, Phase = phase, Share = .30f, From = a, By = b, To = c };
+            var s = new Ship { Body = Body(-27), Trail = Streak("TRAIL", -28), Size = .026f, Round = round, Phase = phase, Share = .34f, From = a, By = b, To = c };
             Show(shuttle, s.Body); Show(trail, s.Trail);
             _ships.Add(s);
         }

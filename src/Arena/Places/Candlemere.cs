@@ -255,6 +255,11 @@ public sealed class Candlemere : Place
         var ray = Magic("SHAFT", "8fb4ff", true, .20f);
         ray.SetShaderParameter("toward", toward);
         site.Specks(ray, [(new(0, 47, 16), new(48, 3.3f, 13, .1f)), (new(-8, 47, 13), new(42, 2.3f, 10, .4f)), (new(8, 47, 13), new(42, 2.3f, 10, .7f))], 3);
+        // The tea is hot, and so is what cooks by the shelves.
+        var tea = new List<(Vector3, Vector4)>(); var brew = new List<(Vector3, Vector4)>();
+        for (var i = 0; i < 5; i++) { tea.Add((new(-15, 24.5f, -.9f), new(i / 5f, .55f, 0, 0))); brew.Add((new(45.6f + MathF.Sin(i * 2.4f), -3 + MathF.Cos(i * 2.4f), 4.4f), new(i / 5f, 1.7f, 0, 0))); }
+        site.Specks(Magic("STEAM", "ffe9d2", false), tea, 4);
+        site.Specks(Magic("STEAM", "8fe07a", false), brew, 4);
         if (q == 1) return;
         var dust = new List<(Vector3, Vector4)>();
         var rand = new Random(5);
@@ -287,7 +292,7 @@ public sealed class Candlemere : Place
         var sparks = Magic("SPARK", mini ? "9fc4ff" : "ffcf6a", true, 1);
         foreach (var x in (ReadOnlySpan<ShaderMaterial>)[m, sparks])
         {
-            x.SetShaderParameter("ring_", mini ? new Vector4(235, 215, 62, 26) : new Vector4(28, 25, 21, 3.4f));
+            x.SetShaderParameter("ring_", mini ? new Vector4(235, 215, 62, 26) : new Vector4(23, 19.5f, 14.5f, 3.6f));
             x.SetShaderParameter("speed_", mini ? .11f : .17f);
             x.SetShaderParameter("wing_", mini ? 9f : .95f);
         }

@@ -21,12 +21,12 @@ static class Devtools
         var still = lines.Count > 0;
         async Task Wait(double s)
         {
-            if (still) RenderingServer.RenderLoopEnabled = false;
+            if (still) { RenderingServer.RenderLoopEnabled = false; app.GetViewport().Disable3D = true; }
             await app.ToSignal(app.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
         }
         async Task Draw(int frames)
         {
-            RenderingServer.RenderLoopEnabled = true;
+            RenderingServer.RenderLoopEnabled = true; app.GetViewport().Disable3D = false;
             for (var i = 0; i < frames; i++) await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
         foreach (var line in lines)

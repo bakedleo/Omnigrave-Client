@@ -100,7 +100,7 @@ public sealed class Pearlwater : Place
         if (q > 0)
         {
             var manta = Tide.Mesh(Tide.Shape(v, "manta"));
-            for (var i = 0; i < 2; i++)
+            for (var i = 0; i < Math.Min(2, q); i++)
             {
                 var n = i;
                 Swim(manta, Skin(1, 0x4a7690, 0xdce8e0, n * 2, 420), mini ? 26 - 5 * n : 24 - 5 * n, t =>
