@@ -193,7 +193,7 @@ sealed class KeyForgeDuel : DuelGame
         if (B.About != "" && _byKey.GetValueOrDefault(B.About) is { Id: not "" } about) See(about);
         return false;
     }
-    public override void Lost() { _dropped = null; _effect.Clear(); }
+    public override void Lost() { _dropped = null; _effect.Clear(); foreach (var p in _plates.Values) if (p is not null && GodotObject.IsInstanceValid(p)) p.Forget(); }
 
     string About => _byKey.GetValueOrDefault(B.About) is { } c ? _cards.NameOf(c) : "";
     public override bool Quiet { get { Sort(); return _ask is { Menu: true } && !_ask.Buttons.Any(); } }
