@@ -176,6 +176,8 @@ public partial class DuelScreen : Screen
         Table.Turned += () => _turned?.Invoke();
         _tableFor = "";
         Seat();
+        // An ended duel stays ended: nobody is about to attack.
+        Table.Over = laid?.Over ?? false;
         old?.QueueFree();
         if (Board is not null) Put(true);
     }

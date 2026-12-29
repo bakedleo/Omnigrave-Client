@@ -84,6 +84,7 @@ public partial class EffectsTry : Screen
                     Off("b2"); laid.Moves.Add(new("b2", name == "banish" ? "x" : "G")); Put(name == "banish" ? "x" : "G", p => p with { Image = Board().Find(c => c.Key == "b2")!.Image, Small = Board().Find(c => c.Key == "b2")!.Small, Count = p.Count + 1 });
                     laid.Effects.Add(new(name, "b2", name == "banish" ? "x" : "G", -1, Tint: tint)); break;
                 case "attack": Put("a1", p => p with { Attacking = true }); Put("b2", p => p with { Defending = true }); laid.Effects.Add(new("attack", "a1", "b2", 1, Tint: tint)); break;
+                case "open": Put("a1", p => p with { Attacking = true }); Put("b2", p => p with { Defending = true }); laid.Fresh = true; break; // an attack found on a new table
                 case "direct": Put("a1", p => p with { Attacking = true }); laid.Effects.Add(new("attack", "a1", null, 1, Tint: tint)); break;
                 case "battle":
                     Off("b2"); laid.Moves.Add(new("b2", "G")); laid.Blows.Add(new("a1", "b2")); laid.Effects.AddRange([new("attack", "a1", "b2", 1, Tint: tint), new("destroy", "b2", "G", -1)]); break;

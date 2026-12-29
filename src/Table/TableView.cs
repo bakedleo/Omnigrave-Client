@@ -255,6 +255,8 @@ public partial class TableView : Node3D
             CardNode? Gone(string key) => ghosts.FirstOrDefault(g => g.Move.From == key).Card;
             foreach (var fx in next.Effects) Effects.Play(fx, Meant(fx), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
         }
+        // An attack that was open already keeps its line on a table that is new.
+        else if (next.Blows.Count == 0 && next.Pieces.FirstOrDefault(p => p.Attacking) is { } by) Effects.Play(new("attack", by.Key, null, by.Side), _cards[by.Key], next.Pieces.FirstOrDefault(p => p.Defending) is { } at ? _cards[at.Key] : null);
         Stir();
     }
 
