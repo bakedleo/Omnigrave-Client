@@ -255,13 +255,15 @@ partial class DeckPicture : Control
         (_all, _part, _pick, _remove) = (all, part, pick, remove);
         MouseFilter = MouseFilterEnum.Pass;
         MouseDefaultCursorShape = CursorShape.PointingHand;
+        FocusMode = FocusModeEnum.All;
+        FocusEntered += _over.QueueRedraw; FocusExited += _over.QueueRedraw;
         AddChild(_art.Fill()); AddChild(_over);
         SetProcess(false); SetProcessInput(false);
         _over.Draw += () =>
         {
             _mark?.Invoke(_over, Size);
             if (_card is { Scripted: false }) _over.DrawRect(new(Size.X - 10, 2, 8, 8), Look.Red);
-            if (_on) _over.DrawRect(new Rect2(Vector2.Zero, Size).Grow(.5f), Look.Gold, false, 2);
+            if (_on || HasFocus(true)) _over.DrawRect(new Rect2(Vector2.Zero, Size).Grow(.5f), HasFocus(true) ? Look.Bright : Look.Gold, false, 2);
         };
     }
 
@@ -286,6 +288,15 @@ partial class DeckPicture : Control
 
     public override void _GuiInput(InputEvent e)
     {
+        if (e is InputEventKey { Pressed: true } k)
+        {
+            if (e.IsActionPressed("ui_accept")) { if (_card is not null) _pick(_card); }
+            else if (k.Keycode == Key.Delete) _remove(_id);
+            else if (CardTile.Way(e) is var way && way != default) Step(way);
+            else return;
+            AcceptEvent();
+            return;
+        }
         if (e is not InputEventMouseButton m) return;
         if (m is { ButtonIndex: MouseButton.Right, Pressed: true } && !App.Touch) { _remove(_id); AcceptEvent(); }
         if (m.ButtonIndex != MouseButton.Left) return;
@@ -293,6 +304,27 @@ partial class DeckPicture : Control
         SetProcess(false); SetProcessInput(false);
         if (_down.X >= 0 && _down.DistanceTo(m.GlobalPosition) <= 8 && _card is not null) _pick(_card);
         _down = new(-1, -1);
+    }
+
+    /// <summary>To the picture beside, above or below, in this part of the deck or the next one.</summary>
+    void Step(Vector2I way)
+    {
+        var from = GetGlobalRect().GetCenter();
+        Node? page = this; while (page is not null and not ScrollContainer) page = page.GetParent();
+        if (page is null) return;
+        DeckPicture? best = null;
+        var least = float.MaxValue;
+        foreach (var p in page.FindChildren("*", nameof(Control), true, false).OfType<DeckPicture>())
+        {
+            var d = p.GetGlobalRect().GetCenter() - from;
+            var (ahead, aside) = way.X != 0 ? (d.X * way.X, Math.Abs(d.Y)) : (d.Y * way.Y, Math.Abs(d.X));
+            if (ahead < 4 || way.X != 0 && aside > 4) continue;
+            var far = way.X != 0 ? ahead : ahead * 100 + aside;
+            if (far < least) (best, least) = (p, far);
+        }
+        if (best is null) return;
+        best.GrabFocus();
+        ((ScrollContainer)page).EnsureControlVisible(best);
     }
 
     /// <summary>A finger that moves at once scrolls; one that rests takes the card up.</summary>

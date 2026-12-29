@@ -50,7 +50,7 @@ public partial class BalanceResult : VBoxContainer
             share.HorizontalAlignment = i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             top.AddChild(Ui.Col(0, name, share).Grow());
         }
-        Control Pair(string a, string b) => Ui.Row(4, Ui.Text(a, Ink(0), 13, 700), Ui.Text("–", null, 13, 700), Ui.Text(b, Ink(1), 13, 700));
+        Control Pair(string a, string b) => a == "–" && b == "–" ? Ui.Text("–", null, 13, 700) : Ui.Row(4, Ui.Text(a, Ink(0), 13, 700), Ui.Text("–", null, 13, 700), Ui.Text(b, Ink(1), 13, 700));
         Control Plain(string text, Color? ink = null) => Ui.Text(text, ink, 13, 700);
         var numbers = new PageTiles(Small ? 240 : App.It.Size.X > 1700 ? App.It.Size.X * .17f : 200, 32) { Rows = 6 };
         void Number(string name, Control value) => numbers.AddChild(Ui.Row(12, Ui.Muted(name).Do(l => l.Grow()), value).High(26));
@@ -146,7 +146,7 @@ public partial class BalanceResult : VBoxContainer
             J x = c["with"], y = c["without"];
             double? more = x["of"].Int > 0 && y["of"].Int > 0 ? Math.Round((x["wins"].Num / x["of"].Num - y["wins"].Num / y["of"].Num) * 100, MidpointRounding.AwayFromZero) : null;
             var (say, ink) = c["verdict"].Str switch { "good" => ("Better", Look.Green), "bad" => ("Worse", Look.Red2), _ => ("Unclear", Look.Muted) };
-            var row = Ui.Row(gap, Ui.Text(card["name"].Or("Card"), null, 13, 600, true).Do(l => { l.Grow(); if (small) { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.MaxLinesVisible = 2; } }),
+            var row = Ui.Row(gap, (small ? Ui.Lines(card["name"].Or("Card"), null, 13, 600).Do(l => { l.MaxLinesVisible = 2; l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimWordEllipsis; l.VerticalAlignment = VerticalAlignment.Center; }) : Ui.Text(card["name"].Or("Card"), null, 13, 600, true).Grow()),
                 Cell(Percent(x), with), small ? null : Cell(Percent(y), 80), Cell(more is { } n ? (n > 0 ? "+" : "") + n.ToString(CultureInfo.InvariantCulture) : "–", dif), Cell(Percent(c["left"]), left, c["stuck"].Bool ? Look.Red2 : null), Cell(say, word, ink, 700));
             hold.AddChild(Ui.Line());
             var item = Ui.Item(Ui.Pad(row, small ? -12 : 0, 0), () => { if (card["image"].Str is { Length: > 0 } key) CardUi.Zoom(_game, key); }, false, small ? 46 : 40);

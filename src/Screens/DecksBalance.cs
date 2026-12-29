@@ -60,6 +60,8 @@ public partial class Balance : Screen
         var tests = Ui.Panel("Tests", wide && !low ? Ui.Scroll(_tests) : _tests, _tally);
         var body = Ui.Pad(_result, 16, 12, 16, 18);
         var result = Ui.Panel("Result", Ui.Col(0, _line, wide ? Ui.Scroll(body).GrowDown() : body), _state, _cancel);
+        // A finger on a panel moves the page.
+        foreach (var p in new[] { setup, tests, result }) p.MouseFilter = MouseFilterEnum.Pass;
         Control all;
         if (wide)
         {
@@ -125,6 +127,20 @@ public partial class Balance : Screen
         if (now == _drawn) return;
         _drawn = now;
         Setup(); Tests(); Result();
+        if (_down && !_detail.None) Down();
+    }
+
+    /// <summary>On one page the result stands under the list: a test that was picked there comes into sight.</summary>
+    bool _down;
+    async void Down()
+    {
+        _down = false;
+        if (_page is not { } page) return;
+        for (var i = 0; i < 2; i++) await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        if (!IsInstanceValid(page) || !IsInstanceValid(_line)) return;
+        Node panel = _line;
+        while (panel is not PanelContainer) panel = panel.GetParent();
+        CreateTween().TweenProperty(page, "scroll_vertical", (int)((Control)panel).Position.Y, .2);
     }
 
     static bool Open(J run) => run["status"].Str is "waiting" or "running";
@@ -241,8 +257,7 @@ public partial class Balance : Screen
         _drawn = "";
         Tests(); Result();
         Load();
-        // On one page the result stands under the list.
-        if (_page is { } page) Callable.From(() => { if (IsInstanceValid(page)) page.ScrollVertical = (int)_line.GetParent().GetParent().GetParent<Control>().Position.Y; }).CallDeferred();
+        _down = true;
     }
 
     void Delete(J r) => App.Ask("Delete This Test?", "Delete", () => App.Try(async () =>
