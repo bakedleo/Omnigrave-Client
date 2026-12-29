@@ -39,6 +39,8 @@ public partial class TableView : Node3D
     Laid _laid = new();
     MultiMeshInstance3D _shades = null!, _frames = null!;
     ShaderMaterial _frameLook = null!;
+    Tracery _tracery = null!;
+    void Trace(bool still) => _tracery.Write([.. _cards.Values.Where(c => c.Berth is not null && c.Piece.Zone != "hand" && c.Piece.Zone != "stone")], _slots, _laid.Names, _names.Where(l => l.Visible).Select(l => new Vector3(l.Position.X, l.Position.Y, l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize * l.Scale.X / 2)), still || Still);
     List<Slot> _slots = [];
     double _t;
 
@@ -67,6 +69,7 @@ public partial class TableView : Node3D
             m.CustomAabb = new(new(-12, -8, -1), new(24, 16, 12));
             AddChild(m);
         }
+        AddChild(_tracery = new(this, Arena));
         Ink();
     }
 
@@ -239,6 +242,7 @@ public partial class TableView : Node3D
         Mats(next);
         Lines(next);
         Frames();
+        Trace(still);
         if (!next.Fresh)
         {
             // What leaves is meant itself, not what lies in its place now.
@@ -422,7 +426,7 @@ public partial class TableView : Node3D
         }
     }
     // The outline of a whole row stands clear of the next one and of the line across the middle.
-    static (float W, float H) Drawn(Slot s) => s.Row ? (s.W - .1f, s.H - .16f) : (s.W, s.H);
+    internal static (float W, float H) Drawn(Slot s) => s.Row ? (s.W - .1f, s.H - .16f) : (s.W, s.H);
     Slot? _aim;
     float State(Slot s)
     {
@@ -469,6 +473,7 @@ public partial class TableView : Node3D
             _stir = 2;
         }
         Draws();
+        if (_tracery.Tick(_cards.Values)) Trace(false);
         Effects.Tick((float)delta);
         if (_stir > 0 || _held is not null) { _stir--; Shades(); }
     }

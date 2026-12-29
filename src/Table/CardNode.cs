@@ -225,11 +225,8 @@ public partial class CardNode : Node3D
             if (_hurt is not null) _hurt.Visible = still && Piece.Hurt != "";
             if (still)
             {
-                var pile = Piece.Count > 1 || _table.Layout.Zones.GetValueOrDefault(Piece.Zone)?.Pile == true;
-                float tall = _cut ? 0 : .02f, room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
-                // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
-                var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
-                var y = (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+                var tall = _cut ? 0 : .02f;
+                var y = Line(b);
                 float first = Wide(_title), last = _hurt is { Visible: true } ? Wide(_hurt) : 0;
                 // Numbers of cards that lie close together stay apart.
                 var fit = Fit;
@@ -247,6 +244,18 @@ public partial class CardNode : Node3D
         if (_note is { Visible: true }) Flat(_note, Now.At + Push + new Vector3(0, b.Size * .12f, top + .03f), Within(_note, b));
         if (_marks is { Visible: true }) Flat(_marks, Now.At + Push + new Vector3(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, top + .02f), Within(_marks, b));
     }
+
+    /// <summary>How far up the table the words beside it stand.</summary>
+    float Line(Berth b)
+    {
+        var pile = Piece.Count > 1 || _table.Layout.Zones.GetValueOrDefault(Piece.Zone)?.Pile == true;
+        var room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
+        // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
+        var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
+        return (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+    }
+    /// <summary>The room its words take: their middle and half their width. No width without words.</summary>
+    public Vector3 Said => Berth is { } b && Piece.Title != "" ? new(b.X, Line(b), Breadth * Fit / 2) : default;
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
     /// <summary>A word at a place of the table, whatever way the card is turned.</summary>
