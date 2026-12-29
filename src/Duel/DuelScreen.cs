@@ -23,7 +23,7 @@ public partial class DuelScreen : Screen
     public object? Board { get; private set; }
     /// <summary>The seat at the bottom.</summary>
     public int Me => Math.Max(0, View["seat"].Int);
-    public int TurnSeat => Over is null ? View["turnSeat"].IntOr(-1) : -1;
+    public int TurnSeat => Over is null && !View.None ? Rules.TurnSeat : -1;
     public J RoomState => _state;
     J _state;
     /// <summary>The open question, unless the answer waits for something.</summary>
@@ -64,6 +64,8 @@ public partial class DuelScreen : Screen
     public override void Build()
     {
         _form = Form;
+        // The game may have its say in the frame: how wide the rail is, what lies over the table.
+        if (Rules is null && DuelGames.For(Game) is { } rules) { Rules = rules; rules.Duel = this; }
         Frame();
         if (!_started) { _started = true; Start(); }
         else { Seat(); Change(); }
@@ -71,9 +73,7 @@ public partial class DuelScreen : Screen
 
     async void Start()
     {
-        if (DuelGames.For(Game) is not { } rules) { App.Say("This game has no table yet."); return; }
-        Rules = rules;
-        rules.Duel = this;
+        if (Rules is not { } rules) { App.Say("This game has no table yet."); return; }
         Omnigrave.Play.Got += Got;
         Omnigrave.Play.Online += Online;
         Settings.Changed += Changed;

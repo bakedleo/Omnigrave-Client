@@ -52,10 +52,13 @@ partial class Plate : BoxContainer
         _name.AddThemeColorOverride("font_color", turn ? Look.Gold2 : Look.Gold);
         _away.Visible = away;
         _cost.Text = "/ " + s.KeyCost;
+        // Told again while the æmber is still on its way.
+        var waits = _later?.IsRunning() == true && _count == s.Aember;
         var before = _count;
         _count = s.Aember;
-        _later?.Kill();
-        if (late > 0 && _count > before && before >= 0) { _later = CreateTween(); _later.TweenInterval(late); _later.TweenCallback(Callable.From(Count)); } else Count();
+        if (!waits) _later?.Kill();
+        if (waits) { }
+        else if (late > 0 && _count > before && before >= 0) { _later = CreateTween(); _later.TweenInterval(late); _later.TweenCallback(Callable.From(Count)); } else Count();
         void Count()
         {
             _pool.Text = _count.ToString();
