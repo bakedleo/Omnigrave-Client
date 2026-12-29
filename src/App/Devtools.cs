@@ -146,14 +146,21 @@ static class Devtools
                     int asked = 0, taken = 0;
                     var windows = new HashSet<string>();
                     async Task Shot(string name) { await Draw(3); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{++taken:00}.png"); GD.Print("shot ", taken, " ", name); }
+                    ulong quiet = Time.GetTicksMsec(); var (last_, same) = ("", 0); var ended = false;
                     while (Time.GetTicksMsec() < until && Route.Now is Duel.DuelScreen duel)
                     {
                         await Wait(.12);
-                        if (duel.Over is not null) { await Wait(1.5); await Shot("over"); break; }
+                        if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
+                        else if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked); await Shot("hang"); break; }
+                        if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
                         if (duel.Prompt != p) continue;
                         asked++;
+                        // The same question again and again is one the app can't answer, or shows wrongly.
+                        var what = p.Kind + " " + string.Join(",", p.Options.Select(o => o.Kind + o.Label));
+                        same = what == last_ ? same + 1 : 0; last_ = what;
+                        if (same == 12) { GD.Print("stuck: ", what[..Math.Min(300, what.Length)]); await Shot("stuck"); }
                         if (w.Length > 5 && asked > 12 && p.Kind == w[5]) break; // auto … SEED KIND: stops at a later question of this kind
                         if (windows.Add(p.Kind) || asked % (int)N(3) == 0) await Shot(p.Kind);
                         var can = p.Options.Where(o => o.Kind is not ("shuffle" or "surrender")).ToList();
@@ -165,6 +172,7 @@ static class Devtools
                         if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }
+                    GD.Print($"auto: {asked} questions, {(ended ? "over" : "not over")}, kinds {string.Join(",", windows)}");
                     break;
                 case "ready": // ready N [hold]: taps the Nth card of the table that can be used now; "hold" keeps the finger on it
                 case "drop": // drop N [hold]: drags the Nth hand card that can go somewhere to its first place; "hold" keeps it there
@@ -251,6 +259,9 @@ static class Devtools
                     ulong began = Time.GetTicksUsec(), last = began, slowest = 0; var drawn = 0;
                     while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
                     GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}");
+                    break;
+                case "kids": // kids: what stands in the app now, to see what an earlier screen left
+                    foreach (var t in new Node[] { app, app.GetTree().Root }) GD.Print($"kids {t.Name}: {string.Join(" ", t.GetChildren().Select(k => $"{k.GetType().Name}{(k is CanvasItem { Visible: false } ? "(hidden)" : "")}:{k.FindChildren("*", "", true, false).Count}"))}");
                     break;
                 case "aims": foreach (var t in app.FindChildren("*", "", true, false).OfType<Tables.TableView>()) GD.Print("aims ", t.Aims()); break; // does the pointer mean the place it shows on
                 case "mem": // what the app itself holds: the engine's memory, C#'s memory, pictures and buffers
