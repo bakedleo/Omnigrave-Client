@@ -79,6 +79,7 @@ public static class Games
     {
         ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
         ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
+        ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
     };
     static readonly Dictionary<string, CardGame> Made = [];
     public static CardGame For(string id) => Made.TryGetValue(id, out var had) ? had : Made[id] = Lines.TryGetValue(id, out var make) ? make() : new CardGame(id);

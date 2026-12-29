@@ -17,7 +17,7 @@ public partial class Library : Screen
     static bool Narrow => App.It.Size.X < 800;
     float Side => Narrow ? 12 : 20;
 
-    public override void _Ready() => App.It.Resized += Fit;
+    public override void _EnterTree() => App.It.Resized += Fit;
     public override void _ExitTree() => App.It.Resized -= Fit;
     void Fit() { if (_soon || _page is null) return; _soon = true; GetTree().CreateTimer(.08).Timeout += () => { if (!IsInstanceValid(this)) return; _soon = false; Lay(); }; }
 
@@ -39,10 +39,15 @@ public partial class Library : Screen
         if (!IsInstanceValid(this) || _of != game) return;
         var news = shape != _shape;
         _shape = shape;
-        var (decks, duels) = (HomeBook.Load(), HomeData.Load(game));
-        try { news |= await decks; } catch (ApiError) { news = _noDecks = true; }
-        try { news |= await duels; } catch (ApiError) { news = _noDuels = true; }
-        if (news && IsInstanceValid(this) && _of == game) Lay();
+        var (decks, duels) = (HomeData.Decks(), HomeData.Load(game));
+        var (was, had) = (_noDecks, _noDuels);
+        try { news |= await decks; _noDecks = false; } catch (ApiError) { _noDecks = !DeckBook.Known; }
+        try { news |= await duels; _noDuels = false; } catch (ApiError) { _noDuels = HomeData.Duels(game) is null; }
+        news |= was != _noDecks || had != _noDuels;
+        if (!IsInstanceValid(this) || _of != game) return;
+        if (news) Lay();
+        // Without an answer it looks again by itself.
+        if (_noDecks || _noDuels) GetTree().CreateTimer(15).Timeout += () => { if (IsInstanceValid(this) && IsInsideTree() && _of == game) News(game); };
     }
 
     void Lay()
@@ -50,7 +55,7 @@ public partial class Library : Screen
         var at = _page is not null && IsInstanceValid(_page) ? _page.ScrollVertical : 0;
         this.Clear();
         if (_game.None) { AddChild(new CenterContainer().Fill().With(Ui.Muted("No games on the server yet"))); return; }
-        var decks = HomeBook.Of(_of);
+        var decks = DeckBook.Of(_of);
         var duels = HomeData.Duels(_of);
         var week = new DuelWeek(duels ?? []);
         var col = Ui.Col(14, Summary(decks, duels, week), Games(), Shelf(decks));
@@ -82,14 +87,18 @@ public partial class Library : Screen
         var open = HomeParts.Open("Open", "play", () => Route.Go($"/{_of}/home"));
         if (App.Upright) open.Grow(); else open.Wide(190).SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
 
-        var numbers = Ui.Row(0);
+        // Four in a row; with larger text on a phone two over two.
+        var pairs = App.Upright && Look.Type > 1;
+        Container numbers = pairs ? new GridContainer { Columns = 2 } : Ui.Row(0);
+        numbers.MouseFilter = MouseFilterEnum.Ignore;
+        if (pairs) numbers.AddThemeConstantOverride("v_separation", 6);
         void Number(string label, string value, Color? ink = null)
         {
             if (numbers.GetChildCount() > 0 && !App.Upright) numbers.AddChild(new ColorRect { Color = Look.Gold.A(.35f), CustomMinimumSize = new(1, 0), MouseFilter = MouseFilterEnum.Ignore });
             numbers.AddChild(Ui.Pad(Ui.Col(0, Ui.Text(label, Look.Text.A(.9f), App.Upright ? 11 : 13).Lit(), Ui.Text(value, ink, App.Upright ? 20 : 24, 700).Lit()), App.Upright ? 8 : 18, 0).Grow());
         }
         Number("Cards", HomeData.Number(_game["cards"].Int));
-        Number("Decks", HomeBook.Loaded ? HomeData.Number(decks.Count) : "–");
+        Number("Decks", DeckBook.Known ? HomeData.Number(decks.Count) : "–");
         Number("Duels This Week", duels is null ? "–" : HomeData.Number(week.Duels.Count));
         Number("Weekly Win Rate", week.All.Percent, week.All.Rate >= 50 ? Look.Green : null);
         var plate = HomeParts.Plate(numbers, 0, 8);
@@ -121,12 +130,12 @@ public partial class Library : Screen
     Control Shelf(List<J> decks)
     {
         Control body;
-        if (decks.Count == 0) body = HomeParts.None(_noDecks ? "Decks unavailable" : HomeBook.Loaded ? "No decks yet" : "Loading");
+        if (decks.Count == 0) body = HomeParts.None(_noDecks ? "Decks unavailable" : DeckBook.Known ? "No decks yet" : "Loading");
         else
         {
             var h = App.It.Size.Y;
             var art = Mathf.Clamp(h * (!Narrow && h >= 1000 ? .20f : .145f), 118, 230);
-            var shelf = new TileShelf(App.Upright ? 80 : Math.Max(112, art * _shape.Ratio), art, App.Upright ? 12 : 22, Narrow ? 8 : 0);
+            var shelf = new TileShelf(App.Upright ? 80 * HomeParts.Type : Math.Max(112, art * _shape.Ratio), art, App.Upright ? 12 : 22, Narrow ? 8 : 0);
             foreach (var d in decks.Take(12))
             {
                 var t = new DeckTile(_of, d, _shape, HomeData.Of(_of, d), dash: true).Drags();
@@ -152,10 +161,10 @@ public partial class Library : Screen
     {
         if (duels is not { Count: > 0 }) return Headed("Recent Duels", "swords", HomeParts.None(_noDuels ? "Duels unavailable" : duels is null ? "Loading" : "No duels yet"));
         var list = Ui.Col(0);
-        var (first, last) = (App.Upright ? 50f : 62f, App.Upright ? 78f : 90f);
+        var (first, last) = ((App.Upright ? 50f : 62f), App.Upright ? 78f : 90f);
         Control Line(Control a, Control b, Control c, Control d) => Ui.Pad(Ui.Row(12, a, b, c, d), 16, 0).High(32);
         Label Head(string s) { var l = Ui.Caps(s); l.Grow(); l.ClipText = true; return l; }
-        list.AddChild(Line(Head("Result").Wide(first).Do(l => l.SizeFlagsHorizontal = SizeFlags.Fill), Head("Opponent"), Head("Deck"), Head("Played").Wide(last).Do(l => { l.SizeFlagsHorizontal = SizeFlags.Fill; l.HorizontalAlignment = HorizontalAlignment.Right; })));
+        list.AddChild(Line(Head("Result").Wide(first * HomeParts.Type).Do(l => l.SizeFlagsHorizontal = SizeFlags.Fill), Head("Opponent"), Head("Deck"), Head("Played").Wide(last * HomeParts.Type).Do(l => { l.SizeFlagsHorizontal = SizeFlags.Fill; l.HorizontalAlignment = HorizontalAlignment.Right; })));
         foreach (var r in duels.Take(4))
         {
             if (r != duels[0]) list.AddChild(Ui.Line());
