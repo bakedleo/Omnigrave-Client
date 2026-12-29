@@ -195,6 +195,8 @@ public partial class Home : Screen
         fresh.RemoveChild(inside);
         fresh.QueueFree();
         var bar = (Control)place.GetChildOrNull<Control>(0)?.GetChild(0)!;
+        // A low window: the lists come first.
+        if (App.It.Size.Y <= 960) ((Control)inside.GetChild(0)).CustomMinimumSize = new(0, 40);
         if (bar is null) { place.AddChild(inside); return; }
         var col = place.GetChild(0);
         foreach (var old in col.GetChildren().Skip(1)) { col.RemoveChild(old); old.QueueFree(); }
@@ -249,7 +251,7 @@ public partial class Home : Screen
                 var row = Ui.Row(App.Upright ? 8 : 12, HomeParts.Cell(r.Won ? "W" : r.Lost ? "L" : "D", App.Upright ? 20 : 30, r.Won ? Look.Green : r.Lost ? Look.Red2 : Look.Muted, 800),
                     Ui.Text(r.Opponent, null, 13, 700, cut: true), Ui.Text(r.Deck, Look.Muted, 13, 500, cut: true), HomeParts.Cell(HomeData.Ago(r.At), 78, Look.Muted, right: true),
                     !plays ? null : r.Replay == "" ? new Control { CustomMinimumSize = new(App.Touch ? 32 : 28, 0) } : Ui.IconButton("play", "Replay", () => Route.Go($"/{Game}/replay/{r.Replay}"), Step.Small));
-                list.With(Ui.Pad(row, 16, 0, 12, 0).High(App.Touch ? 44 : Short ? 34 : 44), Ui.Line());
+                list.With(Ui.Pad(row, 16, 0, 12, 0).High(App.Touch ? 43 : Short ? 33 : 43), Ui.Line());
             }
             var scroll = Ui.Scroll(list);
             if (App.Touch) scroll.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever;
@@ -262,7 +264,7 @@ public partial class Home : Screen
     {
         var duels = HomeData.Duels(Game);
         var w = new DuelWeek(duels ?? []);
-        var facts = new FactGrid();
+        var facts = new FactGrid { Line = (Short ? 20 : 24) * HomeParts.Type };
         void Fact(string name, string value, Color? ink = null) => facts.AddChild(Ui.Row(12, Ui.Muted(name), Ui.Text(value, ink, 13, 700, cut: true).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right)));
         var none = duels is null;
         Fact("Duels", none ? "–" : w.Duels.Count.ToString());
@@ -273,7 +275,7 @@ public partial class Home : Screen
         Fact("Going First", none ? "–" : w.First.ToString());
         Fact("Going Second", none ? "–" : w.Second.ToString());
         Fact("Average Length", w.Minutes is { } m ? m + " min" : "–");
-        var all = Ui.Pad(Ui.Col(Short ? 10 : 16, facts, Ui.Col(6, Ui.Caps("Last 7 Days"), new WeekBars(w.Days, false).High(Short ? 74 : 96))), 16, Short ? 8 : 12);
+        var all = Ui.Pad(Ui.Col(Short ? 16 : 24, facts, Ui.Col(Short ? 2 : 6, Ui.Caps("Last 7 Days"), new WeekBars(w.Days, false).High(Short ? 62 : 84))), 16, Short ? 8 : 12);
         if (_form == Form.Page && App.Upright) { Into(_week!, "This Week", all); return; }
         var scroll = Ui.Scroll(all);
         if (App.Touch) scroll.VerticalScrollMode = ScrollContainer.ScrollMode.ShowNever;
@@ -293,7 +295,7 @@ public partial class Home : Screen
 public partial class FactGrid : Container
 {
     const float Gap = 24;
-    static float Line => 24 * HomeParts.Type;
+    public float Line = 24;
     int Columns => Size.X >= 308 * HomeParts.Type ? 2 : 1;
     public FactGrid() { this.Grow(); MouseFilter = MouseFilterEnum.Ignore; Resized += UpdateMinimumSize; }
     public override Vector2 _GetMinimumSize() => new(0, MathF.Ceiling(GetChildCount() / (float)Columns) * Line);
