@@ -147,17 +147,19 @@ public static class FowPanels
         return null;
     }
 
-    /// <summary>What one card can do now, for its menu: the title with the printed cost, then a row for each.</summary>
+    /// <summary>What one card can do now, for its menu: a row for each.</summary>
     public static List<Control> Menu(FowDuel d, string key, List<FowOption> options, Action<FowOption> choose)
     {
         var card = d.Board?.Find(key);
         var data = d.Cards.Get(card?.Id);
         var price = data is null ? "" : data.Will != "" ? data.Will : data.Cost is null ? "" : $"{{{data.Cost}}}";
-        List<Control> all = [Ui.Row(8, Ui.Lines(card?.Name ?? "Card Actions", Look.Gold2, 13, 700), price == "" ? null : FowParts.Symbols(price))];
+        List<Control> all = [];
         foreach (var o in options)
         {
             var info = FowWords.Marker(o, d.Board!.Hints, data?.Text ?? "");
-            var words = Ui.Col(1, FowSymbols.Text(o.Name, 13, o.Kind == "play" ? Look.OnGold : null, 600));
+            var play = o.Kind == "play" && price != "" && !o.Name.Contains('{');
+            var name = FowSymbols.Text(o.Name, 13, o.Kind == "play" ? Look.OnGold : null, 600);
+            var words = Ui.Col(1, play ? Ui.Row(8, name, FowParts.Symbols(price)) : name);
             if (info is { Title: not "Attack" })
             {
                 if (info.Cost != "") words.AddChild(FowParts.Symbols(info.Cost, Look.Muted, 12));
