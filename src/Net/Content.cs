@@ -80,6 +80,9 @@ public static class Art
         return load;
     }
 
+    /// <summary>No picture is on its way.</summary>
+    public static bool Idle => Coming.Count == 0;
+
     public static Texture2D? Had(string path) => Known.TryGetValue(path, out var w) && w.GetRef().AsGodotObject() is Texture2D t ? t : null;
 
     /// <summary>Gives a picture that the app drew itself a path, for parts that take only a path. Whoever made it holds on to it.</summary>
