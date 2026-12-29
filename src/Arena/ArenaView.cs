@@ -367,6 +367,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             if (m.Has("cutout")) say.Add("CUTOUT");
             if (m.Has("sway")) say.Add("SWAY_FOOT=1.");
             if (m.Has("sway")) say.Add("SWAY");
+            // Leaves and grass.
+            if (m.Has("sway") && (m.Has("cutout") || m["rough"].F == 1)) say.Add("UNTURNED");
             if (m.Has("emissive")) say.Add("EMIT");
             if (clear) say.Add("GLASS=" + m["opacity"].FOr(1).ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
             var shadows = !plain && !clear && quality > 0 && Shadow(a) is not null;
