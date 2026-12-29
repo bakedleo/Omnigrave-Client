@@ -194,8 +194,8 @@ public sealed class FowRules : DuelGame
     {
         var offers = D.Offers();
         // While paying, a press on a pile of stones takes the next one of it that can pay.
-        if (D.Pay is { } pay && !offers.ContainsKey(key) && _items.Find(p => p.Key == key) is { Zone: "stone" } stone)
-            key = _items.Find(p => p.Zone == "stone" && p.Side == 1 && p.Name == stone.Name && !pay.Spent.Contains(p.Key) && offers.ContainsKey(p.Key))?.Key ?? key;
+        if (D.Kind == "cards" && !offers.ContainsKey(key) && _items.Find(p => p.Key == key) is { Zone: "stone", Side: 1 } stone)
+            key = _items.Find(p => p.Zone == "stone" && p.Side == 1 && p.Name == stone.Name && D.Pay?.Spent.Contains(p.Key) != true && offers.ContainsKey(p.Key))?.Key ?? key;
         var card = _shown.TryGetValue(key, out var seen) ? seen.Key : key;
         if (seen is not null) Look(seen);
         if (offers.TryGetValue(card, out var options)) Card(card, options, at);
