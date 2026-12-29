@@ -112,6 +112,7 @@ public partial class DuelScreen : Screen
     public override void _ExitTree()
     {
         if (!IsQueuedForDeletion()) return;
+        Sound.Leave();
         Omnigrave.Play.Got -= Got;
         Omnigrave.Play.Online -= Online;
         Settings.Changed -= Changed;
@@ -144,6 +145,7 @@ public partial class DuelScreen : Screen
         Table.Held += Hold;
         Table.Missed += () => { if (Focus is not null) CloseFocus(); };
         Table.Dropped = (k, s, at) => { var taken = Rules.Drop(k, s, at); if (taken) Laid = (k, s); Change(); return taken; };
+        Sound.Enter(Settings.Arena);
         Table.Turned += () => _turned?.Invoke();
         _tableFor = "";
         Seat();
@@ -247,6 +249,8 @@ public partial class DuelScreen : Screen
             laid.Fresh = before is null;
             if (before is not null && Settings.Motion) _takes = Rules.Takes(news, laid) / (float)Settings.Speed;
             Table.Drops = Rules.Drops();
+            Dress(laid);
+            DuelSounds.Heard(Game, news, Me, k => Table.Across(k), laid.Blows.Count > 0);
             Table.Lay(laid);
             _marked = true;
         }
@@ -274,8 +278,8 @@ public partial class DuelScreen : Screen
     void End(J b, List<J> rest)
     {
         if (rest.Count > 0) { Note(rest); Rules.News(rest); }
-        Over = b; _prompt = null; Focus = null;
-        if (Table is not null) { Table.Over = true; var won = b["winner"].None ? 0 : b["winner"].Int == Me ? 1 : -1; if (won != 0) Table.Effects.Play(new Fx(won > 0 ? "win" : "lose", Side: won), null, null); }
+        Over = b; _prompt = null; Focus = null; _left[0] = _left[1] = null; _runs[0] = _runs[1] = false;
+        if (Table is not null) { Table.Over = true; var won = !b["winner"].IsNumber ? 0 : b["winner"].Int == Me ? 1 : -1; if (won != 0) Sound.Play(won > 0 || Watching ? "win" : "lose", after: .4); if (won != 0) Table.Effects.Play(new Fx(won > 0 ? "win" : "lose", Side: won), null, null); }
         Change();
     }
 
@@ -357,7 +361,20 @@ public partial class DuelScreen : Screen
         var laid = Rules.Lay(Board, null, []);
         laid.Fresh = fresh || was != _tableFor;
         Table.Drops = Rules.Drops();
+        Dress(laid);
         Table.Lay(laid);
+    }
+
+    // A deck may have a card back of its own.
+    void Dress(Laid laid)
+    {
+        if (!_state["seats"].Any(s => s["back"].IsText)) return;
+        for (var i = 0; i < laid.Pieces.Count; i++)
+        {
+            var p = laid.Pieces[i];
+            var seat = p.Side > 0 ? Me : 1 - Me;
+            if (p.Back == "" && _state["seats"].FirstOrDefault(s => s["seat"].Int == seat)["back"] is { IsText: true } back) laid.Pieces[i] = p with { Back = "/content/backs/" + Api.Part(back.Str) };
+        }
     }
 
     public override void _Process(double delta)
@@ -373,6 +390,7 @@ public partial class DuelScreen : Screen
                 if (hold is not null && hold() is var ms and > 0) _held = now + ms;
             }
         }
+        Tick();
         if (_marks && !_dirty && Rules is not null) Put(false);
         _marks = false;
         if (!_dirty) return;
