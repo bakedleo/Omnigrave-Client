@@ -28,7 +28,7 @@ public partial class DuelScreen
         var r = Area();
         void Put()
         {
-            var most = r.Size * new Vector2(phone ? 1 : .92f, phone ? .7f : .82f);
+            var most = r.Size * new Vector2(phone ? 1 : .92f, _form == "low" ? .86f : phone ? .7f : .82f);
             var want = p.GetCombinedMinimumSize();
             var size = new Vector2(phone ? r.Size.X : Math.Min(Math.Max(Math.Max(width, want.X), 340), most.X), Math.Min(want.Y, most.Y));
             p.Size = size;
@@ -87,7 +87,7 @@ public partial class DuelScreen
     }
 
     /// <summary>The window for answers that are cards off the table. `more` stands above the cards, such as a name search.</summary>
-    public Control Choose(string title, string about, List<Choice> cards, List<Option> loose, bool cancel, Control? more = null, float tall = 128)
+    public Control Choose(string title, string about, List<Choice> cards, List<Option> loose, bool cancel, Control? more = null, float tall = 128, string no = "Cancel")
     {
         var p = Prompt!;
         Control body = Cards(cards.Select(c =>
@@ -99,7 +99,7 @@ public partial class DuelScreen
         var foot = Ui.Row(6, Ui.Space());
         foreach (var o in loose) foot.AddChild(Ui.Button(TitleCase(o.Label), () => Choose(o)));
         if (p.Many) foot.AddChild(Ui.Button("OK", () => Send(), primary: true).Do(b => b.Disabled = Picks.Count < p.Min));
-        if (cancel) foot.AddChild(Ui.Button("Cancel", () => Send()));
+        if (cancel) foot.AddChild(Ui.Button(no, () => Send()));
         var w = Floating(title, body, foot.GetChildCount() > 1 ? foot : null, 340, p.Many ? Ui.Text($"{Picks.Count} / {p.Max}", Look.Gold, 13, 700) : null, about == "" ? null : Ui.Text(about, Look.Muted, 12),
             Ui.IconButton(_tucked ? "up" : "down", _tucked ? "Show" : "Hide", () => { _tucked = !_tucked; Change(); }, Step.Small, "Ghost"));
         // Tucked away, the table can be looked at.
@@ -108,12 +108,12 @@ public partial class DuelScreen
     }
     bool _tucked;
 
-    /// <summary>The window of a pile: its cards newest first, in a chosen order.</summary>
-    public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look)
+    /// <summary>The window of a pile: its cards newest first, in a chosen order. `foot`: the answers of a question about them.</summary>
+    public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look, Control? foot = null)
     {
         var tall = _form is "tall" or "low" ? 118f : 142f;
         var body = Cards(cards.Select((c, i) => ChoiceCard(c.Image, c.Face, c.Name, "", tall, 0, c.Picked, c.Ready, () => pick(c.Key, GetGlobalMousePosition()), () => look(i))), tall);
-        return Floating(title, body, null, 340, Ui.Text(cards.Count.ToString(), Look.Gold, 13, 700), sorts.Count == 0 ? null : Ui.Select(sorts.Select(s => (s.Id, s.Name)), sort, resort).Do(s => { s.SizeFlagsHorizontal = SizeFlags.Fill; s.CustomMinimumSize = new(104, 28); }),
+        return Floating(title, body, foot, 340, Ui.Text(cards.Count.ToString(), Look.Gold, 13, 700), sorts.Count == 0 ? null : Ui.Select(sorts.Select(s => (s.Id, s.Name)), sort, resort).Do(s => { s.SizeFlagsHorizontal = SizeFlags.Fill; s.CustomMinimumSize = new(104, 28); }),
             Ui.IconButton("x", "Close", () => { Pile = null; Change(); }, Step.Small, "Ghost"));
     }
 

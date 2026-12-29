@@ -8,7 +8,10 @@ public static class FowPanels
     static Button Small(string text, Action press, bool primary = false) => Wrap(Ui.Button(text, press, primary: primary, size: Step.Small));
     static Button Wrap(Button b)
     {
+        // Outside the tree it knows its look only when told.
+        b.Theme = Look.Sheet;
         b.CustomMinimumSize = new(Math.Min(130, b.GetCombinedMinimumSize().X), b.CustomMinimumSize.Y);
+        b.Theme = null;
         b.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         return b.Grow();
     }
@@ -53,7 +56,7 @@ public static class FowPanels
             {
                 var (o, c) = (moves[i].Option, moves[i].Card!);
                 var host = b.Field.Find(h => h.Key == c.Added);
-                all.Add(Ui.Item(Ui.Col(0, Ui.Text($"{i + 1}. {c.Name}", null, 13, 600, true), Ui.Text((c.Controller == d.Me ? "Yours" : "Opponent's") + (host is null ? "" : " · on " + host.Name), Look.Muted, 11, 500, true)), () => d.Choose(o)));
+                all.Add(Ui.Item(Ui.Col(0, Ui.Text($"{i + 1}. {c.Name}", null, 13, 600, true), Ui.Text((c.Controller == d.Me ? "Yours" : "Opponent's") + (host is null ? "" : " · on " + host.Name), Look.Muted, 11, 500, true)).Do(x => x.SizeFlagsVertical = Control.SizeFlags.ShrinkCenter), () => d.Choose(o)).Do(x => x.ThemeTypeVariation = ""));
             }
         }
         if (!d.Asked) return all;
@@ -89,7 +92,7 @@ public static class FowPanels
         var short_ = d.Board is { Battle: not null, Chase.Count: 0 } ? null : d.Shortcut;
         var stops = d.Stops;
         if (short_ is null && stops.Count == 0) return null;
-        var row = Ui.Row(6);
+        var row = Ui.Flow(6).Grow();
         if (short_ is not null) row.AddChild(Small(short_, d.Advance, true));
         if (stops.Count > 0)
         {

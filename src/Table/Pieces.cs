@@ -32,7 +32,7 @@ public sealed record Piece(string Key, string Zone, int Side)
     public bool Engraved { get; init; }
     /// <summary>A pile's cards. It gets as high as that.</summary>
     public int Count { get; init; } = 1;
-    /// <summary>Lies under this card.</summary>
+    /// <summary>Lies under this card. Where it has to lie apart, a line ties it to that card.</summary>
     public string? Host { get; init; }
     /// <summary>It can be used now.</summary>
     public bool Ready { get; init; }
@@ -44,6 +44,8 @@ public sealed record Piece(string Key, string Zone, int Side)
     public bool Defending { get; init; }
     /// <summary>Its numbers on the chain.</summary>
     public IReadOnlyList<int> Steps { get; init; } = [];
+    /// <summary>The cards it aims at from the chain, by key: an arrow goes to each.</summary>
+    public IReadOnlyList<string> Links { get; init; } = [];
     /// <summary>Counters and the like, on the card: "3 Counters". Short.</summary>
     public IReadOnlyList<string> Marks { get; init; } = [];
     /// <summary>How the attack would end: words over the card, and whether they are good (1), bad (-1) or neither.</summary>

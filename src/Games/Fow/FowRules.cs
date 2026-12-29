@@ -260,7 +260,7 @@ public sealed class FowRules : DuelGame
         List<Option> own = Prompt!.Options;
         var tall = App.Phone ? 128 : Math.Clamp(App.It.Size.Y * .22f, 128, 230);
         return Duel.Choose(secret.Count > 0 ? "Choose from Your Hand" : D.Title, "", [.. cards.Select(x => new Choice(own.Find(o => o.Id == x.Option?.Id) ?? new(-1, "", "", ""),
-            Picture(x.Card), x.Card.Name, "", Look: x.Card.Key))], [.. own.Where(o => o.Target == "" && o.Kind != "card")], D.CanDecline, tall: tall);
+            Picture(x.Card), x.Card.Name, "", Look: x.Card.Key))], [.. own.Where(o => o.Target == "" && o.Kind != "card")], D.CanDecline, tall: tall, no: "Decline");
     }
     string Picture(FowSeen c) => D.Cards.Get(c.Id)?.Image is { Length: > 0 } i ? DeckArt.CardPath("fow", i, App.Phone ? "small" : "full") : "";
 
@@ -282,7 +282,23 @@ public sealed class FowRules : DuelGame
         var owner = Duel.Watching ? Duel.SeatName(open.Seat) + " ·" : open.Seat == Me ? "Your" : "Opponent's";
         var title = b.Of(open.Seat).Areas.Find(a => a.Zone == open.Pile)?.Title ?? open.Pile switch { "Grave" => "Graveyard", "Stone deck" => "Stone Deck", var p => p };
         return Duel.PileWindow($"{owner} {title}", [.. cards.Select(c => (c.Key, "", c.Name, c.Key != "" && offers.ContainsKey(c.Key), picked.Contains(c.Key), (Func<Control>?)(() => new FowFace(D.Cards, c with { Rested = false }, App.Phone ? 118 : 142) { Count = many is not null && many[c.Id] > 1 ? "×" + many[c.Id] : "" })))],
-            names, sort, s => { _sorts[open.Pile] = s; Duel.Change(); }, (key, at) => { if (offers.TryGetValue(key, out var o)) Card(key, o, at); Duel.Change(); }, i => Look(cards[i]));
+            names, sort, s => { _sorts[open.Pile] = s; Duel.Change(); }, (key, at) => { if (offers.TryGetValue(key, out var o)) Card(key, o, at); Duel.Change(); }, i => Look(cards[i]), PileFoot(open, cards));
+    }
+    /// <summary>Under a pile: the question about its cards, which the window covers on a phone, and its answers without one of them.</summary>
+    Control? PileFoot(OpenPile open, List<FowSeen> cards)
+    {
+        var asks = D.Asked && !D.Passing && D.Kind != "main" && D.Offers() is { } offers && cards.Any(c => c.Key != "" && offers.ContainsKey(c.Key));
+        var row = Ui.Row(6, asks && Duel.Form == "tall" ? Ui.Lines(D.Title, Omnigrave.Look.Gold, 13, 600).Grow() : Ui.Space());
+        if (asks)
+        {
+            if (D.Many) { row.AddChild(Ui.Text($"{D.Picks.Count} / {D.Max}", null, 13, 700)); row.AddChild(Ui.Button("OK", D.Confirm, primary: true, size: Step.Small).Do(b => b.Disabled = D.Picks.Count < D.Min)); }
+            if (D.CanDecline) row.AddChild(Ui.Button("Decline", D.Decline, size: Step.Small));
+            if (D.Options.Find(o => o.Kind == "cancel") is { } cancel) row.AddChild(Ui.Button("Cancel", () => D.Choose(cancel), size: Step.Small));
+        }
+        else if (open.Pile == "Stone deck" && open.Seat == Me && D.Call is { } call) row.AddChild(Ui.Button("Call Stone", () => D.Choose(call), primary: true, size: Step.Small));
+        if (row.GetChildCount() > 1) return row;
+        row.Free();
+        return null;
     }
 
     public override bool Close()

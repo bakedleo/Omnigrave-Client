@@ -95,6 +95,7 @@ public partial class TableView : Node3D
         foreach (var c in _cards.Values.Concat(_going)) c.QueueFree();
         _cards.Clear(); _hand.Clear(); _far.Clear(); _going.Clear();
         _held = null; _over = null;
+        _lines = []; if (_drawn is not null) _drawn.Mesh = null;
         Frames();
     }
 
@@ -231,6 +232,7 @@ public partial class TableView : Node3D
         foreach (var (c, b, y) in numbered) c.Fit = Math.Clamp(numbered.Where(o => o.Card != c && Math.Abs(o.Y - y) < .2f).Select(o => Math.Abs(o.B.X - b.X) * 1.9f / (o.Card.Breadth + c.Breadth + .001f)).DefaultIfEmpty(1).Min(), .55f, 1);
         Names(next);
         Mats(next);
+        Lines(next);
         Frames();
         if (!next.Fresh)
         {
@@ -454,6 +456,7 @@ public partial class TableView : Node3D
             g.QueueFree();
             _stir = 2;
         }
+        Draws();
         Effects.Tick((float)delta);
         if (_stir > 0 || _held is not null) { _stir--; Shades(); }
     }
