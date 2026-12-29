@@ -13,7 +13,7 @@ public partial class Home : Screen
     Form _form;
     /// <summary>The home on show: when one game follows another, the old one leaves after the new one came.</summary>
     static Home? _now;
-    List<MyDeck> _decks = [];
+    List<J> _decks = [];
     string _deck = "";
     (float Ratio, float Round) _shape = (.716f, 0);
     readonly List<Splits> _splits = [];
@@ -22,6 +22,8 @@ public partial class Home : Screen
     DeckStrip? _strip;
     ScrollContainer? _page;
     double _sinceDuels, _sinceDecks;
+    /// <summary>The server did not answer, and nothing is known from before.</summary>
+    bool _failed;
 
     static Form FormNow => App.It.Size.Y < 500 && App.It.Size.X >= 600 ? Form.Low : App.It.Size.X < 900 ? Form.Page : Form.Wide;
     /// <summary>How much of the scene stays free under the title bar, as the picture behind is cut.</summary>
@@ -30,7 +32,7 @@ public partial class Home : Screen
     string DeckKey => Game + ".home.deck";
     bool Imports => GameInfo["import"]["fixed"].Bool;
 
-    public override void _Ready() => App.It.Resized += Fit;
+    public override void _EnterTree() => App.It.Resized += Fit;
     public override void _ExitTree() { App.It.Resized -= Fit; if (_now == this) Friends.Beside = false; }
 
     void Fit()
@@ -50,7 +52,7 @@ public partial class Home : Screen
         _strip = null;
         if (Settings.More.GetValueOrDefault("last.game") != Game) { Settings.More["last.game"] = Game; Settings.Save(); }
         _deck = Settings.More.GetValueOrDefault(DeckKey, "");
-        _decks = MyDecks.Of(Game);
+        _decks = DeckBook.Of(Game);
 
         _hero = new Control { MouseFilter = MouseFilterEnum.Ignore };
         _shelf = new PanelContainer(); _recent = new PanelContainer(); _week = new PanelContainer();
@@ -93,14 +95,14 @@ public partial class Home : Screen
             var shape = await HomeData.Shape(Game);
             if (!IsInstanceValid(this)) return;
             if (shape != _shape) { _shape = shape; Hero(); Shelf(); }
-            var (decks, duels) = (HomeBook.Load(), HomeData.Load(Game));
+            var (decks, duels) = (HomeData.Decks(), HomeData.Load(Game));
             var news = await decks;
             if (!IsInstanceValid(this)) return;
-            if (news || _shelf!.HasMeta("empty")) { _decks = MyDecks.Of(Game); Hero(); Shelf(); }
+            if (news || _shelf!.HasMeta("empty")) { _decks = DeckBook.Of(Game); Hero(); Shelf(); }
             var more = await duels;
             if (IsInstanceValid(this) && (more || _recent!.HasMeta("empty"))) { Hero(); Shelf(); Recent(); Week(); }
         }
-        catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
+        catch (ApiError e) { if (!IsInstanceValid(this)) return; _failed = true; Recent(); App.Say(e.Message, true); }
     }
 
     public override void _Process(double delta)
@@ -108,7 +110,7 @@ public partial class Home : Screen
         _sinceDuels += delta; _sinceDecks += delta;
         if (_sinceDuels < 15) return;
         _sinceDuels = 0;
-        var decks = _sinceDecks > 60;
+        var decks = _sinceDecks > 60 || !DeckBook.Known;
         if (decks) _sinceDecks = 0;
         Again(decks);
     }
@@ -119,9 +121,9 @@ public partial class Home : Screen
         try
         {
             var more = await HomeData.Load(Game);
-            var news = decks && await HomeBook.Load();
+            var news = decks && await HomeData.Decks();
             if (!IsInstanceValid(this) || _strip is { Busy: true } || !more && !news) return;
-            _decks = MyDecks.Of(Game);
+            _decks = DeckBook.Of(Game);
             Hero(); Shelf();
             if (more) { Recent(); Week(); }
         }
@@ -129,14 +131,14 @@ public partial class Home : Screen
     }
 
     // ---- the chosen deck ----
-    MyDeck? Chosen => _decks.Find(d => d.Id == _deck) ?? _decks.FirstOrDefault();
+    J Chosen => _decks.Find(d => d["id"].Str == _deck) is { None: false } d ? d : _decks.FirstOrDefault();
 
-    void Choose(MyDeck deck)
+    void Choose(J deck)
     {
-        _deck = deck.Id;
+        _deck = deck["id"].Str;
         Settings.More[DeckKey] = _deck;
         Settings.Save();
-        foreach (var t in _strip!.Decks) t.Chosen = t.Deck.Id == _deck;
+        foreach (var t in _strip!.Decks) t.Chosen = t.Deck["id"].Str == _deck;
         Hero();
     }
 
@@ -147,7 +149,7 @@ public partial class Home : Screen
         var tall = _form == Form.Low ? 78 : Open * .62f;
         var wide = tall * _shape.Ratio;
         var size = Mathf.Clamp(App.It.Size.X * .02f, 26, 40);
-        var name = Ui.Title(deck is null ? GameInfo["name"].Str : deck.Name, (int)size);
+        var name = Ui.Title(deck.None ? GameInfo["name"].Str : deck["name"].Str, (int)size);
         if (_form == Form.Low) name.ClipText = true; else { name.AutowrapMode = TextServer.AutowrapMode.WordSmart; name.MaxLinesVisible = 2; }
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         name.AddThemeConstantOverride("line_spacing", -2);
@@ -155,20 +157,20 @@ public partial class Home : Screen
         var named = Ui.Col(6, name);
         named.Alignment = BoxContainer.AlignmentMode.End;
         named.MouseFilter = MouseFilterEnum.Ignore;
-        if (deck is not null)
+        if (!deck.None)
         {
-            var facts = Ui.Row(12, Ui.Text(HomeData.Format(Game, deck.Format), null, 15));
+            var facts = Ui.Row(12, Ui.Text(HomeData.Format(Game, deck["format"].Str), null, 15));
             if (HomeData.Of(Game, deck) is { } t) facts.With(HomeParts.Diamond(), Ui.Text(t.Percent, t.Rate is null ? null : t.Ink, 17, 700), HomeParts.Diamond(), Ui.Text(t.ToString(), null, 15));
             named.AddChild(HomeParts.Plate(facts, 10, 3));
         }
         var row = Ui.Row(22);
         row.MouseFilter = MouseFilterEnum.Ignore;
-        if (deck is not null)
+        if (!deck.None)
         {
             var face = new DeckFace(Game, deck, 2) { Round = _shape.Round };
-            var cover = new Button { CustomMinimumSize = new(wide, tall), SizeFlagsVertical = SizeFlags.ShrinkEnd, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = deck.Name, AccessibilityName = deck.Name };
+            var cover = new Button { CustomMinimumSize = new(wide, tall), SizeFlagsVertical = SizeFlags.ShrinkEnd, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = deck["name"].Str, AccessibilityName = deck["name"].Str };
             foreach (var s in new[] { "normal", "hover", "pressed" }) cover.AddThemeStyleboxOverride(s, new StyleBoxEmpty());
-            cover.Pressed += () => Route.Go($"/{Game}/deck/{deck.Id}");
+            cover.Pressed += () => Route.Go($"/{Game}/deck/{deck["id"].Str}");
             face.Size = new(wide, tall);
             cover.AddChild(face);
             if (!App.Touch)
@@ -208,25 +210,25 @@ public partial class Home : Screen
     void Shelf()
     {
         var held = (_strip?.GetParent() as ScrollContainer)?.ScrollHorizontal ?? 0;
-        var chosen = Chosen?.Id ?? "";
+        var chosen = Chosen["id"].Str;
         if (chosen != "" && _deck != chosen && _deck == "") { _deck = chosen; Settings.More[DeckKey] = chosen; Settings.Save(); }
-        _strip = new DeckStrip(_shape.Ratio, App.Upright ? 14 : 18, App.Upright || _form == Form.Low ? 92 : 118, ids => App.Try(async () => { await HomeBook.Arrange(Game, ids); if (IsInstanceValid(this)) _decks = MyDecks.Of(Game); }));
+        _strip = new DeckStrip(_shape.Ratio, App.Upright ? 14 : 18, App.Upright || _form == Form.Low ? 92 : 118, ids => App.Try(async () => { await DeckBook.Arrange(Game, ids); if (IsInstanceValid(this)) _decks = DeckBook.Of(Game); }));
         var add = new DashButton(Imports ? "Import Deck" : "New Deck", Imports ? "up" : "plus");
         add.Pressed += () => Route.Go(Imports ? $"/{Game}/decks/import" : $"/{Game}/deck");
         _strip.Put(add);
         var strip = _strip;
         foreach (var d in _decks)
         {
-            var t = new DeckTile(Game, d, _shape, HomeData.Of(Game, d)) { Chosen = d.Id == chosen };
+            var t = new DeckTile(Game, d, _shape, HomeData.Of(Game, d)) { Chosen = d["id"].Str == chosen };
             t.Pressed += () => { if (!strip.Dragged) Choose(d); };
-            t.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left }) Route.Go($"/{Game}/deck/{d.Id}"); };
+            t.GuiInput += e => { if (e is InputEventMouseButton { DoubleClick: true, ButtonIndex: MouseButton.Left }) Route.Go($"/{Game}/deck/{d["id"].Str}"); };
             _strip.Put(t);
         }
         var scroll = Ui.Scroll(_strip, sideways: true);
         if (App.Touch) scroll.HorizontalScrollMode = ScrollContainer.ScrollMode.ShowNever;
         var y = Short ? 6 : 10;
-        Into(_shelf!, "Decks", Ui.Pad(scroll, 16, Short ? 0 : 4, 16, y), Ui.Button(MyDecks.Loaded ? $"All {_decks.Count}" : "All", () => Route.Go($"/{Game}/decks"), size: Step.Small));
-        if (MyDecks.Loaded) _shelf!.RemoveMeta("empty"); else _shelf!.SetMeta("empty", true);
+        Into(_shelf!, "Decks", Ui.Pad(scroll, 16, Short ? 0 : 4, 16, y), Ui.Button(DeckBook.Known ? $"All {_decks.Count}" : "All", () => Route.Go($"/{Game}/decks"), size: Step.Small));
+        if (DeckBook.Known) _shelf!.RemoveMeta("empty"); else _shelf!.SetMeta("empty", true);
         if (held > 0) Later(() => scroll.ScrollHorizontal = held);
     }
 
@@ -237,7 +239,7 @@ public partial class Home : Screen
         var duels = HomeData.Duels(Game);
         if (duels is null) _recent!.SetMeta("empty", true); else _recent!.RemoveMeta("empty");
         Control body;
-        if (duels is not { Count: > 0 }) body = HomeParts.None(duels is null ? "Loading" : "No duels yet");
+        if (duels is not { Count: > 0 }) body = HomeParts.None(duels is null ? _failed ? "Duels unavailable" : "Loading" : "No duels yet");
         else
         {
             var list = Ui.Col(0);
@@ -262,13 +264,14 @@ public partial class Home : Screen
         var w = new DuelWeek(duels ?? []);
         var facts = new FactGrid();
         void Fact(string name, string value, Color? ink = null) => facts.AddChild(Ui.Row(12, Ui.Muted(name), Ui.Text(value, ink, 13, 700, cut: true).Do(l => l.HorizontalAlignment = HorizontalAlignment.Right)));
-        Fact("Duels", w.Duels.Count.ToString());
+        var none = duels is null;
+        Fact("Duels", none ? "–" : w.Duels.Count.ToString());
         Fact("Win Rate", w.All.Percent, w.All.Ink);
         Fact("Best Deck", w.Best ?? "–");
-        Fact("Vs Bots", w.Bots.ToString());
-        Fact("Vs Players", w.Players.ToString());
-        Fact("Going First", w.First.ToString());
-        Fact("Going Second", w.Second.ToString());
+        Fact("Vs Bots", none ? "–" : w.Bots.ToString());
+        Fact("Vs Players", none ? "–" : w.Players.ToString());
+        Fact("Going First", none ? "–" : w.First.ToString());
+        Fact("Going Second", none ? "–" : w.Second.ToString());
         Fact("Average Length", w.Minutes is { } m ? m + " min" : "–");
         var all = Ui.Pad(Ui.Col(Short ? 10 : 16, facts, Ui.Col(6, Ui.Caps("Last 7 Days"), new WeekBars(w.Days, false).High(Short ? 74 : 96))), 16, Short ? 8 : 12);
         if (_form == Form.Page && App.Upright) { Into(_week!, "This Week", all); return; }

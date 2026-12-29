@@ -82,9 +82,9 @@ public static class HomeData
     }
 
     /// <summary>The record of one deck over all loaded duels. Null when it was never played.</summary>
-    public static Tally? Of(string game, MyDeck deck)
+    public static Tally? Of(string game, J deck)
     {
-        string id = deck.Id, name = deck.Name;
+        string id = deck["id"].Str, name = deck["name"].Str;
         var list = Duels(game)?.Where(r => r.DeckId != "" ? r.DeckId == id : r.Deck == name).ToList();
         return list is { Count: > 0 } ? new Tally(list) : null;
     }
@@ -106,21 +106,13 @@ public static class HomeData
     /// <summary>The shape of a game's cards: width over height, and the round of the corners as a share of the width.</summary>
     public static async Task<(float Ratio, float Round)> Shape(string game)
     {
-        try
-        {
-            var card = (await Content.Json(game, "client/skin.json"))["card"];
-            return card["height"].F > 0 ? (card["width"].F / card["height"].F, card["radius"].F) : (.716f, 0);
-        }
-        catch (ApiError) { return (.716f, 0); }
+        await CardShape.Load(game);
+        var s = CardShape.Of(game);
+        return (1 / s.Tall, s.Round);
     }
-}
 
-/// <summary>What the first pages need of the player's decks beyond the shared store.</summary>
-static class HomeBook
-{
     static int _seen;
-    static HomeBook() => MyDecks.Changed += () => _seen++;
-    /// <summary>Looks for changes. True when something is new.</summary>
-    public static async Task<bool> Load() { var was = _seen; await MyDecks.Load(); return was != _seen; }
-    public static async Task Arrange(string game, List<string> ids) { await Api.Put("/decks/order/" + Api.Part(game), new Body { ["ids"] = ids }); await MyDecks.Load(); }
+    static HomeData() => DeckBook.Changed += () => _seen++;
+    /// <summary>Looks whether decks changed, here or elsewhere. True when something is new.</summary>
+    public static async Task<bool> Decks() { var was = _seen; await DeckBook.Load(); return was != _seen; }
 }

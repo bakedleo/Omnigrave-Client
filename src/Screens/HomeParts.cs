@@ -34,7 +34,7 @@ static class HomeParts
     }
 
     /// <summary>What a panel says while it has nothing to show.</summary>
-    public static Control None(string text) => Ui.Pad(Ui.Text(text, Look.Dim).Do(l => l.VerticalAlignment = VerticalAlignment.Top), 16, 14);
+    public static Control None(string text) => Ui.Pad(Ui.Text(text, Look.Dim).Do(l => l.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin), 16, 14);
 
     /// <summary>A main button with its icon right beside the word, both in the middle.</summary>
     public static Button Open(string text, string icon, Action press)
@@ -71,8 +71,7 @@ static class HomeParts
 /// <summary>A deck's cover in the shape of the game's cards, as the top of a small pile.</summary>
 public partial class DeckFace : Control
 {
-    static Shader? _cut;
-    readonly CardArt _art = new("") { StretchMode = TextureRect.StretchModeEnum.Scale };
+    readonly DeckArt _art = null!;
     readonly int _sheets;
     bool _chosen;
     public float Round;
@@ -80,25 +79,16 @@ public partial class DeckFace : Control
 
     public DeckFace() { }
     /// <summary>`sheets` is how many cards show under the cover.</summary>
-    public DeckFace(string game, MyDeck deck, int sheets = 1, string size = "full")
+    public DeckFace(string game, J deck, int sheets = 1, string size = "full")
     {
         _sheets = sheets;
         MouseFilter = MouseFilterEnum.Ignore;
-        _cut ??= new Shader { Code = "shader_type canvas_item; uniform float corner; uniform float tall = 1.4; void fragment() { vec2 p = vec2(UV.x, UV.y * tall), half_ = vec2(.5, tall * .5); vec2 q = abs(p - half_) - half_ + corner; float d = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - corner; COLOR.a *= clamp(.5 - d / fwidth(p.x), 0., 1.); }" };
-        _art.Material = new ShaderMaterial { Shader = _cut };
-        AddChild(_art);
-        _art.Show(deck.Cover == "" ? "" : $"/content/art/{game}/{size}/{Api.Part(deck.Cover)}");
+        AddChild(_art = new DeckArt(game, deck, size));
         _art.Draw += QueueRedraw;
         Resized += Fit;
     }
     public override void _Ready() => Fit();
-
-    public void Fit()
-    {
-        _art.Size = Size;
-        if (_art.Material is ShaderMaterial m) { m.SetShaderParameter("corner", Round); m.SetShaderParameter("tall", Size.X > 0 ? Size.Y / Size.X : 1.4f); }
-        QueueRedraw();
-    }
+    void Fit() { if (_art is null) return; _art.Size = Size; QueueRedraw(); }
 
     static StyleBoxFlat Sheet(Color fill, float round) => new() { BgColor = fill, CornerRadiusTopLeft = (int)round, CornerRadiusTopRight = (int)round, CornerRadiusBottomLeft = (int)round, CornerRadiusBottomRight = (int)round, CornerDetail = 6 };
 
@@ -107,7 +97,7 @@ public partial class DeckFace : Control
         var round = Round * Size.X;
         var all = new Rect2(Vector2.Zero, Size);
         var under = Sheet(Look.Pn2, round);
-        under.ShadowColor = _chosen ? Look.Gold.A(.4f) : Colors.Black.A(.45f); under.ShadowSize = _chosen ? 14 : 10 + 4 * _sheets; under.ShadowOffset = _chosen ? Vector2.Zero : new(0, 6);
+        under.ShadowColor = _chosen ? Look.Gold.A(.4f) : Colors.Black.A(Look.Light ? .22f : .45f); under.ShadowSize = _chosen ? 14 : 10 + 4 * _sheets; under.ShadowOffset = _chosen ? Vector2.Zero : new(0, 6);
         DrawStyleBox(under, all);
         if (_chosen) DrawStyleBox(Sheet(Look.Gold, round + 2), all.Grow(2));
         else for (var i = _sheets; i > 0; i--)
@@ -116,7 +106,7 @@ public partial class DeckFace : Control
             DrawStyleBox(Sheet(i == 1 ? Look.Line2 : Look.Metal2, round), at.Grow(.5f));
             DrawStyleBox(Sheet(Look.Pn2, round), new(at.Position - Vector2.One, at.Size));
         }
-        if (_art.Texture is not null) return;
+        if (_art?.Texture is not null) return;
         DrawStyleBox(Sheet(Look.Bg1, round), all);
         var icon = Look.Icon("deck", 28);
         DrawTexture(icon, (Size - icon.GetSize()) / 2, Look.Dim);
@@ -128,7 +118,7 @@ public partial class DeckTile : BaseButton
 {
     /// <summary>What stands under the cover takes this much.</summary>
     public const float Words = 62;
-    public readonly MyDeck Deck = null!;
+    public readonly J Deck;
     readonly DeckFace _face = null!;
     readonly Label _name = null!, _format = null!, _record = null!;
     readonly float _shape;
@@ -137,15 +127,15 @@ public partial class DeckTile : BaseButton
 
     public DeckTile() { }
     /// <summary>`shape` is the ratio and the round corner of the game's cards.</summary>
-    public DeckTile(string game, MyDeck deck, (float Ratio, float Round) shape, Tally? record, bool dash = false)
+    public DeckTile(string game, J deck, (float Ratio, float Round) shape, Tally? record, bool dash = false)
     {
         Deck = deck; _shape = shape.Ratio;
-        MouseDefaultCursorShape = CursorShape.PointingHand; FocusMode = FocusModeEnum.All; TooltipText = deck.Name; AccessibilityName = deck.Name;
+        MouseDefaultCursorShape = CursorShape.PointingHand; FocusMode = FocusModeEnum.All; TooltipText = deck["name"].Str; AccessibilityName = deck["name"].Str;
         _face = new DeckFace(game, deck) { Round = shape.Round };
-        _name = Ui.Lines(deck.Name, null, 13, 700);
+        _name = Ui.Lines(deck["name"].Str, null, 13, 700);
         _name.AutowrapMode = TextServer.AutowrapMode.WordSmart; _name.MaxLinesVisible = 2; _name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; _name.VerticalAlignment = VerticalAlignment.Top;
         _name.AddThemeConstantOverride("line_spacing", 0);
-        _format = Ui.Text(HomeData.Format(game, deck.Format), Look.Muted, 12, 500, cut: true);
+        _format = Ui.Text(HomeData.Format(game, deck["format"].Str), Look.Muted, 12, 500, cut: true);
         _record = Ui.Text(record?.ToString() ?? (dash ? "–" : ""), Look.Muted, 12);
         this.With(_face, _name, _format, _record);
         Resized += Fit;
@@ -245,8 +235,8 @@ public partial class DeckStrip : Container
         }
     }
 
-    static bool Same(DeckTile a, DeckTile b) => a.Deck.Source == "" == (b.Deck.Source == "");
-    List<string> Ids() => Decks.Select(d => d.Deck.Id).ToList();
+    static bool Same(DeckTile a, DeckTile b) => a.Deck["syncedFrom"].None == b.Deck["syncedFrom"].None;
+    List<string> Ids() => Decks.Select(d => d.Deck["id"].Str).ToList();
     void Shift(DeckTile t, DeckTile onto) { var at = _tiles.IndexOf(onto); _tiles.Remove(t); _tiles.Insert(at, t); QueueSort(); }
 
     void Begin()

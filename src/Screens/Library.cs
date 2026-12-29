@@ -17,7 +17,7 @@ public partial class Library : Screen
     static bool Narrow => App.It.Size.X < 800;
     float Side => Narrow ? 12 : 20;
 
-    public override void _Ready() => App.It.Resized += Fit;
+    public override void _EnterTree() => App.It.Resized += Fit;
     public override void _ExitTree() => App.It.Resized -= Fit;
     void Fit() { if (_soon || _page is null) return; _soon = true; GetTree().CreateTimer(.08).Timeout += () => { if (!IsInstanceValid(this)) return; _soon = false; Lay(); }; }
 
@@ -39,10 +39,15 @@ public partial class Library : Screen
         if (!IsInstanceValid(this) || _of != game) return;
         var news = shape != _shape;
         _shape = shape;
-        var (decks, duels) = (HomeBook.Load(), HomeData.Load(game));
-        try { news |= await decks; } catch (ApiError) { news = _noDecks = true; }
-        try { news |= await duels; } catch (ApiError) { news = _noDuels = true; }
-        if (news && IsInstanceValid(this) && _of == game) Lay();
+        var (decks, duels) = (HomeData.Decks(), HomeData.Load(game));
+        var (was, had) = (_noDecks, _noDuels);
+        try { news |= await decks; _noDecks = false; } catch (ApiError) { _noDecks = !DeckBook.Known; }
+        try { news |= await duels; _noDuels = false; } catch (ApiError) { _noDuels = HomeData.Duels(game) is null; }
+        news |= was != _noDecks || had != _noDuels;
+        if (!IsInstanceValid(this) || _of != game) return;
+        if (news) Lay();
+        // Without an answer it looks again by itself.
+        if (_noDecks || _noDuels) GetTree().CreateTimer(15).Timeout += () => { if (IsInstanceValid(this) && IsInsideTree() && _of == game) News(game); };
     }
 
     void Lay()
@@ -50,7 +55,7 @@ public partial class Library : Screen
         var at = _page is not null && IsInstanceValid(_page) ? _page.ScrollVertical : 0;
         this.Clear();
         if (_game.None) { AddChild(new CenterContainer().Fill().With(Ui.Muted("No games on the server yet"))); return; }
-        var decks = MyDecks.Of(_of);
+        var decks = DeckBook.Of(_of);
         var duels = HomeData.Duels(_of);
         var week = new DuelWeek(duels ?? []);
         var col = Ui.Col(14, Summary(decks, duels, week), Games(), Shelf(decks));
@@ -69,7 +74,7 @@ public partial class Library : Screen
     static Control Version() => HomeParts.Plate(Ui.Text("App " + App.Version, null, 12), 8, 2, .7f);
 
     // ---- the picked game ----
-    Control Summary(List<MyDeck> decks, List<DuelRecord>? duels, DuelWeek week)
+    Control Summary(List<J> decks, List<DuelRecord>? duels, DuelWeek week)
     {
         var size = App.Upright ? 34 : (int)Mathf.Clamp(App.It.Size.X * .043f, 40, 68);
         if (App.It.Size.Y < 500) size = 34;
@@ -89,7 +94,7 @@ public partial class Library : Screen
             numbers.AddChild(Ui.Pad(Ui.Col(0, Ui.Text(label, Look.Text.A(.9f), App.Upright ? 11 : 13).Lit(), Ui.Text(value, ink, App.Upright ? 20 : 24, 700).Lit()), App.Upright ? 8 : 18, 0).Grow());
         }
         Number("Cards", HomeData.Number(_game["cards"].Int));
-        Number("Decks", MyDecks.Loaded ? HomeData.Number(decks.Count) : "–");
+        Number("Decks", DeckBook.Known ? HomeData.Number(decks.Count) : "–");
         Number("Duels This Week", duels is null ? "–" : HomeData.Number(week.Duels.Count));
         Number("Weekly Win Rate", week.All.Percent, week.All.Rate >= 50 ? Look.Green : null);
         var plate = HomeParts.Plate(numbers, 0, 8);
@@ -118,10 +123,10 @@ public partial class Library : Screen
     }
 
     // ---- decks and duels ----
-    Control Shelf(List<MyDeck> decks)
+    Control Shelf(List<J> decks)
     {
         Control body;
-        if (decks.Count == 0) body = HomeParts.None(_noDecks ? "Decks unavailable" : MyDecks.Loaded ? "No decks yet" : "Loading");
+        if (decks.Count == 0) body = HomeParts.None(_noDecks ? "Decks unavailable" : DeckBook.Known ? "No decks yet" : "Loading");
         else
         {
             var h = App.It.Size.Y;
@@ -130,7 +135,7 @@ public partial class Library : Screen
             foreach (var d in decks.Take(12))
             {
                 var t = new DeckTile(_of, d, _shape, HomeData.Of(_of, d), dash: true).Drags();
-                t.Pressed += () => Route.Go($"/{_of}/deck/{d.Id}");
+                t.Pressed += () => Route.Go($"/{_of}/deck/{d["id"].Str}");
                 shelf.AddChild(t);
             }
             body = Ui.Pad(shelf, App.Upright ? 12 : 16, 10);
