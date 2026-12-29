@@ -62,7 +62,9 @@ public partial class ArenaView : Node3D
             root.Scaling3DScale = q switch { 0 => .6f, 1 => App.Touch ? .75f : .9f, _ => 1 };
             root.PositionalShadowAtlasSize = 0;
         }
-        RenderingServer.DirectionalShadowAtlasSetSize(q switch { 1 => 1024, 2 => 2048, _ => 4096 }, true);
+        RenderingServer.DirectionalShadowAtlasSetSize(q == 3 ? 4096 : 2048, true);
+        // Said here because phones would otherwise get hard, jagged edges.
+        RenderingServer.DirectionalSoftShadowFilterSetQuality(q switch { 1 => RenderingServer.ShadowQuality.SoftLow, 2 => RenderingServer.ShadowQuality.SoftMedium, _ => RenderingServer.ShadowQuality.SoftHigh });
         Air.GlowEnabled = q == 3;
         if (q == 3) { Air.GlowIntensity = .5f; Air.GlowStrength = .9f; Air.GlowHdrThreshold = .85f; Air.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight; }
         _place = Place.Of(Data.Id);
@@ -508,7 +510,7 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         Vector3 at = V(l["at"]), to = V(l["to"]);
         var sun = new DirectionalLight3D
         {
-            ShadowEnabled = true, LightSpecular = 0, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, ShadowBias = .06f, ShadowNormalBias = 1.2f, ShadowBlur = 1.2f,
+            ShadowEnabled = true, LightSpecular = 0, SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly, ShadowBias = .06f, ShadowNormalBias = 1.2f, ShadowBlur = quality > 1 ? 1.2f : 1.7f,
             DirectionalShadowMode = quality > 1 ? DirectionalLight3D.ShadowMode.Parallel4Splits : DirectionalLight3D.ShadowMode.Parallel2Splits, DirectionalShadowMaxDistance = quality > 1 ? 130 : 60,
         };
         root.AddChild(sun);
