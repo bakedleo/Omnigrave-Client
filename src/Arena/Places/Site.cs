@@ -61,19 +61,30 @@ sealed class Site
     /// <summary>All falls as one shape. UV runs across and up, UV2 is the size of each.</summary>
     public MeshInstance3D Falls(ShaderMaterial m)
     {
-        const int A = 12, B = 18;
+        const int A = 12, B = 24;
         var at = new List<Vector3>(); var on = new List<Vector2>(); var size = new List<Vector2>(); var index = new List<int>();
         foreach (var f in Info["falls"])
         {
             float w = f["wide"].F, h = f["high"].F;
             var t = new Transform3D(new Basis(new Vector3(0, 0, 1), f["turn"].F), V(f["at"]));
             var first = at.Count;
+            // How far behind it the rock lies, in rows from the foot to the lip: up there it runs down the rock, then it falls free.
+            var rock = f["rock"].Select(r => r.Floats).ToArray();
+            float Rock(float u, float v)
+            {
+                if (rock.Length == 0) return 0;
+                float y = v * (rock.Length - 1), x = (u + .5f) * (rock[0].Length - 1);
+                int r = Math.Min((int)y, rock.Length - 2), c = Math.Min((int)x, rock[0].Length - 2);
+                return Mathf.Lerp(Mathf.Lerp(rock[r][c], rock[r][c + 1], x - c), Mathf.Lerp(rock[r + 1][c], rock[r + 1][c + 1], x - c), y - r);
+            }
             for (var j = 0; j <= B; j++) for (var i = 0; i <= A; i++)
             {
                 float u = i / (float)A - .5f, v = j / (float)B, k = 1 - v;
                 // It leaves the lip level, then drops in an arc, and widens on its way.
-                var lip = Math.Max(0, v - .93f) / .07f;
-                at.Add(t * new Vector3(u * w * (1 + .16f * k), -h * .1f * MathF.Sqrt(k) + u * u * w * .25f + lip * lip * h * .12f, v * h - lip * lip * h * .02f - MathF.Abs(u) * lip * w * .12f));
+                float edge = rock.Length > 0 ? .14f : .07f, lip = Math.Max(0, v - 1 + edge) / edge;
+                var free = -h * .1f * MathF.Sqrt(k) + u * u * w * .25f;
+                var back = rock.Length == 0 ? free + lip * lip * h * .12f : Mathf.Lerp(free, Rock(u, v), Mathf.SmoothStep(.1f, .85f, v)) + lip * lip * 14;
+                at.Add(t * new Vector3(u * w * (1 + .16f * k), back, v * h - lip * lip * h * .02f - MathF.Abs(u) * lip * w * .12f));
                 on.Add(new(u + .5f, v)); size.Add(new(w, h));
             }
             for (var j = 0; j < B; j++) for (var i = 0; i < A; i++) { var a = first + j * (A + 1) + i; index.AddRange([a, a + A + 1, a + 1, a + 1, a + A + 1, a + A + 2]); }
