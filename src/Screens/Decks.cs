@@ -33,8 +33,18 @@ public partial class Decks : Screen
             Load();
             if (Parts is ["import", ..]) Import();
         }
-        var wide = Wide;
-        var head = Ui.Row(8);
+        var set = Set;
+        if (set != _set) (_set, _need) = (set, 0);
+        Lay(Wide);
+        // The buttons are measured where they stand: with too little room they wait behind More.
+        if (Wide) { _need = _head.GetCombinedMinimumSize().X + 64; if (!Wide) Lay(false); }
+        _offered = Offered;
+        List();
+    }
+
+    void Lay(bool wide)
+    {
+        var head = _head = Ui.Row(8);
         _tally = Ui.Text("", Look.Muted, 15, 600);
         head.AddChild(Ui.Title("Decks", App.Upright ? 26 : 30));
         head.AddChild(Ui.Pad(_tally, 0, 8, 0, 0));
@@ -55,7 +65,7 @@ public partial class Decks : Screen
         }
         _find = Ui.Search("Deck Name", s => { _words = s; List(); });
         _find.Text = _words;
-        if (App.It.Size.X >= 760) { _find.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _find.Wide(App.Touch && !wide ? 190 : 210); _find.SizeFlagsVertical = SizeFlags.ShrinkCenter; head.AddChild(_find); }
+        if (Room >= 640) { _find.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; _find.Wide(App.Touch && !wide ? 190 : 210); _find.SizeFlagsVertical = SizeFlags.ShrinkCenter; head.AddChild(_find); }
         _shelf = new DeckShelf(Game, Fixed);
         _shelf.New += () => { if (Fixed) Import(); else Route.Go($"/{Game}/deck"); };
         _shelf.Open += d => Route.Go($"/{Game}/deck/{d["id"].Str}");
@@ -63,22 +73,27 @@ public partial class Decks : Screen
         _shelf.Arranged += ids => App.Try(() => DeckBook.Arrange(Game, ids));
         _none = Ui.Muted("Loading", 14).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center);
         var x = App.Upright ? 14 : 32;
-        this.Clear().AddChild(Ui.Pad(Ui.Col(App.Upright ? 10 : 12, Ui.Pad(head, x, 0), second is null ? null : Ui.Pad(second, x, 0), _find.GetParent() is null ? Ui.Pad(_find, x, 0) : null, _none, _shelf), 0, App.Phone ? 4 : 12, 0, 0).Fill());
+        this.Clear().AddChild(Ui.Pad(Ui.Col(App.Upright || App.Touch ? 10 : 12, Ui.Pad(head, x, 0), second is null ? null : Ui.Pad(second, x, 0), _find.GetParent() is null ? Ui.Pad(_find, x, 0) : null, _none, _shelf), 0, App.Upright ? 4 : App.Phone ? 10 : 18, 0, 0).Fill());
         _shelf.Inset = x;
         _shelf.Place = Places.GetValueOrDefault(Game);
-        _shelf.TreeExiting += () => Places[Game] = _shelf.Place;
-        List();
+        var shelf = _shelf;
+        shelf.TreeExiting += () => Places[Game] = shelf.Place;
     }
 
     /// <summary>Which of the buttons that need an answer first are here.</summary>
-    bool Wide => App.It.Size.X >= (1060 + (Balance.On(Game) ? 125 : 0) + (AiDecks.On(Game) ? 90 : 0) + (DeckSources.Found(Game) ? 95 : 0)) * Math.Max(1, Look.Type);
+    string Set => $"{Balance.On(Game)} {AiDecks.On(Game)} {DeckSources.Found(Game)} {Look.Type} {App.Touch}";
+    string _set = "";
+    /// <summary>What the bar takes with all its buttons; the friends' panel takes its room from the page.</summary>
+    float _need;
+    HBoxContainer _head = null!;
+    float Room => App.It.Size.X + OffsetRight - OffsetLeft;
+    bool Wide => !App.Upright && Room >= Math.Max(_need, 1000);
     /// <summary>What the bar was built for.</summary>
-    string Offered => $"{Wide} {App.It.Size.X >= 760} {Balance.On(Game)} {AiDecks.On(Game)} {DeckSources.Found(Game)}";
+    string Offered => $"{Wide} {Room >= 640} {Set}";
     string _offered = "";
 
     List<Control> Tools()
     {
-        _offered = Offered;
         List<Control> all = [];
         if (!Fixed) all.Add(LibrarySync.Button(game: Game, changed: Look_).Do(b => b.ThemeTypeVariation = "Glass"));
         if (Balance.On(Game)) all.Add(Small("Balance Test", "scales", () => Route.Go($"/{Game}/balance")));
@@ -118,8 +133,8 @@ public partial class Decks : Screen
     /// <summary>What another device changed comes by itself.</summary>
     public override void _Process(double delta)
     {
-        // Not while a window is open or something is typed.
-        if (_built && IsInstanceValid(_find) && Offered != _offered && !App.Covered && !_find.HasFocus()) { Build(); return; }
+        // Not while something is typed; behind a window only for a button the server's answer brings.
+        if (_built && IsInstanceValid(_find) && Offered != _offered && (!App.Covered || Set != _set) && !_find.HasFocus()) { Build(); return; }
         if ((_asked += delta) < 60) return; _asked = 0; Look_();
     }
     public override void _Notification(int what) { if (what == NotificationApplicationFocusIn && _built && IsInsideTree()) Look_(); }
