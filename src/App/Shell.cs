@@ -118,13 +118,14 @@ public partial class Shell : Control
         var row = Ui.Row(0);
         foreach (var (id, name, icon) in Tabs)
         {
-            var on = On(s!, id);
+            var here = On(s!, id);
+            var on = here && !Screens.Friends.Shown;
             var b = new Button { ThemeTypeVariation = "Item", ToggleMode = on, ButtonPressed = on, CustomMinimumSize = new(0, 54) }.Grow();
             var inside = Ui.Col(3, Ui.Icon(icon, 20, on ? Look.Gold2 : Look.Muted), Ui.Text(name, on ? Look.Gold2 : Look.Muted, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
             inside.Alignment = BoxContainer.AlignmentMode.Center;
             Ui.Quiet(inside);
             // Over the page lies the list of friends: its own tab only takes that away.
-            b.Pressed += () => { if (on && Screens.Friends.Shown) { Screens.Friends.Close(); return; } Screens.Friends.Close(); Route.Go($"/{s!.Game}/{id}"); };
+            b.Pressed += () => { if (here && Screens.Friends.Shown) { Screens.Friends.Close(); return; } Screens.Friends.Close(); Route.Go($"/{s!.Game}/{id}"); };
             row.AddChild(b.With(inside.Fill()));
         }
         row.AddChild(Screens.Friends.Tab());

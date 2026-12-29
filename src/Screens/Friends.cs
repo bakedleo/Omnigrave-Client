@@ -88,9 +88,12 @@ public static class Friends
         _layer?.Fresh();
     }
 
+    // On a phone the tabs say what is open.
+    static void Lit() { if (App.Upright) App.It.Shell.Refresh(); else Count(); }
+
     public static bool Shown => _layer is { Drawer: true };
-    public static void Toggle() { Start(); _layer!.Show(!_layer.Drawer); Count(); }
-    public static void Close() { if (!Shown) return; _layer!.Show(false); Count(); }
+    public static void Toggle() { Start(); _layer!.Show(!_layer.Drawer); Lit(); }
+    public static void Close() { if (!Shown) return; _layer!.Show(false); Lit(); }
 
     /// <summary>The same list as in the drawer, filling the space it gets.</summary>
     public static Control Panel() => new FriendsList(null);
