@@ -12,6 +12,7 @@ public partial class CutBox : StyleBox
     static Vector2[] Shape(Rect2 r, float c) => [r.Position + new Vector2(c, 0), new(r.End.X - c, r.Position.Y), new(r.End.X, r.Position.Y + c), new(r.End.X, r.End.Y - c), new(r.End.X - c, r.End.Y), new(r.Position.X + c, r.End.Y), new(r.Position.X, r.End.Y - c), new(r.Position.X, r.Position.Y + c)];
     public override void _Draw(Rid on, Rect2 r)
     {
+        if (r.Size.X < 3 * Cut || r.Size.Y < 3 * Cut) return;
         var edge = Lit ? Look.Gold2 : Edge;
         RenderingServer.CanvasItemAddPolygon(on, Shape(r, Cut), [edge]);
         var inside = Lit ? new Rect2(r.Position + new Vector2(5, 1), r.Size - new Vector2(6, 2)) : r.Grow(-1);
@@ -77,6 +78,8 @@ public partial class DuelScreen
         _question.OffsetRight = _question.OffsetLeft = _question.OffsetBottom = _question.OffsetTop = -12;
         _question.GrowHorizontal = _question.GrowVertical = GrowDirection.Begin;
         _hud.AddChild(_question);
+        // Its words wrap once it has its width; then it is as low as they need.
+        _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
 
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
@@ -84,7 +87,7 @@ public partial class DuelScreen
         var col = Ui.Col(0);
         _cardHead = Ui.Row(4);
         _card = Ui.Col(5);
-        _orderHead = Ui.Row(2);
+        _orderHead = Ui.Row(0);
         _order = Ui.Col(0);
         _section = Ui.Col(0);
         _foot = Ui.Col(0);
@@ -93,6 +96,7 @@ public partial class DuelScreen
         _order.Resized += () => waits.CustomMinimumSize = new(0, Math.Min(_order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f));
         col.With(Head(_cardHead), Ui.Scroll(Ui.Pad(_card, 12, 10)).Grow(true), _section, Boxed(Side(0, 1, 0, 0), Ui.Col(0, Head(_orderHead), waits)), _foot);
         AddChild(_rail.With(col));
+        if (OS.IsDebugBuild()) _rail.MinimumSizeChanged += () => { if (_rail is { } r && r.GetCombinedMinimumSize().X > wide + 1) foreach (var c in col.GetChildren().OfType<Control>()) GD.Print("rail ", wide, " ", c.GetType().Name, " ", c.GetCombinedMinimumSize()); };
     }
 
     static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 12, 0), row).High(34);
@@ -307,7 +311,7 @@ public partial class DuelScreen
         {
             head.Clear();
             var phone = _form is "tall" or "low";
-            if (!phone) head.With(Ui.Title("Resolution", 13), Ui.Text($"· {Rules.Waiting}", Look.Text, 13, 600), Ui.Space());
+            if (!phone) head.With(Ui.Title("Resolution", 13), Ui.Text($"· {Rules.Waiting}", Look.Text, 13, 600).Do(l => l.Text = " " + l.Text), Ui.Space());
             else head.AddChild(Ui.Space());
             Button Small(string icon, string tip, Action act, bool can = true) => Ui.IconButton(icon, tip, act, Step.Small, "Ghost").Do(b => { b.Disabled = !can; if (!can) b.Modulate = new(1, 1, 1, .45f); });
             var playing = !Watching && Over is null;
@@ -315,7 +319,7 @@ public partial class DuelScreen
             head.AddChild(eye = Small("eye", "View", () => { _viewOpen = !_viewOpen; Change(); }));
             if (playing) head.With(Small("undo", "Undo", Undo, CanUndo), Small("surrender", "Surrender", Surrender));
             if (phone) { Button gear = null!; head.AddChild(gear = Small("gear", "Options", () => Options(gear))); }
-            head.AddChild(new Button { Text = "Log", ThemeTypeVariation = "Ghost", CustomMinimumSize = new(38, 28), MouseDefaultCursorShape = CursorShape.PointingHand }.Do(b => { b.AddThemeColorOverride("font_color", Look.Gold); b.AddThemeFontSizeOverride("font_size", Look.Px(12)); b.Pressed += () => { _logOpen = !_logOpen; Change(); }; }));
+            head.AddChild(new Button { Text = "Log", ThemeTypeVariation = "Ghost", CustomMinimumSize = new(32, 28), MouseDefaultCursorShape = CursorShape.PointingHand }.Do(b => { b.Ready += () => b.Tight(3); b.AddThemeColorOverride("font_color", Look.Gold); b.AddThemeFontSizeOverride("font_size", Look.Px(12)); b.Pressed += () => { _logOpen = !_logOpen; Change(); }; }));
         }
         if (_order is { } order)
         {
@@ -346,6 +350,7 @@ public partial class DuelScreen
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
+                b.Ready += () => b.Tight(1);
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
@@ -382,7 +387,8 @@ public partial class DuelScreen
         var row = Ui.Row(4);
         if (active is not null) return row.With(Ui.Text(active, Look.Gold2, 12, 600, true), Ui.Button(stop, end, size: Step.Small));
         row.AddChild(Ui.Text("Pass Until", Look.Muted, 11, 500).Do(l => l.Grow()));
-        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); }));
+        row.AddThemeConstantOverride("separation", 5);
+        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); b.Ready += () => b.Tight(); }));
         return row;
     }
 }

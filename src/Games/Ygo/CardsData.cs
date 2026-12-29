@@ -101,7 +101,6 @@ public sealed class Catalog
         made.All.Prints = await prints;
         (made.All._omega, made.All.OmegaNames) = await omega;
         made.All.Formats = made.Formats;
-        Godot.GD.Print("TIMING catalog ", T.ElapsedMilliseconds, " mem ", Device.Memory()>>20);
         return made.All;
     }
 
