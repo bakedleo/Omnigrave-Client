@@ -40,11 +40,13 @@ public static class CardFiles
         d.PopupCentered();
     }
 
+    /// <summary>A name that every system takes for a file.</summary>
+    public static string Clean(string name) => string.Concat(name.Where(c => c >= ' ' && !"\\/:*?\"<>|".Contains(c))).Trim(' ', '.') is { Length: > 0 } s ? s : "Deck";
+
     public static void Save(string name, string ending, byte[] bytes)
     {
-        var clean = string.Concat(name.Where(c => c >= ' ' && !"\\/:*?\"<>|".Contains(c))).Trim(' ', '.');
         var d = Window(FileDialog.FileModeEnum.SaveFile, [ending]);
-        d.CurrentFile = (clean == "" ? "Deck" : clean) + ending;
+        d.CurrentFile = Clean(name) + ending;
         d.FileSelected += p =>
         {
             if (!p.EndsWith(ending, StringComparison.OrdinalIgnoreCase)) p += ending;
