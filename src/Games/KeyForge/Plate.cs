@@ -50,6 +50,9 @@ partial class Plate : BoxContainer
     }
     static void Pass(Control c) { c.MouseFilter = MouseFilterEnum.Pass; foreach (var k in c.GetChildren().OfType<Control>()) Pass(k); }
 
+    /// <summary>The next board has nothing to do with this one: no gain is shown.</summary>
+    public void Forget() { _count = _forged = -1; _later?.Kill(); }
+
     /// <param name="house">The active house, on the plate of the player whose turn it is.</param>
     /// <param name="late">Seconds until the æmber that is on its way has landed: only then the count rises.</param>
     public void Show(Side s, Board b, string name, bool away, string time, bool runs, bool turn, string house, float late = 0)

@@ -49,7 +49,7 @@ public partial class DuelScreen
                     : int.TryParse(duel, out _) ? await Api.Get("/me/replays/" + Api.Part((await Api.Post($"/me/balance/{Api.Part(id)}/duels/{duel}/replay"))["id"].Str))
                     : await Api.Get("/me/replays/" + Api.Part(id));
             }
-            catch (ApiError e) { _missing = e.Message; }
+            catch (ApiError e) { _missing = e.Status == 404 && e.Code != "no_replay" ? "That replay is not kept, or not yours." : e.Message; }
             if (!IsInstanceValid(this)) return;
             if (_replay.None) { if (_missing == "") _missing = "No Replay"; Change(); return; }
             var seat = Math.Max(0, _replay["seat"].Int);
@@ -230,12 +230,17 @@ public partial class DuelScreen
                 else if (_form == "tall") _title.With(names.Grow(), chip, Ui.Col(0, step, life).Do(c => c.Alignment = BoxContainer.AlignmentMode.Center));
                 else _title.With(names, chip, Ui.Space(), step, life);
             }
-            if (_missing != "" && (_empty is null || !IsInstanceValid(_empty) || _empty.GetParent() != _hud))
+            var word = _missing != "" ? _missing : _at < 0 ? "Loading" : "";
+            if (_empty is null || !IsInstanceValid(_empty) || _empty.GetParent() != _hud)
             {
-                _hud.AddChild(_empty = Ui.Title(_missing, 15, Look.Muted));
+                // It stands on the dark table in every theme.
+                _hud.AddChild(_empty = Ui.Title("", 15, new Color("c9c3b4")));
                 _empty.HorizontalAlignment = HorizontalAlignment.Center; _empty.VerticalAlignment = VerticalAlignment.Center;
+                _empty.MouseFilter = MouseFilterEnum.Ignore;
                 _empty.Fill();
             }
+            _empty.Text = word;
+            _empty.Visible = word != "";
             _bar.Set(_frames.Count, _at, _turns);
             _play.Icon = Look.Icon(_playing ? "pause" : "play", 16);
             _play.TooltipText = _playing ? "Pause" : "Play";
