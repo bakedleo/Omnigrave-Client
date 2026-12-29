@@ -24,6 +24,10 @@ public class CardGame(string id)
     public virtual Task<Texture2D?> DeckPicture(J deck) => Task.FromResult<Texture2D?>(null);
     /// <summary>The line under a deck's name, for a game that writes it anew.</summary>
     public virtual string DeckLine(J deck) => deck["line"].Str;
+    /// <summary>The line under a card's name in the lobby.</summary>
+    public virtual string CardLine(J card) => string.Join(" · ", new[] { card["type"].Str, card["id"].Str }.Where(x => x != ""));
+    /// <summary>A card's text there, for a game with symbols of its own. Null: as every game writes it.</summary>
+    public virtual Control? CardWords(string text) => null;
 
     /// <summary>What the player's style of card adds to the path of a card's picture (see <see cref="Art.Dressed"/>).</summary>
     public virtual string Dress => "";
