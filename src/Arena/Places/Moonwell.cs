@@ -10,6 +10,7 @@ public sealed class Moonwell : Place
     public override HashSet<string> Leaves => ["fireflies"];
     // They took five sixths of every picture; the trunks and the crowns close by still throw theirs, and it looks the same.
     public override bool CrownsCast => false;
+    public override bool WholeShade => true;
 
     public override void Build(ArenaView v)
     {
