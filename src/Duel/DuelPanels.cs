@@ -289,6 +289,8 @@ public partial class DuelScreen
         if (phone) return;
         _question.CustomMinimumSize = new(QuestionWide, 0);
         _question.ResetSize();
+        // Words that wrap know their height only once they have a width.
+        Callable.From(() => { if (_question is { } q && IsInstanceValid(q)) q.ResetSize(); }).CallDeferred();
     }
 
     void PaintEnd(VBoxContainer col, J over)

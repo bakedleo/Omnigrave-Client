@@ -29,7 +29,7 @@ public static class FowPanels
 
     /// <summary>The open question: what it asks, what is paid, and its buttons.</summary>
     /// <param name="endTurn">Asks first when the player wants that.</param>
-    public static List<Control> Question(FowDuel d, Action<FowOption> endTurn)
+    public static List<Control> Question(FowDuel d, Action<FowOption> endTurn, bool phone = false)
     {
         List<Control> all = [];
         if (d.Board is not { } b || !d.Asked && d.Pay is null) return all;
@@ -60,7 +60,7 @@ public static class FowPanels
         var buttons = Ui.Flow(6).Grow();
         var skip = d.Plan is null && b.Battle is not null && b.Chase.Count == 0 ? d.Shortcut : null;
         if (skip is not null) buttons.AddChild(Worded(skip, d.Advance, true));
-        foreach (var o in d.Loose) buttons.AddChild(Worded(d.NameOf(o), () => { if (d.MyMain && o.Kind == "pass") endTurn(o); else d.Choose(o); }, o.Kind == "pass" && skip is null || d.Picks.Contains(o.Id)));
+        foreach (var o in d.Loose) buttons.AddChild(Worded(d.NameOf(o), () => { if (d.MyMain && o.Kind == "pass") endTurn(o); else d.Choose(o); }, o.Kind == "pass" && skip is null && !(phone && d.Shortcut is not null) || d.Picks.Contains(o.Id)));
         if (d.CanDecline) buttons.AddChild(Worded("Decline", d.Decline));
         if (d.Many) buttons.AddChild(Worded(d.Title == "Mulligan" ? d.Picks.Count > 0 ? "Mulligan" : "Keep" : "OK", d.Confirm, true).Do(x => x.Disabled = d.Picks.Count < d.Min));
         if (buttons.GetChildCount() > 0) all.Add(buttons); else buttons.Free();
@@ -78,6 +78,7 @@ public static class FowPanels
         grid.AddThemeConstantOverride("h_separation", 4); grid.AddThemeConstantOverride("v_separation", 4);
         if (chase) grid.AddChild(Small("Chase Clears", d.Advance));
         foreach (var s in stops) grid.AddChild(Small(s.Short, () => d.Begin(s)).Do(b => b.TooltipText = s.Label));
+        foreach (var b in grid.GetChildren().OfType<Button>()) b.CustomMinimumSize = new(70, 0);
         return Ui.Col(6, Ui.Caps("Pass Until", Look.Gold), grid);
     }
 
@@ -110,7 +111,7 @@ public static class FowPanels
         {
             var (e, n, next) = (b.Chase[i], i + 1, i == b.Chase.Count - 1);
             List<string> all_ = [.. e.Aims, e.Card.Key];
-            var words = Ui.Col(1, Ui.Text(e.Card.Name, null, 13, 700, true), Ui.Row(0, Ui.Text((next ? "Next · " : "") + d.Seat(e.Controller) + " · ", Look.Muted, 12), FowParts.Symbols(e.What, Look.Muted, 12))).Grow();
+            var words = Ui.Col(1, Ui.Text(e.Card.Name, null, 13, 700, true), Ui.Flow(0, Ui.Text((next ? "Next · " : "") + d.Seat(e.Controller) + " · ", Look.Muted, 12), FowParts.Symbols(e.What, Look.Muted, 12))).Grow();
             if (e.Shares.Count > 0)
                 for (var s = 0; s < e.Targets.Count; s++)
                 {
@@ -124,6 +125,8 @@ public static class FowPanels
             var until = stops.Find(s => s.Kind == FowPass.Until.Entry && s.Index == i);
             // One pass is all it takes for the next one.
             var pass = until is null ? null : Ui.Button("Pass to #" + n, () => d.Begin(until), size: Step.Small).Do(x => x.TooltipText = until.Label);
+            // A narrow rail has no room for it beside the words.
+            if (pass is not null && App.It.Size.X < 1800) { pass.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin; words.AddChild(Ui.Pad(pass, 0, 4, 0, 0)); pass = null; }
             all.Add(new FowOrderRow(n, next) { Over = on => hint(on ? all_ : [], on ? e.Card : null, on ? n : 0) }.With(Ui.Row(12, words, pass)));
         }
         if (b.Battle is { Attacker: { } from } t)

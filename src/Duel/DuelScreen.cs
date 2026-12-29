@@ -310,7 +310,7 @@ public partial class DuelScreen : Screen
         _prompt = null; Focus = null; Pile = null;
         Change();
         try { await Omnigrave.Play.Ask("duel.answer", body); }
-        catch (ApiError e) { if (!IsInstanceValid(this)) return; Laid = null; Table?.PutBack(); App.Say(e.Message, true); }
+        catch (ApiError e) { if (!IsInstanceValid(this)) return; Laid = null; Table?.PutBack(); if (e.Message.Contains(' ')) App.Say(e.Message, true); /* else a code: the question had changed */ }
     }
 
     /// <summary>Asks first when the player wants that, then answers, unless the question has changed meanwhile.</summary>

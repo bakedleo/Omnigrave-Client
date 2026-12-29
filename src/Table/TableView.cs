@@ -311,10 +311,10 @@ public partial class TableView : Node3D
     static void Shove(CardNode c, Vector3 to, float time, Action? then = null, bool _ = false) { c.PushFrom = c.Push; c.PushTo = to; c.PushTime = time; c.PushStart = Now; c.PushThen = then; }
 
     // ---- names, places, pictures on the cloth ----
-    internal Label3D Words(CardNode c)
+    internal Label3D Words(CardNode c, bool pile)
     {
-        var pile = Layout.Zones.GetValueOrDefault(c.Piece.Zone)?.Pile == true;
-        var l = Ink3D(pile ? .15f : .2f, pile);
+        // Words beside a single card stay smaller than those of the piles.
+        var l = Ink3D(c.Piece.Engraved ? .115f : pile ? .15f : .2f, pile);
         c.AddChild(l);
         return l;
     }
