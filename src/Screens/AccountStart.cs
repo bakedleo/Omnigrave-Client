@@ -9,12 +9,15 @@ public static class AccountStart
 
     public static void Run()
     {
+        AccountCrash.Watch();
         Session.Changed += () =>
         {
             var who = Session.Me["id"].Str;
             if (who == _who) return;
             _who = who;
-            if (who != "") _ = Sync();
+            if (who == "") return;
+            _ = Sync();
+            Callable.From(AccountCrash.SignedIn).CallDeferred();
         };
     }
 

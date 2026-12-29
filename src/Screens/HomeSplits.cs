@@ -70,6 +70,8 @@ public partial class Splits : Container
     void Keep() { Settings.More[_key] = string.Join(';', _parts.Select(p => p.Name + "=" + p.Share.ToString("0.###", CultureInfo.InvariantCulture))); Settings.Save(); }
 
     float Along(Vector2 v) => _down ? v.Y : v.X;
+    /// <summary>A panel's least length: what is in it may need more with larger text or for fingers.</summary>
+    float Least(Part p) => Math.Max(p.Min, Math.Min(p.Min * 1.35f, Along(p.It.GetCombinedMinimumSize())));
     float Room => Math.Max(1, Along(Size) - _gap * (_parts.Count - 1));
 
     /// <summary>The length of each panel: its share, but never less than its least while there is room.</summary>
@@ -81,12 +83,12 @@ public partial class Splits : Container
         for (var again = true; again;)
         {
             again = false;
-            var left = room - _parts.Where((_, i) => small[i]).Sum(p => p.Min);
+            var left = room - _parts.Where((_, i) => small[i]).Sum(Least);
             var shares = _parts.Where((_, i) => !small[i]).Sum(p => p.Share);
             for (var i = 0; i < res.Length; i++)
             {
-                res[i] = small[i] ? _parts[i].Min : Math.Max(0, left * _parts[i].Share / shares);
-                if (!small[i] && res[i] < _parts[i].Min && small.Count(s => !s) > 1) small[i] = again = true;
+                res[i] = small[i] ? Least(_parts[i]) : Math.Max(0, left * _parts[i].Share / shares);
+                if (!small[i] && res[i] < Least(_parts[i]) && small.Count(s => !s) > 1) small[i] = again = true;
             }
         }
         return res;
@@ -122,7 +124,7 @@ public partial class Splits : Container
         {
             if (_held < 0) { MouseDefaultCursorShape = Between(m.Position) < 0 ? CursorShape.Arrow : _down ? CursorShape.Vsize : CursorShape.Hsize; return; }
             Part a = _parts[_held], b = _parts[_held + 1];
-            float least = a.Min / Room, most = _pairs - b.Min / Room;
+            float least = Least(a) / Room, most = _pairs - Least(b) / Room;
             if (most > least) a.Share = Mathf.Clamp(_shareA + (Along(m.Position) - _from) / Room, least, most);
             b.Share = _pairs - a.Share;
             QueueSort();

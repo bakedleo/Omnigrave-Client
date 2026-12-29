@@ -1,0 +1,200 @@
+using Godot;
+
+namespace Omnigrave.Tables;
+
+/// <summary>Where a card is, in table axes: its middle, how it is turned, its height.</summary>
+public struct Pose(Vector3 at, Quaternion turn, float size)
+{
+    public Vector3 At = at;
+    public Quaternion Turn = turn;
+    public float Size = size;
+    public readonly Pose To(Pose b, float k) => new(At.Lerp(b.At, k), Turn.Slerp(b.Turn, k), Mathf.Lerp(Size, b.Size, k));
+}
+
+/// <summary>One card in the 3D world: the sheet with its picture and back, the light round it and the words beside it.</summary>
+public partial class CardNode : Node3D
+{
+    public Piece Piece { get; private set; } = null!;
+    public string Key => Piece.Key;
+    /// <summary>Where it is now.</summary>
+    public Pose Now;
+    public bool Placed;
+    /// <summary>Where it lies when nothing moves. Hands ask the table each frame.</summary>
+    public Pose Rest;
+    public Berth? Berth;
+
+    // On its way.
+    public Pose From;
+    public double Start = -1;
+    public float Time, Arc;
+    public bool Flying => Start >= 0;
+    // A push of an attack, on top of the pose.
+    public Vector3 Push, PushFrom, PushTo;
+    public double PushStart = -1;
+    public float PushTime;
+    public Action? PushThen;
+    // Its place in the fan, as it glides.
+    public float FanAt = -1, FanOf, Lift;
+    /// <summary>What it looks like once it has landed, when it still shows the old.</summary>
+    public Piece? Later;
+
+    readonly TableView _table;
+    public readonly MeshInstance3D Sheet;
+    readonly MeshInstance3D _glow;
+    readonly ShaderMaterial _look;
+    Label3D? _title, _note, _marks, _steps, _name;
+    string _shown = "?", _backed = "?";
+
+    public CardNode() { _table = null!; Sheet = _glow = null!; _look = null!; }
+    public CardNode(TableView table)
+    {
+        _table = table;
+        _look = new ShaderMaterial { Shader = Shaders.File("res://shaders/table/card.gdshader") };
+        Sheet = new MeshInstance3D { Mesh = table.Sheet, MaterialOverride = _look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Layers = 1 };
+        _glow = new MeshInstance3D { Mesh = table.GlowSheet, MaterialOverride = table.GlowLook, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, Visible = false, SortingOffset = .1f };
+        AddChild(Sheet);
+        AddChild(_glow);
+    }
+
+    public bool FaceDown => Piece.Down;
+    public bool Hand => Piece.Zone == "hand";
+
+    public void Wear(Piece p)
+    {
+        Piece = p;
+        _look.SetShaderParameter("dim", p.Dim ? 1f : 0f);
+        _look.SetShaderParameter("finish", (float)_table.Finish);
+        Front(p.Down ? "" : p.Image, p.Down ? "" : p.Small);
+        Back(p.Back == "" ? _table.Back : p.Back);
+        // Its thickness: a pile is as high as its cards.
+        Sheet.Scale = new(1, 1, p.Count > 1 ? Math.Min(p.Count, 60) * .55f + 1 : 1);
+        Sheet.Position = new(0, 0, Thick / 2);
+        Light();
+        Words();
+    }
+
+    /// <summary>Its height over the table, as a part of its size.</summary>
+    public float Thick => TableView.Thin * Sheet.Scale.Z;
+
+    async void Front(string image, string small)
+    {
+        var id = image + small;
+        if (_shown == id) return;
+        _shown = id;
+        var fine = image != "" && (Hand || _table.Fine) ? image : small == "" ? image : small;
+        var had = image == "" ? null : Art.Had(image) ?? Art.Had(small);
+        if (image == "") return; // A card that is turned down keeps its picture until it has turned.
+        Set("front", "has_front", had);
+        if (had is null && small != "" && await Art.Get(small) is { } quick && IsInstanceValid(this) && _shown == id) Set("front", "has_front", quick);
+        if (fine != small && Art.Had(image) is null && await Art.Get(image) is { } full && IsInstanceValid(this) && _shown == id) Set("front", "has_front", full);
+    }
+
+    async void Back(string path)
+    {
+        if (_backed == path) return;
+        _backed = path;
+        Set("back", "has_back", path == "" ? null : Art.Had(path));
+        if (path != "" && await Art.Get(path) is { } t && IsInstanceValid(this) && _backed == path) Set("back", "has_back", t);
+    }
+
+    void Set(string name, string has, Texture2D? t)
+    {
+        _look.SetShaderParameter(has, t is null ? 0f : 1f);
+        if (t is not null) _look.SetShaderParameter(name, t);
+        if (name == "front") Named(t is null && !Piece.Down);
+    }
+
+    // A card without a picture shows its name.
+    void Named(bool on)
+    {
+        if (on && Piece.Name != "")
+        {
+            _name ??= Word(.075f, Look.Sans(700), Look.Text, .0f);
+            _name.Text = Piece.Name;
+            _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
+            _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            _name.Position = new(0, .3f, Thick + .003f);
+            _name.Visible = true;
+        }
+        else if (_name is not null) _name.Visible = false;
+    }
+
+    // ---- the light round it ----
+    public bool Over { get; set { if (field != value) { field = value; Light(); } } }
+    void Light()
+    {
+        var p = Piece;
+        var (tint, power, beat) = p.Picked ? (Look.GoldHi, 1.25f, 0f)
+            : p.Attacking ? (Look.Red2, 1.1f, .6f)
+            : p.Defending ? (Look.Red2, .95f, 1f)
+            : p.Hint ? (Look.Violet, 1.1f, .6f)
+            : p.Ready ? (Look.Gold2, Over ? 1.15f : .85f, Over ? 0 : .5f)
+            : (Look.Gold, 0f, 0f);
+        _glow.Visible = power > 0;
+        if (power <= 0) return;
+        _glow.SetInstanceShaderParameter("tint", tint);
+        _glow.SetInstanceShaderParameter("power", power);
+        _glow.SetInstanceShaderParameter("beat", Settings.Motion ? beat : 0);
+        _glow.Position = new(0, 0, Thick * .5f);
+    }
+
+    // ---- the words beside it ----
+    Label3D Word(float tall, Font font, Color color, float line)
+    {
+        const int px = 48;
+        var l = new Label3D { Font = font, FontSize = px, PixelSize = tall / px * 1.36f, Modulate = color, OutlineSize = line > 0 ? (int)(px * line) : 0, OutlineModulate = new(0, 0, 0, .85f), Shaded = false, DoubleSided = false, AlphaCut = Label3D.AlphaCutMode.Disabled, TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = .4f };
+        AddChild(l);
+        return l;
+    }
+
+    void Words()
+    {
+        var p = Piece;
+        Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this));
+        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Sans(700), Colors.White, .3f));
+        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Display(700), Look.GoldHi, .34f));
+        Say(ref _note, p.Note, () => Word(.15f, Look.Sans(700), Colors.White, .34f));
+        if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Green.Lightened(.3f) : p.NoteTone < 0 ? Look.Red2.Lightened(.2f) : Colors.White;
+    }
+
+    static void Say(ref Label3D? l, string text, Func<Label3D> make)
+    {
+        if (text == "") { if (l is not null) l.Visible = false; return; }
+        l ??= make();
+        if (l.Text != text) l.Text = text;
+        l.Visible = true;
+    }
+
+    /// <summary>Puts the node where Now says, with the words upright for the viewer beside it.</summary>
+    public void Pose_()
+    {
+        var at = Now.At + Push;
+        var turn = Now.Turn;
+        if (Push != default && !Hand) turn = new Quaternion(Vector3.Back, Math.Clamp(-Push.X * .09f, -.35f, .35f)) * turn;
+        Transform = new Transform3D(new Basis(turn).Scaled(Vector3.One * Now.Size), at);
+        if (Berth is not { } b) { Hide(_title); Upright(_steps, default, .02f); Hide(_note); if (_marks is not null) _marks.Visible = false; return; }
+        var still = !Flying && Push == default;
+        if (_title is not null && Piece.Title != "")
+        {
+            _title.Visible = still;
+            if (still)
+            {
+                var pile = Piece.Count > 1 || _table.Layout.Zones.GetValueOrDefault(Piece.Zone)?.Pile == true;
+                float tall = pile ? 0 : .02f, room = Math.Max(b.Room, Piece.Turned ? 0 : b.Size);
+                // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
+                var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
+                var y = (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+                Flat(_title, new(b.X, y, .006f + tall));
+            }
+        }
+        var top = Thick * Now.Size + .02f;
+        Upright(_steps, default, top + .03f);
+        Upright(_note, new(0, b.Size * .12f, 0), top + .03f);
+        Upright(_marks, new(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, 0), top + .02f);
+    }
+
+    static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
+    /// <summary>A word at a place of the table, whatever way the card is turned.</summary>
+    void Flat(Label3D l, Vector3 at) => l.Transform = Transform.AffineInverse() * new Transform3D(Basis.Identity, at);
+    void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }
+}
