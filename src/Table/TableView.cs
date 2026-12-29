@@ -337,7 +337,7 @@ public partial class TableView : Node3D
         const int px = 56;
         return new Label3D
         {
-            Font = engraved ? Look.Display(700) : Look.Sans(700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
+            Font = engraved ? Look.Far("cinzel", 700) : Look.Far("inter", 700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
             Modulate = engraved ? Arena.Number.A(.92f) : Colors.White, OutlineSize = engraved ? 9 : 16, OutlineModulate = new(0, 0, 0, engraved ? .55f : .85f),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = engraved ? -.2f : .3f,
         };

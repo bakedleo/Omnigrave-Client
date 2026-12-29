@@ -84,7 +84,7 @@ public partial class CoinFlip : ColorRect
     }
 
     /// <summary>The result is read: a press goes on at once.</summary>
-    public override void _GuiInput(InputEvent e) { if (_landed && !_asks && e is InputEventMouseButton { Pressed: true }) Close(); }
+    public override void _GuiInput(InputEvent e) { if (_landed && !_asks && e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); }
 
     /// <summary>A coin that spins as it flies: the first player's letter in gold, the other's in silver.</summary>
     partial class Coin : Control

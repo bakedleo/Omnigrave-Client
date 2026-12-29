@@ -35,6 +35,7 @@ public partial class DuelScreen
             {
                 b.Icon = Look.Icon(Filming ? "x" : "camera", 16);
                 if (b.Text != "") b.Text = Filming ? "Cancel" : "Save GIF";
+                b.Visible = _frames.Count > 0;
                 b.TooltipText = b.AccessibilityName = Filming ? "Cancel" : "Save GIF";
             }
             foreach (var p in _plateBoxes) if (p is not null && IsInstanceValid(p)) p.Visible = !Filming;

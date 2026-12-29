@@ -101,6 +101,15 @@ public partial class TableView
         return _slots.Where(s => s.Index >= 0 && s.Holds(at) && open.Any(s.Is)).OrderBy(s => new Vector2(s.X - at.X, s.Y - at.Y).LengthSquared()).FirstOrDefault();
     }
 
+    /// <summary>For trying: how far off a point of the screen lands from the place that shows there, at the worst place.</summary>
+    internal string Aims()
+    {
+        var off = Layout.Slots.Select(s => (Slot: s, Off: (Eye.OnTable(Eye.OnScreen(new(s.X, s.Y, 0))) - new Vector3(s.X, s.Y, 0)).Length())).OrderByDescending(s => s.Off).ToList();
+        var open = Layout.Slots.Where(s => s.Index >= 0).Select(s => new Spot(s.Zone, s.Index, s.Side == 0 ? 1 : s.Side)).ToList();
+        var wrong = open.Count(s => WhereOnScreen(s) is not { } p || PlaceAt(p, open)?.Is(s) != true);
+        return $"{off.Count} places, {wrong} of {open.Count} wrong, worst {off[0].Slot.Zone} {off[0].Slot.Index} side {off[0].Slot.Side}: {off[0].Off:0.0000} off";
+    }
+
     internal void Point(Vector2 p)
     {
         if (_held is not null) { Carry(p); return; }

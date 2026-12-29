@@ -38,6 +38,19 @@ public static class Settings
         Apply();
     }
 
+    /// <summary>For trying things: any setting by its name in the file.</summary>
+    public static bool Put(string name, string value)
+    {
+        foreach (var (known, get, set) in Fields)
+        {
+            if (known != name) continue;
+            set(J.Of(get() switch { bool => value is "true" or "1", int => int.Parse(value), double => double.Parse(value, System.Globalization.CultureInfo.InvariantCulture), _ => value }));
+            Save();
+            return true;
+        }
+        return false;
+    }
+
     public static void Save()
     {
         var all = new Body();
@@ -49,6 +62,6 @@ public static class Settings
     }
 
     /// <summary>No graphics card: the processor draws, so everything starts at the lightest and slow.</summary>
-    public static readonly bool Weak = RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu || RenderingServer.GetVideoAdapterName().Contains("Basic Render", StringComparison.OrdinalIgnoreCase);
+    public static bool Weak => RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu || RenderingServer.GetVideoAdapterName().Contains("Basic Render", StringComparison.OrdinalIgnoreCase);
     static void Apply() => Engine.MaxFps = Frames == 0 && Weak && !Devtools.On ? 20 : Frames;
 }

@@ -53,6 +53,7 @@ public partial class DuelScreen
         _field.AddChild(_hud);
         if (Rules?.Over() is { } over) _hud.AddChild(_over = over.Fill());
         AddChild(_windows);
+        if (Full) { var gone = new DuelAway(this); gone.SetAnchorsPreset(LayoutPreset.CenterTop); gone.GrowHorizontal = GrowDirection.Both; gone.OffsetTop = 8; _hud.AddChild(gone); }
         _field.Resized += Seat;
         Tools();
     }
@@ -227,7 +228,7 @@ public partial class DuelScreen
     readonly bool[] _runs = new bool[2];
     double _sentAt;
     int _second = -1;
-    static double Seconds => Time.GetTicksMsec() / 1000.0;
+    public static double Seconds => Time.GetTicksMsec() / 1000.0;
     void Clock(J b)
     {
         for (var i = 0; i < 2; i++) (_left[i], _runs[i]) = (b["left"][i].IsNumber ? b["left"][i].Num : null, false);
@@ -289,7 +290,7 @@ public partial class DuelScreen
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
         if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
-        _question.Visible = !hide || _form == "tall";
+        _question.Visible = !hide || phone;
         Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
         slot.AddChild(col);
         if (phone) return;
@@ -304,7 +305,7 @@ public partial class DuelScreen
         int? winner = over["winner"].None || over["winner"].Raw == "null" ? null : over["winner"].Int;
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
-        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
         if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
         {
             var grid = new GridContainer { Columns = 3 }.Grow();
@@ -347,7 +348,7 @@ public partial class DuelScreen
         var high = Math.Min(App.It.Size.Y - 90, 820);
         var art = new CardArt(image) { CustomMinimumSize = new(Math.Min(high * .72f, App.It.Size.X - 40), high) };
         Action close = () => { };
-        close = App.Dialog(null, art.Do(a => { a.MouseFilter = MouseFilterEnum.Stop; a.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) close(); }; }), art.CustomMinimumSize.X);
+        close = App.Dialog(null, art.Do(a => { a.MouseFilter = MouseFilterEnum.Stop; a.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) close(); }; }), art.CustomMinimumSize.X);
     }
 
     void PaintRail()
@@ -397,7 +398,7 @@ public partial class DuelScreen
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
                 // Room for the whole name: a long one takes it from the short ones.
-                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(inside.GetCombinedMinimumSize().X + 6, b.CustomMinimumSize.Y); };
+                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form == "low" ? 216f / steps.Count : 999), b.CustomMinimumSize.Y); };
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));

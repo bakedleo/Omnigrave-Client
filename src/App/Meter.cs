@@ -14,8 +14,7 @@ public partial class Meter : PanelContainer
         AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Bg0.A(.8f), Look.Line2, 8, 5));
         AddChild(_text = Ui.Text("", Look.Text, 11, 600));
         MouseFilter = MouseFilterEnum.Ignore;
-        SetAnchorsAndOffsetsPreset(LayoutPreset.BottomLeft);
-        GrowVertical = GrowDirection.Begin;
+        SetAnchorsAndOffsetsPreset(LayoutPreset.TopLeft);
     }
 
     public override void _Process(double delta)
@@ -32,7 +31,7 @@ public partial class Meter : PanelContainer
             var draws = RenderingServer.GetRenderingInfo(RenderingServer.RenderingInfo.TotalDrawCallsInFrame);
             var size = DisplayServer.WindowGetSize();
             _text.Text = $"{_frames / _since:0} fps  ·  slowest {_worst * 1000:0} ms\nMemory {Device.Memory() >> 20} MB\nGraphics {Mb(used)} MB used, {Mb(held)} MB held\n{draws} draws  ·  {size.X} × {size.Y}";
-            Position = new(8 + App.Safe.L, App.It.Size.Y - Size.Y - 8 - App.Safe.B);
+            Position = new((App.It.Size.X - Size.X) / 2, 60 + App.Safe.T);
         }
         _frames = 0; _since = _worst = 0;
     }
