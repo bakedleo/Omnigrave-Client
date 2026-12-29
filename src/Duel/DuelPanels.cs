@@ -53,6 +53,7 @@ public partial class DuelScreen
         _field.AddChild(_hud);
         if (Rules?.Over() is { } over) _hud.AddChild(_over = over.Fill());
         AddChild(_windows);
+        if (Full) { var gone = new DuelAway(this); gone.SetAnchorsPreset(LayoutPreset.CenterTop); gone.GrowHorizontal = GrowDirection.Both; gone.OffsetTop = 8; _hud.AddChild(gone); }
         _field.Resized += Seat;
         Tools();
     }
@@ -224,7 +225,7 @@ public partial class DuelScreen
     readonly bool[] _runs = new bool[2];
     double _sentAt;
     int _second = -1;
-    static double Seconds => Time.GetTicksMsec() / 1000.0;
+    public static double Seconds => Time.GetTicksMsec() / 1000.0;
     void Clock(J b)
     {
         for (var i = 0; i < 2; i++) (_left[i], _runs[i]) = (b["left"][i].IsNumber ? b["left"][i].Num : null, false);
@@ -301,7 +302,7 @@ public partial class DuelScreen
         int? winner = over["winner"].None || over["winner"].Raw == "null" ? null : over["winner"].Int;
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
-        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
         if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
         {
             var grid = new GridContainer { Columns = 3 }.Grow();

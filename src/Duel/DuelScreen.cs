@@ -99,13 +99,13 @@ public partial class DuelScreen : Screen
     {
         var state = await Omnigrave.Play.Ask("room.join", new Body { ["roomId"] = Room, ["watch"] = Parts.Contains("watch"), ["password"] = Rooms.Password(Room) });
         if (!IsInstanceValid(this)) return;
-        if (state["roomId"].Str != "") _state = state;
+        if (state["roomId"].Str != "") { _state = state; Gone(state); }
         Change();
     }
 
     async void Online(bool on)
     {
-        if (!on) { _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
+        if (!on) { ClaimAt = SideUntil = null; _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
         if (!_ready) return;
         try { await Join(); }
         catch (ApiError e) when (e.Code != "offline") { App.Say(e.Message, true); Route.Go($"/{Game}/play"); }
@@ -211,6 +211,17 @@ public partial class DuelScreen : Screen
         }
     }
 
+    /// <summary>When the other player's absence may be claimed as a win, and when the next game starts by itself (<see cref="Seconds"/>).</summary>
+    public double? ClaimAt { get; private set; }
+    public double? SideUntil { get; private set; }
+    void Gone(J room)
+    {
+        var runs = room["phase"].Str is "playing" or "siding";
+        var gone = Watching || !runs ? default : room["seats"].FirstOrDefault(s => s["playerId"].Str != Rooms.Me && s["claimIn"].IsNumber);
+        ClaimAt = gone.None ? null : Seconds + gone["claimIn"].Num;
+        SideUntil = runs && room["sideTime"].IsNumber ? Seconds + room["sideTime"].Num : null;
+    }
+
     string? Said(J b)
     {
         var mine = b["seat"].Int == Me;
@@ -220,6 +231,7 @@ public partial class DuelScreen : Screen
     void RoomChanged(J room)
     {
         if (room["roomId"].Str != Room) return;
+        Gone(room);
         // A lobby that waits for a rematch is not this duel any more: the finished table keeps its names and its score.
         if (room["phase"].Str == "waiting" && !View.None) return;
         if (room["phase"].Str == "siding") _queue.Enqueue((() => { _state = room; Change(); }, null)); else { _state = room; Change(); }
@@ -292,6 +304,7 @@ public partial class DuelScreen : Screen
     void End(J b, List<J> rest)
     {
         if (rest.Count > 0) { Note(rest); Rules.News(rest); }
+        if (!b["more"].Bool) ClaimAt = SideUntil = null;
         Over = b; _prompt = null; Focus = null; _left[0] = _left[1] = null; _runs[0] = _runs[1] = false;
         if (Table is not null) { Table.Over = true; var won = !b["winner"].IsNumber ? 0 : b["winner"].Int == Me ? 1 : -1; if (won != 0) Sound.Play(won > 0 || Watching ? "win" : "lose", after: .4); if (won != 0) Table.Effects.Play(new Fx(won > 0 ? "win" : "lose", Side: won), null, null); }
         Change();

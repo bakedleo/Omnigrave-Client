@@ -220,6 +220,7 @@ public partial class DuelScreen
             return;
         }
         _side = LobbySide.Between(this);
+        _side.Extra = () => Full ? new DuelAway(this) : null;
         _side.Room(_state, Me);
         AddChild(_side.Fill());
     }
@@ -260,6 +261,7 @@ public partial class DuelScreen
         b = Ui.Button("Arena", () => ArenaMenu(b), kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;
         shell.Tools.AddChild(b);
+        shell.Tools.AddChild(new DuelAway(this));
     }
 
     void Options(Button from) => App.Menu(from, Ui.Col(0,
