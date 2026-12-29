@@ -30,6 +30,8 @@ public class CardGame(string id)
 
     /// <summary>The game's import window over the list of decks. Null: only Omnigrave's own deck files.</summary>
     public virtual Action? Import(Action done) => null;
+    /// <summary>Another program on the computer whose decks come in by themselves.</summary>
+    public virtual IDeckSource? Source => null;
     /// <summary>One deck as a file other programs read: its ending, such as ".ydk", and its text.</summary>
     public virtual (string Ending, Func<Deck, string> Write)? DeckFile => null;
     /// <summary>The game's card back, a file of its pack, and others to pick from by name.</summary>
@@ -83,7 +85,6 @@ public static class Games
         ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
         ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
         ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
-        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
     };
     static readonly Dictionary<string, CardGame> Made = [];
     public static CardGame For(string id) => Made.TryGetValue(id, out var had) ? had : Made[id] = Lines.TryGetValue(id, out var make) ? make() : new CardGame(id);

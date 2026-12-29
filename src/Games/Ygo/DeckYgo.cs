@@ -13,6 +13,7 @@ public sealed class YgoGame() : CardGame("ygo")
     public override string CardBack => "data/card-back.jpg";
     public override IReadOnlyDictionary<string, string> MoreBacks { get; } = new Dictionary<string, string> { ["Anime"] = "data/card-back-anime.jpg" };
     public override (string, Func<Deck, string>)? DeckFile => (".ydk", d => Codes.Ydk(d.Zones, d.Name));
+    public override IDeckSource Source { get; } = new OmegaSource();
     public override Action Import(Action done) => () => DeckPick.Import(done);
 }
 
