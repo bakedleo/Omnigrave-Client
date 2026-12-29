@@ -10,6 +10,7 @@ public partial class PlayRooms : Screen
     List<J>? _rooms;
     string _failed = "", _only = "";
     bool _open, _building;
+    float _wide;
     readonly Dictionary<string, string> _typed = [];
     VBoxContainer _lobbies = null!, _live = null!, _invites = null!;
     Label _liveCount = null!, _inviteCount = null!;
@@ -19,7 +20,7 @@ public partial class PlayRooms : Screen
 
     public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Load; FriendsInbox.Changed += Fill; FriendsLine.Changed += Fill; }
     public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Load; FriendsInbox.Changed -= Fill; FriendsLine.Changed -= Fill; }
-    public override void _Ready() => Resized += () => { if (Now_ != _shape && !_building) { _building = true; Callable.From(() => { _building = false; this.Clear(); Build(); }).CallDeferred(); } };
+    public override void _Ready() => Resized += () => { if (Mathf.Abs(Size.X - _wide) > 2) { _wide = Size.X; _shown = ""; if (_lobbies is not null) Fill(); } if (Now_ != _shape && !_building) { _building = true; Callable.From(() => { _building = false; this.Clear(); Build(); }).CallDeferred(); } };
 
     Shape Now_ => Size.X < 600 ? Shape.Tall : Size.X < 860 ? Shape.Narrow : Shape.Wide;
 
@@ -32,7 +33,7 @@ public partial class PlayRooms : Screen
         AddChild(timer);
         (_lobbies, _live, _invites) = (Ui.Col(0), Ui.Col(0), Ui.Col(0));
         (_liveCount, _inviteCount) = (Ui.Text("", null, 14, 700), Ui.Text("", null, 14, 700));
-        var formats = Ui.Select([("", "Any Format"), .. Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str))], _only, f => { _only = f; _shown = ""; Fill(); }).Do(o => { o.SizeFlagsHorizontal = SizeFlags.Fill; o.CustomMinimumSize = new(_shape == Shape.Tall ? 116 : 150, 0); o.SizeFlagsVertical = SizeFlags.ShrinkCenter; });
+        var formats = Ui.Select([("", "Any Format"), .. Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str))], _only, f => { _only = f; _shown = ""; Fill(); }).Do(o => { o.SizeFlagsHorizontal = SizeFlags.Fill; o.CustomMinimumSize = new(_shape == Shape.Tall ? 116 : 150, App.Touch ? 40 : 32); o.SizeFlagsVertical = SizeFlags.ShrinkCenter; });
         var which = Ui.Choice([(false, "All"), (true, "Open")], _open, o => { _open = o; _shown = ""; Fill(); });
         var phone = _shape != Shape.Wide || App.It.Size.Y < 500;
         var lobbies = Ui.Panel("Lobbies", phone ? _lobbies : Ui.Scroll(_lobbies), _shape == Shape.Wide ? Ui.IconButton("grid", "Reset Layout", Reset) : null, which, formats);
@@ -86,6 +87,8 @@ public partial class PlayRooms : Screen
             Settings.More[key] = ((down ? a.Size.Y : a.Size.X) / all).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture);
             Settings.Save();
             Put();
+            _shown = "";
+            Fill();
         };
         return s;
     }
