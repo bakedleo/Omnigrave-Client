@@ -91,6 +91,8 @@ sealed class KeyForgeDuel : DuelGame
     void Choose(Option o) { if (Prompt?.Options.Find(x => x.Id == o.Id) is { } a) Duel.Choose(a); }
 
     static Spot Of(Drop d) => d.Zone == "table" ? Spot.Table : d.On != "" ? new("", 0, 1, d.On) : new(d.Zone, d.Index);
+    // Three houses with their signs.
+    public override float AskRoom => 116;
     public override Dictionary<string, List<Spot>>? Drops() { Sort(); return _plays.ToDictionary(p => p.Key, p => p.Value.Select(x => Of(x.At)).Distinct().ToList()); }
 
     // ---- the table ----
