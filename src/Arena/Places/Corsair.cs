@@ -17,7 +17,7 @@ public sealed class Corsair : Place
     static readonly Arm[] InTheBay = [new(1196, -420, 150, 2.5f, 0), new(1300, -300, 190, 3.3f, 2.1f), new(1110, -330, 120, 1.6f, 4.2f), new(-60, 760, 170, 4.4f, 1.2f)];
     // Place, phase and length.
     static readonly Color[] Pod = [new(236, 176, 0, 27), new(262, 214, .9f, 24), new(222, 240, 1.7f, 22), new(-226, 168, 2.6f, 26), new(-250, 206, 3.3f, 23)];
-    static readonly Color[] BayPod = [new(400, 410, 0, 58), new(240, 410, .7f, 50), new(300, 410, 1.5f, 53), new(900, 430, 2.4f, 53), new(980, 490, 3.1f, 48)];
+    static readonly Color[] BayPod = [new(260, 475, 0, 56), new(240, 410, .7f, 50), new(300, 410, 1.5f, 53), new(900, 430, 2.4f, 53), new(980, 490, 3.1f, 48)];
     const float BayWay = 1.2f, Fast = 85;
 
     // Each gull's own round: its middle, how wide, how high, its pace and phase. All paths are clear of canvas, masts, palms and the lighthouse
