@@ -12,7 +12,7 @@ public static class Settings
     public static int Quality = App.Touch ? 1 : 2;
     /// <summary>Frames a second at most; 0 lets the screen decide.</summary>
     public static int Frames;
-    public static double Tilt = .62, Speed = 1, Volume = .7, Music = .5, Ambience = .4, Effects = .65, Combat = .6, Abilities = .55, Interface = .25;
+    public static double Tilt = .62, Speed = 1, Volume = .2, Music = .5, Ambience = .4, Effects = .65, Combat = .6, Abilities = .55, Interface = .25;
     public static string TextSize = "M";
     /// <summary>Anything a screen wants to remember by itself: chosen tabs, sizes, sort orders.</summary>
     public static readonly Dictionary<string, string> More = [];

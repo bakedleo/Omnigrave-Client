@@ -15,12 +15,18 @@ public class CardGame(string id)
     /// <summary>The builder's parts for one open deck. Null while the game has none.</summary>
     public virtual IBuilderPart? Builder(DeckEditor editor) => null;
 
+    /// <summary>The page of a deck in a game whose decks are fixed. Null: the deck builder.</summary>
+    public virtual Control? DeckPage(string deck, Action back) => null;
+
     /// <summary>True for a game that draws its own picture of a deck instead of showing a cover card.</summary>
     public virtual bool DrawsDecks => false;
     /// <summary>That picture, in the shape of a card. Keep what was drawn: it is asked for again on each screen.</summary>
     public virtual Task<Texture2D?> DeckPicture(J deck) => Task.FromResult<Texture2D?>(null);
     /// <summary>The line under a deck's name, for a game that writes it anew.</summary>
     public virtual string DeckLine(J deck) => deck["line"].Str;
+
+    /// <summary>What the player's style of card adds to the path of a card's picture (see <see cref="Art.Dressed"/>).</summary>
+    public virtual string Dress => "";
 
     /// <summary>The game's import window over the list of decks. Null: only Omnigrave's own deck files.</summary>
     public virtual Action? Import(Action done) => null;
@@ -29,8 +35,6 @@ public class CardGame(string id)
     /// <summary>The game's card back, a file of its pack, and others to pick from by name.</summary>
     public virtual string? CardBack => null;
     public virtual IReadOnlyDictionary<string, string> MoreBacks => new Dictionary<string, string>();
-    /// <summary>A window that sides one deck before a duel. Null when the game has no side deck.</summary>
-    public virtual Action? Side(J deck) => null;
 }
 
 /// <summary>A game's part of the card library. It lives as long as the player's search does; Fill is called for every new frame (a turned phone, another theme, coming back).</summary>
@@ -53,6 +57,10 @@ public interface IBuilderPart
     /// <summary>Changes the parts of a deck that is opened, such as one saved before the game had all of them.</summary>
     Zones Open(Zones zones) => zones;
     void Fill(DeckFrame frame);
+    /// <summary>The first widths of the three panels, as shares.</summary>
+    (float Card, float Cards, float Deck) Widths => (1, 2, 2);
+    /// <summary>One thing the rules say against the deck, for a game whose texts hold symbols.</summary>
+    Control Problem(string text) => Ui.Lines(text, Look.Red2, 12, 600);
     /// <summary>What the import window says it takes, and the endings of the files it opens.</summary>
     string Placeholder => "Deck List";
     string[] Endings => [".txt"];
@@ -72,6 +80,10 @@ public static class Games
     // One line for each game.
     static readonly Dictionary<string, Func<CardGame>> Lines = new()
     {
+        ["keyforge"] = () => new Omnigrave.Games.KeyForge.KeyForgeGame(),
+        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
+        ["fow"] = () => new Omnigrave.Games.Fow.FowGame(),
+        ["ygo"] = () => new Omnigrave.Games.Ygo.YgoGame(),
     };
     static readonly Dictionary<string, CardGame> Made = [];
     public static CardGame For(string id) => Made.TryGetValue(id, out var had) ? had : Made[id] = Lines.TryGetValue(id, out var make) ? make() : new CardGame(id);

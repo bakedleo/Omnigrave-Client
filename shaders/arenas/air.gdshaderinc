@@ -1,10 +1,14 @@
-// What lives in the wood at night, each a MultiMesh of plain squares turned here: FIREFLY, BEAM (moonlight between the crowns), MIST, HALO (about the
-// moon), STAR (one that falls), LANTERN (paper lanterns that rise).
+// What floats in the air of an arena, each a MultiMesh of plain squares turned here (src/Arena/Places/Site.cs, Specks): FIREFLY, BEAM (light between
+// crowns or through a roof), MIST, HALO (about the moon), STAR (one that falls), LANTERN (paper lanterns that rise), EMBER (rises and twists), SPEW (what
+// a mountain throws up), GLARE (the glow of a fire), SHIMMER (hot air that bends what is behind it).
 #include "res://shaders/place.gdshaderinc"
 #include "res://shaders/noise.gdshaderinc"
 uniform vec3 tone : source_color = vec3(1.);
 uniform vec3 toward = vec3(0., .55, .84);
 uniform float power = 1.;
+#ifdef SHIMMER
+uniform sampler2D seen : hint_screen_texture, repeat_disable, filter_linear;
+#endif
 varying float full;
 varying vec4 more;
 
@@ -60,6 +64,36 @@ void vertex() {
 	on = mat2(vec2(cos(lean), sin(lean)), vec2(-sin(lean), cos(lean))) * on;
 	v = to_view(VIEW_MATRIX, to_godot(p)) + vec3(on * unit * more.z * (.4 + .6 * full), 0.);
 #endif
+#ifdef EMBER
+	// more: two random numbers, how high it rises, how large it is.
+	float f = fract(t * (.1 + .09 * more.y) + more.x * 13.), turn = more.x * 40. + f * (3. + 5. * more.y), wide = (2. + 7. * more.y) * f;
+	p += unit * vec3(cos(turn) * wide + 3. * sin(t * .3 + more.x * 9.) * f, sin(turn) * wide, more.z * (f * .7 + .3 * f * f));
+	float beat = .7 + .3 * sin(t * (9. + 7. * more.y) + more.x * 50.);
+	full = smoothstep(0., .06, f) * pow(1. - f, .8) * beat;
+	more.x = f;
+	v = to_view(VIEW_MATRIX, to_godot(p)) + vec3(on * unit * more.w * (1. - .5 * f), 0.);
+#endif
+#ifdef SPEW
+	// more: two random numbers, how high it is thrown, how large it is.
+	float beat = t * (.13 + .04 * more.y) + more.x, n = floor(beat), f = fract(beat), a = 6.283 * g_hash(vec2(n, more.y * 91.)), out_ = more.z * (.15 + .75 * g_hash(vec2(n + 5., more.y * 57.)));
+	float burst = .45 + .55 * smoothstep(.35, .8, g_noise(vec2(t * .11, 3.)));
+	p += unit * vec3(cos(a) * out_ * f, sin(a) * out_ * f, burst * more.z * (4. * f * (1. - f) - .9 * f * f) * (.6 + .6 * more.y));
+	full = smoothstep(0., .04, f) * (1. - smoothstep(.75, 1., f));
+	more.x = f;
+	v = to_view(VIEW_MATRIX, to_godot(p)) + vec3(on * unit * more.w * (1.15 - .6 * f), 0.);
+#endif
+#ifdef GLARE
+	// more: how large, how fast it flickers, a random number, how strong it is.
+	full = more.w * (.82 + .1 * sin(t * more.y + more.z * 20.) + .08 * sin(t * more.y * 2.7 + more.z * 50.));
+	v = to_view(VIEW_MATRIX, to_godot(p)) + vec3(on * unit * more.x, 0.);
+#endif
+#ifdef SHIMMER
+	vec3 eye = to_arena(CAMERA_POSITION_WORLD), side = normalize(vec3(eye.y - p.y, p.x - eye.x, 0.));
+	p += side * on.x * more.x * unit;
+	p.z += (on.y + .5) * more.y * unit;
+	full = smoothstep(14., 40., length(eye - p) / unit);
+	v = to_view(VIEW_MATRIX, to_godot(p));
+#endif
 	VERTEX = v;
 	MODELVIEW_MATRIX = mat4(1.);
 }
@@ -98,7 +132,33 @@ void fragment() {
 	a = mix(s * s * .34, 1., body) * full;
 	c = mix(tone, paper, body);
 #endif
-	float far = -VERTEX.z * .5, seen_ = 1. - hazy * .85 * smoothstep(arena_haze_way.x, arena_haze_way.y, far);
+#ifdef EMBER
+	float s = max(0., 1. - r);
+	a = (s * s * s * .5 + smoothstep(.3, .16, r)) * full;
+	c = mix(mix(vec3(1., .72, .28), tone, smoothstep(.0, .55, more.x)), vec3(.7, .06, .01), smoothstep(.55, 1., more.x));
+	c = mix(c, vec3(1., .9, .6), smoothstep(.2, .0, r) * (1. - more.x));
+#endif
+#ifdef SPEW
+	a = (smoothstep(.42, .34, r) + .5 * pow(max(0., 1. - r), 3.)) * full;
+	c = mix(vec3(1., .74, .3), tone, smoothstep(.1, .7, more.x));
+#endif
+#ifdef GLARE
+	float s = max(0., 1. - r);
+	a = s * s * (.35 + .65 * s) * full;
+#endif
+#ifdef SHIMMER
+	{
+		float x = u.x * more.x * .16, z = UV.y * more.y * .3 + arena_time * 1.5, k = pow(max(0., 1. - u.x * u.x), 1.5) * smoothstep(0., .25, 1. - UV.y) * smoothstep(0., .6, UV.y) * full;
+		vec2 push = vec2(g_noise(vec2(x, z)) - .5 + .5 * (g_noise(vec2(x * 2.7, z * 2.1)) - .5), .5 * (g_noise(vec2(x + 9., z * 1.2)) - .5));
+		c = textureLod(seen, SCREEN_UV + push * .011 * k, 0.).rgb;
+		a = smoothstep(0., .12, k);
+	}
+#endif
+#ifdef SHIMMER
+	float seen_ = 1.;
+#else
+	float seen_ = 1. - hazy * .85 * smoothstep(arena_haze_way.x, arena_haze_way.y, -VERTEX.z * .5);
+#endif
 	ALBEDO = c * power;
 	ALPHA = clamp(a, 0., 1.) * seen_;
 }

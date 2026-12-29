@@ -23,6 +23,7 @@ public partial class ArenaView : Node3D
     {
         var data = await ArenaData.Load(id, mini);
         var v = new ArenaView { Data = data, Quality = quality };
+        for (var i = 0; i < 4; i++) RenderingServer.GlobalShaderParameterSet("arena_stir_" + i, Vector4.Zero);
         await v.Make();
         return v;
     }
@@ -146,6 +147,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
                     var mesh = quality <= (p["mid"].Bool ? 1 : 0) && p.Has("low") ? p["low"].Int : p["mesh"].Int;
                     if (mesh < 0) break;
                     var n = p["kind"].Str == "many" ? p["many"][1].Int : 1;
+                    // Medium: woods and boulders away from the table are made of the lighter shapes too.
+                    if (quality == 1 && p["low"].Int > 0 && p["zone"].Str != "near" && n * a.Meshes[mesh].Indices > 12000) mesh = p["low"].Int;
                     if (n == 1 || p.Has("track") || p.Has("moves") || n * a.Meshes[mesh].Count <= Merge) Add(p, m, mesh, n);
                     else root.AddChild(Many(p, m, mesh, n));
                     break;
@@ -368,11 +371,14 @@ sealed class ArenaBuilder(ArenaData a, int quality)
             if (m.Has("cutout")) say.Add("CUTOUT");
             if (m.Has("sway")) say.Add("SWAY_FOOT=1.");
             if (m.Has("sway")) say.Add("SWAY");
+            // Leaves and grass.
+            if (m.Has("sway") && (m.Has("cutout") || m["rough"].F == 1)) say.Add("UNTURNED");
             if (m.Has("emissive")) say.Add("EMIT");
             if (clear) say.Add("GLASS=" + m["opacity"].FOr(1).ToString("0.0##", System.Globalization.CultureInfo.InvariantCulture));
             var shadows = !plain && !clear && quality > 0 && Shadow(a) is not null;
             if (shadows) say.Add("SHADOWS");
-            if (own != "") say.Add("SURFACE");
+            if (own != "") say.AddRange(["SURFACE", "QUALITY=" + quality]);
+            if (own != "" && quality == 0) say.Add("LOW");
             r.Shader = Shaders.Get("paint", (shadows ? "ambient_light_disabled,fog_disabled," : "unshaded,") + cull + (clear ? ",depth_draw_never" : ""), own, [.. say]);
             Light(a, r, plain, quality);
             if (m.Has("emissive")) r.SetShaderParameter("emit", V(m["emissive"]));
@@ -382,7 +388,8 @@ sealed class ArenaBuilder(ArenaData a, int quality)
         else if (kind == "cel")
         {
             if (m["locks"].Num > 0) say.Add("LOCKS=" + m["locks"].Num.ToString("0.0#", System.Globalization.CultureInfo.InvariantCulture));
-            r.Shader = Shaders.Get("cel", "unshaded," + cull, [.. say]);
+            if (own != "") say.AddRange(["SURFACE", "QUALITY=" + quality]);
+            r.Shader = Shaders.Get("cel", "unshaded," + cull, own, [.. say]);
             r.SetShaderParameter("key", V(m["key"]).Normalized()); r.SetShaderParameter("lit", V(m["lit"])); r.SetShaderParameter("shade", V(m["shade"]));
         }
         else

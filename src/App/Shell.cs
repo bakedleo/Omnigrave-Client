@@ -63,6 +63,9 @@ public partial class Shell : Control
     {
         var s = Route.Now;
         _stage.Show(s?.Stage ?? Screen.Behind.Whole);
+        // A phone gives a duel the whole window.
+        _head.Visible = s is not { Full: true };
+        _head.AddThemeStyleboxOverride("panel", s is Duel.DuelScreen ? LookTheme.Flat(Look.Bg0) : new StyleBoxEmpty());
         if (Tools.GetParent() is { } at) at.RemoveChild(Tools);
         _head.Clear();
         var w = App.It.Size.X;
@@ -109,7 +112,7 @@ public partial class Shell : Control
     void Foot(Screen? s, J game, bool known)
     {
         _foot.Clear();
-        _foot.Visible = known && !game.None && App.Upright && s is not Duel.DuelScreen;
+        _foot.Visible = known && !game.None && App.Upright && s is { Full: false };
         if (!_foot.Visible) return;
         _foot.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn.A(.94f)));
         var row = Ui.Row(0);
