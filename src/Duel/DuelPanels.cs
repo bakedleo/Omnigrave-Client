@@ -158,14 +158,17 @@ public partial class DuelScreen
         PaintWindows();
     }
 
-    readonly double[] _floatAt = new double[2];
+    // Numbers still rising by seat: the next one starts below them.
+    readonly (int Count, double Until)[] _rising = new (int, double)[2];
     void Float(int seat, int n)
     {
         if (!Settings.Motion || _plateBoxes[seat == Me ? 0 : 1] is not { } box) return;
+        var row = Seconds < _rising[seat].Until ? (_rising[seat].Count + 1) % 3 : 0;
+        _rising[seat] = (row, Seconds + 1.3 / Settings.Speed);
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14);
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14 + 21 * row);
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
