@@ -119,6 +119,27 @@ public partial class EffectsTry : Screen
         GetTree().Quit();
     }
 
+    // ---- pictures out of a real duel ----
+    static readonly string? Film_ = Arg("film", "") is { Length: > 0 } to ? to : null;
+    static readonly Dictionary<string, int> Filmed = [];
+    /// <summary>With --film=/tmp/duel- every kind of thing that happens in a duel is pictured the first times (--times=2), three times each. Best with a low Speed.</summary>
+    internal static async void Film(TableView table, Fx fx, string about)
+    {
+        if (Film_ is null) return;
+        var name = fx.Kind + (fx.How == "" ? "" : "-" + fx.How);
+        var n = Filmed[name] = Filmed.GetValueOrDefault(name) + 1;
+        GD.Print($"fx {name} {fx.Key}>{fx.To} side {fx.Side} amount {fx.Amount} {about}");
+        if (n > int.Parse(Arg("times", "2"))) return;
+        var began = TableView.Now;
+        var i = 0;
+        foreach (var at in new[] { 180, 480, 720 })
+        {
+            while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
+            RenderingServer.ForceDraw(false);
+            table.GetViewport().GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
+        }
+    }
+
     public override void _Process(double delta)
     {
         if (_table is null) return;

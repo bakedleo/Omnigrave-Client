@@ -51,6 +51,7 @@ public partial class Effects(TableView table)
     public void Play(Fx fx, CardNode? card, CardNode? to)
     {
         if (!On) return;
+        EffectsTry.Film(table, fx, $"{(card is null ? "no card" : "card")} {(to is null ? "" : "to")}");
         Wake();
         Crowd();
         // A blow comes first; what it does to players and cards shows when it lands.
