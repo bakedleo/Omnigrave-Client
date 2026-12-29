@@ -79,7 +79,7 @@ public static class CardUi
     public static void Zoom(string game, string key)
     {
         var s = CardShape.Of(game);
-        var box = App.It.Size - new Vector2(32, 32);
+        var box = App.Clear.Size - new Vector2(32, 32);
         var h = Math.Min(Math.Min(box.Y, box.X * s.Tall), 1000);
         CardOver.Show(new CenterContainer().With(Picture(game, key, "full").Do(p => p.CustomMinimumSize = new(h / s.Tall, h))));
     }
@@ -324,9 +324,13 @@ public partial class SuggestField : LineEdit
             col.AddChild(b);
         }
         var r = GetGlobalRect();
+        r.Position -= App.It.GlobalPosition;
+        var room = App.Clear.Grow(-8);
+        // Over the keyboard, wherever the page stands.
+        var foot = Math.Min(room.End.Y, App.It.Size.Y - App.Keyboard + App.Lift);
         _list = new PanelContainer { ThemeTypeVariation = "Float", CustomMinimumSize = new(Math.Max(r.Size.X, 260), 0) }.With(col);
         App.It.AddChild(_list);
         var h = _list.GetCombinedMinimumSize().Y;
-        _list.Position = new(Math.Clamp(r.Position.X, 8, Math.Max(8, App.It.Size.X - _list.CustomMinimumSize.X - 8)), r.End.Y + 2 + h > App.It.Size.Y ? r.Position.Y - h - 2 : r.End.Y + 2);
+        _list.Position = new(Math.Clamp(r.Position.X, room.Position.X, Math.Max(room.Position.X, room.End.X - _list.CustomMinimumSize.X)), r.End.Y + 2 + h > foot && r.Position.Y - h - 2 > App.Safe.T + App.Lift ? r.Position.Y - h - 2 : r.End.Y + 2);
     }
 }

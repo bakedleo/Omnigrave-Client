@@ -100,6 +100,7 @@ public partial class DuelScreen : Screen
     bool _ready;
     /// <summary>A duel that is over and only looked at: nothing goes to the server.</summary>
     private protected virtual bool Kept => false;
+    public bool Live => !Kept;
     private protected virtual Task Opened() => Task.CompletedTask;
     /// <summary>How much sooner than the table needs the next board may come.</summary>
     private protected virtual float Hurry => 1;
@@ -400,7 +401,9 @@ public partial class DuelScreen : Screen
         Table.Drops = Rules.Drops();
         Dress(laid);
         Table.Lay(laid);
+        if (!_seen) { _seen = true; if (!Kept) Table.Opening(); }
     }
+    bool _seen;
 
     // A deck may have a card back of its own.
     void Dress(Laid laid)

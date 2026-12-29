@@ -60,7 +60,7 @@ public partial class TableView
     public void ZoomBy(float k) { _zoom = Math.Clamp(_zoom * k, .6f, 3); if (_zoom <= 1) _pan = default; Turned?.Invoke(); }
     public void Home(float tilt = Seat.Home) { Tilt = tilt; _zoom = Arena.Data.Mini && Eye.Box is null ? .8f : 1; _pan = default; Turned?.Invoke(); }
     /// <summary>The camera rises and looks at the room when a game ends.</summary>
-    public bool Over { get; set; }
+    public bool Over { get; set { if (value && !field) Rise(); field = value; } }
     public void Shake(float k) { if (Settings.Motion) _shake = Math.Max(_shake, k); }
 
     bool _seated;
@@ -70,6 +70,7 @@ public partial class TableView
         var k = Settings.Motion ? 1 - MathF.Exp(-delta * 9) : 1;
         var tilt = Eye.Box is not null ? 0 : _tilt;
         if (Math.Abs(Eye.Tilt - tilt) + Math.Abs(Eye.Zoom - _zoom) + (Eye.Pan - _pan).Length() > 1e-4f) { Eye.Tilt = Mathf.Lerp(Eye.Tilt, tilt, k); Eye.Zoom = Mathf.Lerp(Eye.Zoom, _zoom, k); Eye.Pan = Eye.Pan.Lerp(_pan, k); }
+        Head(delta);
         var view = GetViewport().GetVisibleRect().Size;
         var pan = Eye.Pan;
         if (_shake > .0005f) { _shake *= MathF.Exp(-delta * 11); Eye.Pan += new Vector2(MathF.Sin((float)_t * 91), MathF.Cos((float)_t * 77)) * _shake * .16f; }
@@ -215,7 +216,8 @@ public partial class TableView
         }
         if (was && pressed is not null) { Held?.Invoke(pressed.Key, false); Hover(null); return; }
         if (_moved) { if (App.Touch) Hover(null); return; }
-        if (pressed is not null && pressed == At(p)) { Picked?.Invoke(pressed.Key, p); if (App.Touch) Hover(null); return; }
+        // It may have moved on between press and release: what was pressed counts.
+        if (pressed is not null && _cards.GetValueOrDefault(pressed.Key) == pressed) { Picked?.Invoke(pressed.Key, p); if (App.Touch) Hover(null); return; }
         if (PlaceAt(p, _laid.Open) is { } s) { _aim = null; Placed?.Invoke(new(s.Zone, s.Index, s.Side == 0 ? 1 : s.Side)); return; }
         Missed?.Invoke();
     }
@@ -243,22 +245,31 @@ public partial class TableView
     internal void Leave() { if (_held is null) { Hover(null); if (_aim is not null) { _aim = null; Lit(); } } }
 
     // ---- camera by hand ----
-    bool _turning, _shifting;
+    bool _turning, _shifting, _drags, _skipped;
+    Vector2 _turned;
+    float _tiltFrom;
     internal void Event(InputEvent e)
     {
         switch (e)
         {
             case InputEventMouseButton { ButtonIndex: MouseButton.Left } b when _fingers.Count < 2:
-                if (b.Pressed) Press(b.Position + Pad.GlobalPosition); else Release(b.Position + Pad.GlobalPosition);
+                _drags = false;
+                // A press while the camera shows the room only ends that.
+                if (b.Pressed && Skip()) { _skipped = true; break; }
+                if (!b.Pressed && _skipped) { _skipped = false; break; }
+                if (b.Pressed) { Press(b.Position + Pad.GlobalPosition); _drags = _pressed is null; } else Release(b.Position + Pad.GlobalPosition);
                 break;
-            case InputEventMouseButton { ButtonIndex: MouseButton.Right } b: _turning = b.Pressed; break;
+            case InputEventMouseButton { ButtonIndex: MouseButton.Right } b:
+                _turning = b.Pressed; _turned = default; _tiltFrom = _tilt; if (!b.Pressed) HeadBack();
+                break;
             case InputEventMouseButton { ButtonIndex: MouseButton.Middle } b: _shifting = b.Pressed; break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelUp, Pressed: true } b: ZoomAt(b.Position + Pad.GlobalPosition, 1.09f); break;
             case InputEventMouseButton { ButtonIndex: MouseButton.WheelDown, Pressed: true } b: ZoomAt(b.Position + Pad.GlobalPosition, 1 / 1.09f); break;
             case InputEventMouseMotion m:
                 var view = GetViewport().GetVisibleRect().Size;
-                if (_turning) Tilt = _tilt - m.Relative.Y / view.Y * 1.6f;
-                else if (_shifting) { _pan = (_pan + m.Relative / view).Clamp(-Vector2.One * .9f, Vector2.One * .9f); Turned?.Invoke(); }
+                if (_turning) { _turned += m.Relative; if (_moment == Moment.Hand || _turned.Length() > 5) HeadBy(_turned); }
+                // The empty table under the pointer moves the picture.
+                else if (_drags && (_moved || (m.Position + Pad.GlobalPosition - _from).Length() > 6) || _shifting) { _moved = true; _pan = (_pan + m.Relative / view).Clamp(-Vector2.One * .9f, Vector2.One * .9f); Turned?.Invoke(); }
                 else if (_fingers.Count < 2) Point(m.Position + Pad.GlobalPosition);
                 break;
             case InputEventScreenTouch t:
@@ -269,7 +280,7 @@ public partial class TableView
                     // A second finger: it was no press on a card.
                     if (_long && _pressed is not null) Held?.Invoke(_pressed.Key, false);
                     if (_slid is not null) foreach (var c in _along.Prepend(_slid)) if (IsInstanceValid(c)) Shove(c, default, 160);
-                    _pressed = _held = _slid = null; _loose = null; _long = false; _moved = true; Hover(null); Lit();
+                    _pressed = _held = _slid = null; _loose = null; _long = _drags = false; _moved = true; Hover(null); Lit();
                 }
                 break;
             case InputEventScreenDrag d:

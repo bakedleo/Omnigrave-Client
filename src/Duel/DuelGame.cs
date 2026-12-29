@@ -110,6 +110,10 @@ public abstract class DuelGame
     public virtual bool Sides => true;
     /// <summary>The rail's width for a window `w` wide.</summary>
     public virtual float RailWide(float w) => Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
+    /// <summary>The width of a player's plate on the table, `w` wide.</summary>
+    public virtual float PlateWide(float w) => Math.Clamp(w * .14f, 154, 195);
+    /// <summary>Nothing waits to resolve in this game: the rail shows the duel log instead of the resolution order.</summary>
+    public virtual bool LogInRail => false;
     /// <summary>The previewed card: picture, name, line, text. `box` scrolls.</summary>
     public abstract void Preview(VBoxContainer box, object? look);
     /// <summary>The large picture of the previewed card, for Zoom. Empty: no button.</summary>
@@ -141,6 +145,8 @@ public abstract class DuelGame
     public virtual string MenuName(string key) => "";
     /// <summary>More rows for the View panel and the Arena menu.</summary>
     public virtual IEnumerable<Control> ViewRows() => [];
+    /// <summary>Puts what those rows set back to how it was at first.</summary>
+    public virtual void ViewReset() { }
     public virtual IEnumerable<Control> ArenaRows() => [];
     /// <summary>Escape: close what only the game has open. True when there was something.</summary>
     public virtual bool Close() => false;

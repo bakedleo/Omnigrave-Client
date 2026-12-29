@@ -115,7 +115,7 @@ public partial class DeckShelf : ScrollContainer
             var n = 0;
             var first = g == 0 && !_plain;
             // A line of small tiles is lower while all its names fit on one line.
-            float High(int line) => _view == "S" && !cards.Skip(line * cols - (first ? 1 : 0)).Take(cols - (first && line == 0 ? 1 : 0)).Any(c => c.Long(w)) ? h - 15 : h;
+            float High(int line) => _view == "S" && !cards.Skip(line * cols - (first ? 1 : 0)).Take(cols - (first && line == 0 ? 1 : 0)).Any(c => c.Long(w)) ? h - 17 : h;
             var tallest = High(0);
             Rect2 At()
             {
@@ -126,7 +126,7 @@ public partial class DeckShelf : ScrollContainer
             {
                 var r = At();
                 if (rows && cols == 1) { r.Size = new(w, 44); y -= h - 44; }
-                else if (!rows) r.Size = new(w, MathF.Round(w * tall));
+                else if (!rows) r.Size = new(w - 6, MathF.Round((w - 6) * tall));
                 (_new.Position, _new.Size) = (r.Position, r.Size);
             }
             foreach (var c in cards) { var r = At(); (c.Position, c.Size) = (r.Position, r.Size); }
@@ -228,7 +228,7 @@ public partial class NewDeck : BaseButton
         var c = on ? Look.Gold2 : Look.Gold.A(.7f);
         foreach (var (a, b) in new[] { (new Vector2(.5f, .5f), new Vector2(Size.X, .5f)), (new(.5f, Size.Y - .5f), new(Size.X, Size.Y - .5f)), (new(.5f, .5f), new(.5f, Size.Y)), (new(Size.X - .5f, .5f), new(Size.X - .5f, Size.Y)) }) DrawDashedLine(a, b, c, 1, 4);
         var font = Look.Sans(700);
-        var size = _row || Size.X > 130 ? 14 : 12;
+        var size = _row || Size.X > 130 ? 14 : 13;
         var w = font.GetStringSize(_text, HorizontalAlignment.Left, -1, size).X;
         var icon = Look.Icon(_icon, 14);
         if (_row || Size.X > 130)
@@ -271,7 +271,7 @@ public partial class DeckCard : Control
         MouseFilter = MouseFilterEnum.Pass; FocusMode = FocusModeEnum.All; MouseDefaultCursorShape = CursorShape.PointingHand;
         _art = new DeckArt { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.Scale, TextureFilter = TextureFilterEnum.LinearWithMipmaps, MouseFilter = MouseFilterEnum.Ignore };
         var list = view == "list";
-        _name = Ui.Text("", null, list || view == "L" ? 14 : view == "M" ? 13 : 12, 700, true);
+        _name = Ui.Text("", null, list || view == "L" ? 14 : 13, 700, true);
         if (view == "S")
         {
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart; _name.MaxLinesVisible = 2; _name.VerticalAlignment = VerticalAlignment.Top;
@@ -296,9 +296,9 @@ public partial class DeckCard : Control
     public bool OnMenu(Vector2 at) => _menu.Visible && _menu.GetRect().HasPoint(at);
     bool Always => View != "S" || App.Touch;
 
-    public static float High(float w, float tall, string view) => MathF.Round(w * tall) + (view == "S" ? 48 : 70);
+    public static float High(float w, float tall, string view) => view == "S" ? MathF.Round((w - 6) * tall) + 45 : MathF.Round(w * tall) + 70;
     /// <summary>Its name takes two lines at this width.</summary>
-    public bool Long(float w) => Look.Sans(700).GetStringSize(_name.Text, HorizontalAlignment.Left, -1, _name.GetThemeFontSize("font_size")).X > w;
+    public bool Long(float w) => Look.Sans(700).GetStringSize(_name.Text, HorizontalAlignment.Left, -1, _name.GetThemeFontSize("font_size")).X > w - 6;
 
     public bool InSight { set { if (_seen == value) return; _seen = value; Picture(); } }
     void Picture() { if (_seen) _art.Show(_game, Deck, View == "list" || View == "S" && App.Scale * Size.X < 200 ? "small" : "full"); }
@@ -343,9 +343,9 @@ public partial class DeckCard : Control
         }
         var face = new Vector2(Size.X - 6, MathF.Round((Size.X - 6) * tall));
         (_art.Position, _art.Size) = (Vector2.Zero, face);
-        (_name.Position, _name.Size) = (new(0, face.Y + 15), new(Size.X, View == "S" ? 32 : 18));
+        (_name.Position, _name.Size) = (new(View == "S" ? 2 : 0, face.Y + (View == "S" ? 11 : 15)), new(View == "S" ? face.X : Size.X, View == "S" ? 36 : 18));
         var m = _menu.CustomMinimumSize;
-        if (View == "S") (_menu.Position, _menu.Size) = (new(face.X - m.X - 4, 4), m);
+        if (View == "S") (_menu.Position, _menu.Size) = (new(face.X - m.X - 4, face.Y - m.Y - 4), m);
         else
         {
             var y = face.Y + 34;
@@ -356,7 +356,7 @@ public partial class DeckCard : Control
         }
         _line.Visible &= View != "S"; _foot.Visible = View != "S";
         var fw = Math.Min(face.X - 8, Look.Sans(700).GetStringSize(_flag.Text, HorizontalAlignment.Left, -1, 11).X + 14);
-        (_flagBox.Position, _flagBox.Size) = (new(4, face.Y - 24), new(fw, 20));
+        (_flagBox.Position, _flagBox.Size) = (new(4, 4), new(fw, 20));
         QueueRedraw();
     }
 

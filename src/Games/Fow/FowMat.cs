@@ -91,7 +91,13 @@ public sealed partial class FowMat : TableLayout
                 if (!_rest.TryGetValue(rail, out var r)) continue;
                 for (var i = 0; i < rest.Count; i++)
                     if (r.Room > 0) Put(rest[i], r.X + (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2) * Math.Min(r.Size * .5f, r.Room / 2 / Math.Max(1, rest.Count / 2)), r.Y, r.Size, .002f + i * .01f);
-                    else Put(rest[i], r.X, r.Y + i * r.Step, r.Size);
+                    else
+                    {
+                        // Many of them close up, so that none lies on the other player's side. The sub-ruler keeps its own place.
+                        int first = rest[0].Zone == "SUB-RULER" ? 1 : 0, more = rest.Count - 1 - first;
+                        float from = r.Y + first * r.Step, step = more > 0 ? Math.Min(r.Step, Math.Max(.08f, (-.52f - from) / more)) : r.Step;
+                        Put(rest[i], r.X, i < first ? r.Y : from + (i - first) * step, r.Size, .002f + (step < r.Step ? (rest.Count - i) * .01f : 0));
+                    }
             }
         }
         return at;

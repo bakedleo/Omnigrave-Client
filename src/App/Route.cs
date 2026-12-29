@@ -67,6 +67,8 @@ public static class Route
             rest = parts.Skip(2).ToArray();
             if (!Lines.TryGetValue(line, out make)) { make = Lines["/"]; game = ""; }
         }
+        // On a phone the friends list covers the page that is wanted now.
+        if (App.It.Size.X < 1100) Screens.Friends.Close();
         if (Path != "" && Path != path) Back_.Add(Path);
         Path = path;
         var s = make();
@@ -74,6 +76,9 @@ public static class Route
         s.Parts = [.. rest.Select(Uri.UnescapeDataString)];
         Show(s);
     }
+
+    /// <summary>What the mouse's back button does: the place before this one, if there is one.</summary>
+    public static void Return() { if (Session.In && Back_.Count > 0) Back(); }
 
     /// <summary>The place before this one.</summary>
     public static void Back(string otherwise = "/")

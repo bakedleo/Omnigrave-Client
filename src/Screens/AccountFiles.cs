@@ -148,6 +148,7 @@ static unsafe class IosFiles
     static void Present(IntPtr window)
     {
         var top = (IntPtr)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowHandle);
+        if (top == 0 || window == 0) throw new ApiError("window", "Not available on this device.", 0);
         while (Send(top, S("presentedViewController")) is var over && over != 0) top = over;
         // An iPad hangs some windows from a place on the screen and insists on being told one.
         var bubble = Send(window, S("popoverPresentationController"));
@@ -191,7 +192,7 @@ static unsafe class IosFiles
         var kind = Send(objc_getClass("UTType"), S("typeWithIdentifier:"), Text("public.data"));
         var window = SendFlag(New("UIDocumentPickerViewController"), S("initForOpeningContentTypes:asCopy:"), List(kind), 1);
         Send(window, S("setDelegate:"), Ear());
-        Present(window);
+        try { Present(window); } catch (ApiError) { _file = null; throw; }
         return _file.Task;
     }
 
@@ -202,7 +203,7 @@ static unsafe class IosFiles
         var window = Send(New("UIImagePickerController"), S("init"));
         Send(window, S("setSourceType:"), 0);
         Send(window, S("setDelegate:"), Ear());
-        Present(window);
+        try { Present(window); } catch (ApiError) { _photo = null; throw; }
         return _photo.Task;
     }
 

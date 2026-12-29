@@ -308,6 +308,8 @@ sealed class KeyForgeDuel : DuelGame
 
     // ---- the rail ----
     public override bool Sides => false;
+    public override bool LogInRail => true;
+    public override float PlateWide(float w) => Math.Clamp(w * .16f, 218, 240);
     public override float RailWide(float w) => Math.Clamp(w * .175f, App.Touch ? 266 : 248, 340);
     public override Control? Section()
     {

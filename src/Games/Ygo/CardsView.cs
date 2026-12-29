@@ -29,7 +29,7 @@ static class View
             rows.With(new SuggestField("Set", f.Set, p.Sets, v => { f.Set = v; Went(); }), Pick("Rarity", p.Rarities, f.Rarity, v => f.Rarity = v, 140),
                 Ui.Row(4, CardUi.Number("Year Min", f.MinYear, v => { f.MinYear = Year(v); Went(); }, 84, 4), CardUi.Number("Year Max", f.MaxYear, v => { f.MaxYear = Year(v); Went(); }, 84, 4)));
         }
-        rows.With(CardUi.Chip("Scripted", f.Scripted, on => { f.Scripted = on; Went(); }), Ui.Button("Clear", () => { f.Clear(); again(); }));
+        rows.AddChild(Ui.Row(8, CardUi.Chip("Scripted", f.Scripted, on => { f.Scripted = on; Went(); }), Ui.Space(), Ui.Button("Clear", () => { f.Clear(); again(); }, size: Step.Small, kind: "Ghost")).Do(r => r.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill));
         bar = new CardFilters(look, "Name or Text", f.Words, w => { f.Words = w; changed(); }, Ui.Row(Ui.Choice(kinds, f.Kind, k => { f.Kind = k; changed(); })),
             CardUi.Chip("Anime", Anime.On, on => { Anime.On = on; Callable.From(() => (Route.Now as Screen)?.Build()).CallDeferred(); }), rows, true, "ygo") { Count = f.Count };
         return bar;

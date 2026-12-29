@@ -36,7 +36,7 @@ public partial class DuelNext : CenterContainer
         else if (!other.None && (ready || other["ready"].Bool)) col.AddChild(Ui.Muted(ready ? "Waiting for " + other["name"].Str : "Opponent Ready"));
         col.AddChild(Ui.Row(8, Ui.Button("Surrender", () => Surrender?.Invoke()).Do(b => b.Disabled = lost).Grow(), (ready ? Ui.Button("Unready", Back) : Ui.Button("Ready", Send, primary: true)).Do(b => b.Disabled = lost).Grow()));
         var box = Ui.Panel($"Game {_room["game"].IntOr(1)} of {_room["bestOf"].IntOr(3)} · {wins[_me].Int}-{wins[1 - _me].Int}", Ui.Pad(col, 14, 14));
-        box.CustomMinimumSize = new(Math.Min(340, App.It.Size.X - 24), 0);
+        box.CustomMinimumSize = new(Math.Min(340, App.Clear.Size.X - 24), 0);
         box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         AddChild(box);
     }

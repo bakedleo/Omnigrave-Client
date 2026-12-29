@@ -157,7 +157,7 @@ public partial class DuelScreen
         void Put()
         {
             var r = Table?.Anchor(key);
-            float high = Math.Min(col.GetCombinedMinimumSize().Y, App.It.Size.Y * .65f);
+            float high = Math.Min(col.GetCombinedMinimumSize().Y, App.Clear.Size.Y * .65f);
             scroll.CustomMinimumSize = new(212, high);
             box.Size = new(232, high + 20);
             var area = Area();
@@ -175,10 +175,9 @@ public partial class DuelScreen
     Control LogWindow()
     {
         var lines = Ui.Col(2);
-        foreach (var e in Log) if (Rules.Line(e) is { } l) lines.AddChild(l.Turn ? Ui.Pad(Ui.Caps(l.Text, Look.Gold), 0, 5, 0, 1) : Ui.Lines(l.Text, Look.Muted, 12));
+        AddLines(lines, 0);
         var scroll = Ui.Scroll(Ui.Pad(lines, 12, 8));
-        var score = _state["bestOf"].IntOr(1) > 1 ? Ui.Text($"G{View["game"].Int} · {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Gold, 12, 600) : null;
-        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Title("Duel Log", 13), score, Ui.Space(), Ui.IconButton("x", "Close Log", () => { _logOpen = false; Change(); }, Step.Small, "Ghost"))), scroll.Grow(true)));
+        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Title("Duel Log", 13), Games(), Ui.Space(), Ui.IconButton("x", "Close Log", () => { _logOpen = false; Change(); }, Step.Small, "Ghost"))), scroll.Grow(true)));
         var r = Area();
         var phone = _form is "tall" or "low";
         var size = phone ? new Vector2(r.Size.X, r.Size.Y * .55f) : new(Math.Min(390, r.Size.X * .5f), r.Size.Y * .44f);
@@ -193,7 +192,7 @@ public partial class DuelScreen
         var col = Ui.Col(6, Row("Text Size", Ui.Choice([("S", "S"), ("M", "M"), ("L", "L")], PreviewText, t => { PreviewText = t; Change(); })), Ui.Line());
         foreach (var c in Rules.ViewRows()) col.AddChild(c);
         col.With(Row("Zone Labels", Ui.Switch(Settings.ZoneLabels, v => Set(() => Settings.ZoneLabels = v))), Row("Motion", Ui.Switch(Settings.Motion, v => Set(() => Settings.Motion = v))), Row("Confirm Phase Change", Ui.Switch(Settings.ConfirmPhase, v => Set(() => Settings.ConfirmPhase = v))));
-        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Icon("eye", 15), Ui.Title("View", 13), Ui.Space(), Ui.IconButton("x", "Close", () => { _viewOpen = false; Change(); }, Step.Small, "Ghost"))), Ui.Pad(col, 14, 10)));
+        var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Stop }.With(Ui.Col(0, Head(Ui.Row(8, Ui.Icon("eye", 15), Ui.Title("View", 13), Ui.Space(), Ui.Button("Reset", () => Set(() => { PreviewText = "M"; Settings.ZoneLabels = Settings.Motion = true; Settings.ConfirmPhase = false; Rules.ViewReset(); }), size: Step.Small, kind: "Ghost"), Ui.IconButton("x", "Close", () => { _viewOpen = false; Change(); }, Step.Small, "Ghost"))), Ui.Pad(col, 14, 10)));
         p.Ready += () => { p.Size = new(320, 0); var r = new Rect2(Vector2.Zero, _windows.Size); p.Position = _form is "tall" or "low" ? new(r.End.X - 324, 46) : new(r.End.X - 328, Math.Max(4, r.End.Y - p.GetCombinedMinimumSize().Y - 190)); };
         return p;
     }
@@ -207,7 +206,7 @@ public partial class DuelScreen
         var box = Ui.Panel("Undo Request", Ui.Pad(Ui.Col(12, Ui.Row(10, Rooms.Face(name, 36), Ui.Col(0, Ui.Text(name, null, 14, 700), Ui.Muted("Take Back Last Move"))),
             Ui.Row(8, Ui.Chip(seen ? "Hidden Cards Seen" : "No Hidden Cards Seen", seen ? Ui.Tone.Bad : Ui.Tone.Good), Ui.Chip($"Undo {undo["used"].Int}")),
             Ui.Row(8, Ui.Button("Decline", () => Reply(false)).Do(b => b.Grow()), Ui.Button("Allow", () => Reply(true), primary: true).Do(b => b.Grow()))), 14, 14));
-        box.CustomMinimumSize = new(Math.Min(420, App.It.Size.X - 16), 0); box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        box.CustomMinimumSize = new(Math.Min(420, App.Clear.Size.X - 16), 0); box.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         return dim.With(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(box));
     }
 
@@ -250,7 +249,7 @@ public partial class DuelScreen
         if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
         _big = null;
         if (card is null) return;
-        var r = new Rect2(Vector2.Zero, App.It.Size);
+        var r = App.Clear;
         var box = Ui.Col(5);
         Rules.Preview(box, card);
         var p = new PanelContainer { ThemeTypeVariation = "Float", MouseFilter = MouseFilterEnum.Ignore }.With(Ui.Pad(box, 12, 12));
@@ -265,8 +264,8 @@ public partial class DuelScreen
             for (var i = 0; i < 2; i++) { p.Size = new(wide, 0); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(p)) return; }
             var high = Math.Min(p.GetCombinedMinimumSize().Y, r.Size.Y - 24);
             p.Size = new(wide, high);
-            var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.Size.X / 2 ? r.Size.X - wide - 12 : 12;
-            p.Position = new(x, _form == "tall" ? a.GetCenter().Y > r.Size.Y / 2 ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
+            var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.GetCenter().X ? r.Size.X - wide - 12 : 12;
+            p.Position = r.Position + new Vector2(x, _form == "tall" ? a.GetCenter().Y > r.GetCenter().Y ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
             p.Modulate = Colors.White;
         };
         App.It.AddChild(_big = p);
@@ -330,7 +329,7 @@ public partial class DuelScreen
         }
         Fill();
         var scroll = Ui.Scroll(Ui.Pad(col, 12, 12));
-        scroll.CustomMinimumSize = new(300, Math.Min(col.GetCombinedMinimumSize().Y + 24, App.It.Size.Y - 70));
+        scroll.CustomMinimumSize = new(300, Math.Min(col.GetCombinedMinimumSize().Y + 24, App.Clear.Size.Y - 70));
         if (from is not null) App.Menu(from, scroll, width: 300);
         else App.Dialog("Arena", scroll, 320);
     }

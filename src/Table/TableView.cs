@@ -144,6 +144,8 @@ public partial class TableView : Node3D
     /// <summary>Lays a board. Cards that moved fly, the rest closes up.</summary>
     public void Lay(Laid next)
     {
+        // Once the game is over nobody attacks any more.
+        if (Over && next.Pieces.Any(p => p.Attacking || p.Defending)) next.Pieces = [.. next.Pieces.Select(p => p with { Attacking = false, Defending = false })];
         var before = _laid;
         _laid = next;
         var berths = Layout.Place(next.Pieces, next.Open);
@@ -308,7 +310,8 @@ public partial class TableView : Node3D
             var (way, _, waits) = Course(a, target is null ? null : _cards[target.Key]);
             Shove(a, way * waits + new Vector3(0, 0, .12f), PushTime);
         }
-        foreach (var c in _cards.Values) if (!c.Piece.Attacking && c.Push != default && c.PushStart < 0) Shove(c, default, 400);
+        // Also one still on its way to where it would have waited.
+        foreach (var c in _cards.Values) if (!c.Piece.Attacking && (c.PushStart < 0 ? c.Push : c.PushThen is null ? c.PushTo : default) != default) Shove(c, default, 400);
     }
     /// <summary>How far left or right a card lies, for its sounds.</summary>
     public float Across(string key) => Find(key)?.Now.At.X ?? 0;
@@ -536,6 +539,8 @@ public partial class TableView : Node3D
         float x = j * step, y = Math.Max(-.792f - .0011f * j * j + .102f * c.Lift, -.958f + high * 1.1f);
         if (Eye.Box is not null) y = -1 + high * (1.08f + .1f * c.Lift) + HandUp * 2;
         if (_held == c && _loose is { } free) { x = (free.X - open.GetCenter().X) / open.Size.Y; y = -(free.Y - open.GetCenter().Y) / open.Size.Y * 2; }
+        // While the player looks around, the hand is lowered out of sight.
+        y -= 1.1f * Ease(Eye.Room);
         var on = open.GetCenter() + new Vector2(x, -y / 2) * open.Size.Y;
         var depth = Eye.Hand - i * .012f - c.Lift * .6f;
         // Godot's ProjectPosition leaves out the offset of a frustum camera.
@@ -589,6 +594,10 @@ public partial class TableView : Node3D
         return [.. new[] { new Vector3(-w, h, 0), new(w, h, 0), new(w, -h, 0), new(-w, -h, 0) }.Select(v => Eye.OnScreen(p.At + b * v))];
     }
 
-    /// <summary>Another arena took this one's place: colours and light follow.</summary>
-    public override void _ExitTree() => Effects.Clear();
+    /// <summary>The table goes. Its pad stands among the panels of the screen, so it has to be taken along; else it holds the table and its whole arena.</summary>
+    public override void _ExitTree()
+    {
+        Effects.Clear();
+        if (_pad is not null && IsInstanceValid(_pad)) _pad.QueueFree();
+    }
 }

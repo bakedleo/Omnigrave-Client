@@ -41,7 +41,7 @@ public partial class Profile : Screen
         words.TextChanged += t => find.Disabled = t.Trim() == "";
         words.TextSubmitted += _ => find.EmitSignal(BaseButton.SignalName.Pressed);
         if (!PageParts.Narrow) words.SizeFlagsHorizontal = SizeFlags.Fill;
-        var head = PageParts.Heading("Player Profiles", Ui.Row(8, words, find, Owner_ != Session.Name ? Ui.Button(PageParts.Narrow ? "Mine" : "My Profile", () => Route.Go("/profile")) : null).Do(r => { if (PageParts.Narrow) r.Grow(); r.SizeFlagsVertical = SizeFlags.ShrinkCenter; }));
+        var head = PageParts.Heading("Player Profiles", Ui.Row(8, words, find, Ui.Button(PageParts.Narrow ? "Mine" : "My Profile", () => { if (Route.Path != "/profile") Route.Go("/profile"); })).Do(r => { if (PageParts.Narrow) r.Grow(); r.SizeFlagsVertical = SizeFlags.ShrinkCenter; }));
         _hold = Ui.Col((int)Gap);
         var col = Ui.Col((int)Gap, head, _hold);
         var side = PageParts.Side;
@@ -107,7 +107,7 @@ public partial class Profile : Screen
         var size = PageParts.Low ? 36 : narrow ? 44 : 72;
         var about = Ui.Col(3).Grow();
         about.Alignment = BoxContainer.AlignmentMode.Center;
-        about.AddChild(Ui.Row(10, Ui.Lines(p["name"].Str, null, PageParts.Low ? 18 : narrow ? 20 : 26, 700).Do(l => { if (p["friend"].Bool) { l.AutowrapMode = TextServer.AutowrapMode.Off; l.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; } }), p["friend"].Bool ? Ui.Chip("Friend") : null));
+        about.AddChild(Ui.Row(10, Ui.Lines(p["name"].Str, null, PageParts.Low ? 20 : narrow ? 22 : 28, 700).Do(l => { l.AddThemeFontOverride("font", Look.Display()); if (p["friend"].Bool) { l.AutowrapMode = TextServer.AutowrapMode.Off; l.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; } }), p["friend"].Bool ? Ui.Chip("Friend") : null));
         if (p["bio"].Str != "") about.AddChild(Ui.Lines(p["bio"].Str));
         List<string> facts = [];
         if (p["game"].Str != "") facts.Add("Favorite Game · " + DuelText.Game(p["game"].Str));
@@ -143,9 +143,10 @@ public partial class Profile : Screen
             var id = d["id"].Str;
             var g = Session.Game(d["game"].Str);
             var face = new PageDeckFace(d);
-            var b = Ui.Item(Ui.Row(10, face, Ui.Col(1, Ui.Text(d["name"].Str, null, 14, 700, cut: true), Ui.Text($"{g["name"].Or(d["game"].Str)} · {g["formats"].FirstOrDefault(f => f["id"].Str == d["format"].Str)["name"].Or(d["format"].Str)}", Look.Muted, 13, cut: true)).Grow().Do(c => c.Alignment = BoxContainer.AlignmentMode.Center)), null, height: 57);
+            var name = Ui.Text(d["name"].Str, id == _deckId ? Look.Gold2 : null, 14, 700, cut: true);
+            var b = Ui.Item(Ui.Row(10, face, Ui.Col(1, name, Ui.Text($"{g["name"].Or(d["game"].Str)} · {g["formats"].FirstOrDefault(f => f["id"].Str == d["format"].Str)["name"].Or(d["format"].Str)}", Look.Muted, 13, cut: true)).Grow().Do(c => c.Alignment = BoxContainer.AlignmentMode.Center)), null, height: 57);
             b.ToggleMode = true; b.ButtonGroup = group; b.ButtonPressed = id == _deckId;
-            b.Toggled += on => { if (on && id != _deckId) View(id); };
+            b.Toggled += on => { name.AddThemeColorOverride("font_color", on ? Look.Gold2 : Look.Text); if (on && id != _deckId) View(id); };
             lazy.Add(b, face.Load);
             _rows[id] = b;
             list.AddChild(b);

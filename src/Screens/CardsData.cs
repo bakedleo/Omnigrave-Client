@@ -13,9 +13,5 @@ public static class CardData
     }
 
     /// <summary>Call once a game's cards are all read: gives the memory the files took back to the device, a moment later and off the main thread.</summary>
-    public static async void Tidy()
-    {
-        await Task.Delay(700).ConfigureAwait(false);
-        GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
-    }
+    public static void Tidy() => Spare.Soon();
 }

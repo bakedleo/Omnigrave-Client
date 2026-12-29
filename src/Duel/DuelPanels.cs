@@ -43,7 +43,7 @@ public partial class DuelScreen
     /// <summary>Lays out the screen for its shape. The panels are filled by Paint.</summary>
     void Frame()
     {
-        _rail = null; _question = null; _asking = _card = _order = _foot = _section = null; _cardHead = _orderHead = null; _over = null;
+        _rail = null; _question = null; _asking = _card = _order = _foot = _section = null; _cardHead = _orderHead = null; _over = null; _logLines = null; _logScroll = null;
         _besideRail.Clear(); _grip = null;
         _field = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
         _hud = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
@@ -71,7 +71,7 @@ public partial class DuelScreen
             box.AnchorTop = box.AnchorBottom = top ? 0 : 1;
             box.OffsetLeft = 12; box.OffsetTop = box.OffsetBottom = top ? 12 : -12;
             box.GrowVertical = top ? GrowDirection.End : GrowDirection.Begin;
-            box.CustomMinimumSize = new(Math.Clamp((App.It.Size.X - wide) * .14f, 154, 195), 0);
+            box.CustomMinimumSize = new(Rules.PlateWide(App.It.Size.X - wide), 0);
             _hud.AddChild(_plateBoxes[i] = box);
         }
         _question = Boxed(LookTheme.Pad(new CutBox(), 15, 12), _asking = Ui.Col(8));
@@ -98,11 +98,35 @@ public partial class DuelScreen
         var waits = Ui.Scroll(_order);
         waits.SizeFlagsVertical = SizeFlags.Fill;
         _order.Resized += () => waits.CustomMinimumSize = new(0, Math.Min(_order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f));
-        col.With(Head(_cardHead), Ui.Scroll(Ui.Pad(_card, 12, 10)).Grow(true), _section, Boxed(Side(0, 1, 0, 0), Ui.Col(0, Head(_orderHead), waits)), _foot);
+        var card = Ui.Scroll(Ui.Pad(_card, 12, 10)).Grow(true);
+        if (Rules.LogInRail)
+        {
+            _order = null; waits.Free();
+            _logged = 0;
+            waits = _logScroll = Ui.Scroll(Ui.Pad(_logLines = Ui.Col(2), 12, 8)).Grow(true);
+            card.SizeFlagsStretchRatio = 2.3f;
+        }
+        var below = Ui.Col(0, Head(_orderHead), waits);
+        col.With(Head(_cardHead), card, _section, Boxed(Side(0, 1, 0, 0), below).Do(b => { if (Rules.LogInRail) b.Grow(true); }), _foot);
         AddChild(_rail.With(col));
     }
 
     static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34).Do(p => p.SetMeta("head", true));
+
+    /// <summary>The panels' color goes on to the edges of the glass, under the island and the home bar.</summary>
+    void Edges(float rail)
+    {
+        if (!Full) return;
+        var on = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
+        on.Draw += () =>
+        {
+            var (_, t, r, b) = App.Safe;
+            var (w, h) = (on.Size.X, on.Size.Y);
+            if (rail == 0) { on.DrawRect(new(0, -t, w, t), Look.Pn); on.DrawRect(new(0, h, w, b), Look.Pn); }
+            else { on.DrawRect(new(w, -t, r, h + t + b), Look.Pn); on.DrawRect(new(w - rail, h, rail, b), Look.Pn); }
+        };
+        AddChild(on);
+    }
 
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
     private protected virtual void Tall()
@@ -114,6 +138,7 @@ public partial class DuelScreen
         _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(40));
         _foot = Ui.Col(0);
         _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
+        Edges(0);
         AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, _question.High(66)));
     }
 
@@ -123,6 +148,7 @@ public partial class DuelScreen
         const float wide = 212;
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
         AddChild(_field);
+        Edges(wide);
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
         _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;
@@ -142,7 +168,7 @@ public partial class DuelScreen
         var r = _field.GetGlobalRect();
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
-        Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Math.Clamp(r.Size.X * .14f, 154, 195) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
+        Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Rules.PlateWide(r.Size.X) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
         Table.HandScale = Form == "tall" ? Kept ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
@@ -169,7 +195,8 @@ public partial class DuelScreen
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14 + 21 * row);
+        // Upright the buttons stand in the opponent's plate: there it rises below them.
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, (_form == "tall" && seat != Me ? box.Size.Y + 28 : 14) + 21 * row);
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
@@ -263,9 +290,11 @@ public partial class DuelScreen
         }
     }
 
+    string _saying = "";
     void PaintQuestion()
     {
         if (_asking is not { } slot || _question is null) return;
+        var writes = slot.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Any(e => e.PlaceholderText == "Chat" && e.HasFocus());
         slot.Clear();
         // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
         var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
@@ -282,10 +311,12 @@ public partial class DuelScreen
             var lines = Ui.Col(2);
             foreach (var (name, text) in _chat.TakeLast(8)) lines.AddChild(Ui.Row(5, Ui.Text(name, Look.Gold, 12, 700), Ui.Text(text, null, 12, 500, true)));
             col.AddChild(lines);
-            var say = Ui.Input("Chat");
+            // The duel goes on while something is being written.
+            var say = Ui.Input("Chat", _saying, t => _saying = t);
             say.MaxLength = 200;
-            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = ""; };
+            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = _saying = ""; };
             col.AddChild(say);
+            if (writes) { say.Ready += () => { say.GrabFocus(); say.CaretColumn = _saying.Length; }; }
         }
         else if (Rules.Busy) hide = true;
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));
@@ -381,7 +412,9 @@ public partial class DuelScreen
         {
             head.Clear();
             var phone = _form is "tall" or "low";
-            if (!phone) head.With(Ui.Title("Resolution", 13), Ui.Text($"· {Rules.Waiting}", Look.Text, 13, 600).Do(l => l.Text = " " + l.Text), Ui.Space());
+            var log = !phone && Rules.LogInRail;
+            if (log) head.With(Ui.Title("Duel Log", 13), Games() is { } games ? Ui.Pad(games, 8, 0, 0, 0) : null, Ui.Space());
+            else if (!phone) head.With(Ui.Title("Resolution", 13), Ui.Text($"· {Rules.Waiting}", Look.Text, 13, 600).Do(l => l.Text = " " + l.Text), Ui.Space());
             else head.AddChild(Ui.Space());
             Button Small(string icon, string tip, Action act, bool can = true) => Ui.IconButton(icon, tip, act, Step.Small, "Ghost").Do(b => { b.Disabled = !can; if (!can) b.Modulate = new(1, 1, 1, .45f); });
             var playing = !Watching && Over is null;
@@ -389,7 +422,7 @@ public partial class DuelScreen
             head.AddChild(eye = Small("eye", "View", () => { _viewOpen = !_viewOpen; Change(); }));
             if (playing) head.With(Small("undo", "Undo", Undo, CanUndo), Small("surrender", "Surrender", Surrender));
             if (phone) { Button gear = null!; head.AddChild(gear = Small("gear", "Options", () => Options(gear))); }
-            head.AddChild(new Button { Text = "Log", ThemeTypeVariation = "Ghost", CustomMinimumSize = new(32, 28), MouseDefaultCursorShape = CursorShape.PointingHand }.Do(b => { b.Ready += () => b.Tight(3); b.AddThemeColorOverride("font_color", Look.Gold); b.AddThemeFontSizeOverride("font_size", Look.Px(12)); b.Pressed += () => { _logOpen = !_logOpen; Change(); }; }));
+            if (!log) head.AddChild(new Button { Text = "Log", ThemeTypeVariation = "Ghost", CustomMinimumSize = new(32, 28), MouseDefaultCursorShape = CursorShape.PointingHand }.Do(b => { b.Ready += () => b.Tight(3); b.AddThemeColorOverride("font_color", Look.Gold); b.AddThemeFontSizeOverride("font_size", Look.Px(12)); b.Pressed += () => { _logOpen = !_logOpen; Change(); }; }));
         }
         if (_order is { } order)
         {
@@ -398,6 +431,7 @@ public partial class DuelScreen
             if (order.GetChildCount() == 0) order.AddChild(Ui.Pad(Ui.Muted("No pending effects", 12), 12, 12));
             order.EmitSignal(Control.SignalName.Resized);
         }
+        PaintLog();
         if (_section is { } section) { section.Clear(); if (Rules.Section() is { } own) section.AddChild(own); }
         if (_foot is not { } foot) return;
         foot.Clear();
