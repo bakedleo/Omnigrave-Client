@@ -33,7 +33,7 @@ public partial class Decks : Screen
             if (Parts is ["import", ..]) Import();
         }
         var phone = App.Phone;
-        var wide = App.It.Size.X >= (1060 + (Balance.On(Game) ? 125 : 0) + (AiDecks.On(Game) ? 90 : 0) + (DeckSources.Found(Game) ? 95 : 0)) * Math.Max(1, Look.Type);
+        var wide = Wide;
         var head = Ui.Row(8);
         _tally = Ui.Text("", Look.Muted, 15, 600);
         head.AddChild(Ui.Title("Decks", App.Upright ? 26 : 30));
@@ -71,7 +71,9 @@ public partial class Decks : Screen
     }
 
     /// <summary>Which of the buttons that need an answer first are here.</summary>
-    string Offered => $"{Balance.On(Game)} {AiDecks.On(Game)} {DeckSources.Found(Game)}";
+    bool Wide => App.It.Size.X >= (1060 + (Balance.On(Game) ? 125 : 0) + (AiDecks.On(Game) ? 90 : 0) + (DeckSources.Found(Game) ? 95 : 0)) * Math.Max(1, Look.Type);
+    /// <summary>What the bar was built for.</summary>
+    string Offered => $"{Wide} {App.It.Size.X >= 900} {Balance.On(Game)} {AiDecks.On(Game)} {DeckSources.Found(Game)}";
     string _offered = "";
 
     List<Control> Tools()

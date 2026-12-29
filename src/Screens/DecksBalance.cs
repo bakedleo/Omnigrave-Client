@@ -46,8 +46,7 @@ public partial class Balance : Screen
             Load();
         }
         _drawn = "";
-        var wide = App.It.Size.X >= 800;
-        var low = App.It.Size.Y < 560;
+        var (wide, low) = _shape = Shape;
         _setup = Ui.Col(12);
         _tests = Ui.Col(0);
         _tally = Ui.Text("", Look.Muted, 13, 700);
@@ -147,9 +146,14 @@ public partial class Balance : Screen
 
     public override void _Process(double delta)
     {
+        if (_built && Shape != _shape && !App.Covered) { this.Clear(); Build(); return; }
         if (!_built || (_since += delta) < (_status["runs"].Any(Open) || _detail["reading"].Bool ? 2.5 : 60)) return;
         Load();
     }
+
+    /// <summary>Two columns or one, and little height or much.</summary>
+    static (bool Wide, bool Low) Shape => (App.It.Size.X >= 800, App.It.Size.Y < 560);
+    (bool, bool) _shape;
 
     // ---- a new test ----
     void Setup()

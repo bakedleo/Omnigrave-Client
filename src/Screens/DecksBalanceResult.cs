@@ -44,7 +44,7 @@ public partial class BalanceResult : VBoxContainer
             name.AddThemeFontOverride("font", Look.Sans(700)); name.AddThemeFontSizeOverride("font_size", Look.Px(15));
             foreach (var state in new[] { "normal", "hover", "pressed", "disabled", "hover_pressed" }) name.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
             foreach (var state in new[] { "font_hover_color", "font_pressed_color", "icon_hover_color", "icon_pressed_color" }) name.AddThemeColorOverride(state, Look.Gold2);
-            name.CustomMinimumSize = new(Math.Min(name.GetThemeFont("font").GetStringSize(name.Text, HorizontalAlignment.Left, -1, Look.Px(15)).X + 26, Math.Max(80, (App.It.Size.X - 90) * (Small ? .5f : .25f))), name.CustomMinimumSize.Y);
+            name.CustomMinimumSize = new(Math.Min(name.GetThemeFont("font").GetStringSize(name.Text, HorizontalAlignment.Left, -1, Look.Px(15)).X + 26, Math.Max(80, (App.It.Size.X - 90) * (App.It.Size.X < 800 ? .45f : .25f))), name.CustomMinimumSize.Y);
             name.SizeFlagsHorizontal = i == 0 ? SizeFlags.ShrinkBegin : SizeFlags.ShrinkEnd;
             var share = Ui.Text(any ? Percent(i == 0 ? s["share"].Num : 1 - s["share"].Num) : "–", Ink(i), Small ? 34 : 38, 800);
             share.HorizontalAlignment = i == 0 ? HorizontalAlignment.Left : HorizontalAlignment.Right;
