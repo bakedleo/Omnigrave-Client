@@ -194,6 +194,7 @@ static class Devtools
                 case "frames": // frames COUNT PREFIX: a picture of each of the first frames that are drawn
                     for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
                     break;
+                case "tell": App.Say(line[5..], line.EndsWith("!")); break; // tell TEXT: a message, a bad one with ! at its end
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "keyboard": Keys(N(1)); await Wait(.6); break; // keyboard POINTS: as if one came up; 0 takes it away
                 case "fields": // fields POINTS NAME: writes in every text field that shows, one after another, with a keyboard this high, and tells which it covers
