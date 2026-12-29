@@ -51,7 +51,8 @@ public static class FowPieces
         {
             var card = cards.Get(c.Id);
             var stone = card?.Stone == true;
-            items.Add(Lay(c, c.Controller, stone ? "stone" : "field", !stone && (card?.Def is not null || c.Atk != 0 || c.Def != 0) ? $"{c.Atk} / {Math.Max(0, c.Def - c.Damage)}" : "") with { Host = under.GetValueOrDefault(c.Key) });
+            items.Add(Lay(c, c.Controller, stone ? "stone" : "field", !stone && (card?.Def is not null || c.Atk != 0 || c.Def != 0) ? $"{c.Atk} / " : "") with { Host = under.GetValueOrDefault(c.Key) });
+            if (items[^1].Title != "") items[^1] = c.Damage > 0 ? items[^1] with { Hurt = Math.Max(0, c.Def - c.Damage).ToString() } : items[^1] with { Title = $"{c.Atk} / {c.Def}" };
         }
         foreach (var s in b.Sides)
         {
@@ -71,7 +72,7 @@ public static class FowPieces
                 if (open) piles[key] = (s.Seat, name);
                 items.Add(p with { Ready = open || p.Ready || own && name == "Stone deck" && v.CanCall });
             }
-            foreach (var c in s.Rulers) items.Add(Lay(c, s.Seat, cards.Get(c.Id)?.SubRuler == true ? "SUB-RULER" : "RULER", cards.Get(c.Id)?.SubRuler == true ? "Sub-Ruler" : "Ruler"));
+            foreach (var c in s.Rulers) items.Add(Lay(c, s.Seat, cards.Get(c.Id)?.SubRuler == true ? "SUB-RULER" : "RULER", cards.Get(c.Id)?.SubRuler == true ? "Sub-Ruler" : "Ruler") with { Engraved = true });
             Pile("Stone deck", s.StoneDeck, null, own && b.StonesLeft is not null);
             Pile("Grave", s.Grave.Count, s.Grave.LastOrDefault(), s.Grave.Count > 0);
             Pile("Deck", s.Deck, s.DeckTop, own && b.DeckLeft is not null);
@@ -83,14 +84,14 @@ public static class FowPieces
             foreach (var c in set)
             {
                 var title = c != set[0] ? "" : set.Count > 1 ? "Standby " + set.Count : "Standby";
-                if (!s.FaceDown(c.Key, v.Me, v.Watching)) { items.Add(Lay(c, s.Seat, "left", title)); continue; }
+                if (!s.FaceDown(c.Key, v.Me, v.Watching)) { items.Add(Lay(c, s.Seat, "left", title) with { Engraved = true }); continue; }
                 // The table never gets the face of a card that lies face down, not even the viewer's own.
-                items.Add(Lay(null, s.Seat, "left", title, c.Key) with { Ready = v.Live.Contains(c.Key), Picked = v.Picked.Contains(c.Key), Hint = v.Hint.Contains(c.Key) });
+                items.Add(Lay(null, s.Seat, "left", title, c.Key) with { Engraved = true, Ready = v.Live.Contains(c.Key), Picked = v.Picked.Contains(c.Key), Hint = v.Hint.Contains(c.Key) });
                 if (own && !v.Watching) shown[c.Key] = c;
             }
             if (s.StandbyCount > s.Standby.Count) Pile("Standby", s.StandbyCount - s.Standby.Count);
         }
-        foreach (var e in b.Chase) if (e.Kind == "spell" && e.Card.Key != "" && !shown.ContainsKey(e.Card.Key)) items.Add(Lay(e.Card, e.Controller, "right", "Spell"));
+        foreach (var e in b.Chase) if (e.Kind == "spell" && e.Card.Key != "" && !shown.ContainsKey(e.Card.Key)) items.Add(Lay(e.Card, e.Controller, "right", "Spell") with { Engraved = true });
         return (items, shown, piles);
     }
 

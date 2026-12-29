@@ -19,7 +19,10 @@ public sealed class FowCatalog
     /// <summary>How many entries the library shows with one for each card.</summary>
     public int Entries { get; private set; }
     /// <summary>Every printing.</summary>
-    public int Fronts => Cards.Count(c => !c.Back);
+    public int Fronts => _listed ??= Cards.Count(Listed);
+    int? _listed;
+    /// <summary>A back side is listed only when the card has no front, as some J-rulers.</summary>
+    public bool Listed(FowCard c) => !c.Back || Printings(c.Script).All(p => p.Back);
 
     readonly Dictionary<string, List<FowCard>> _printings = [], _backs = [];
     readonly Dictionary<string, List<List<FowCard>>> _versions = [];
