@@ -434,6 +434,8 @@ public partial class DuelScreen : Screen
         if (_marks && !_dirty && Rules is not null) Put(false);
         _marks = false;
         if (!_dirty) return;
+        // While a button is held down nothing is painted anew, or the press would be lost with it.
+        if (Input.IsMouseButtonPressed(MouseButton.Left) && GetViewport().GuiGetHoveredControl() is BaseButton { ToggleMode: false, ButtonPressed: true } held && IsAncestorOf(held)) return;
         _dirty = false;
         if (Rules is null) return;
         Rules.Changed();
