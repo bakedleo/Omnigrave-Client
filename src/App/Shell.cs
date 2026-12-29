@@ -87,7 +87,7 @@ public partial class Shell : Control
         if (known)
         {
             if (Session.In && !Play.Open && !_fresh) row.AddChild(Ui.Text("Offline", Look.Red2, 12, 600));
-            if (s is Duel.DuelScreen and not Screens.Replay) row.AddChild(w < 1200 ? Ui.IconButton("flag", "Report", () => Screens.Report.Open(), kind: "Glass") : Ui.Button("Report", () => Screens.Report.Open(), "flag", kind: "Glass"));
+            if (s is Duel.DuelScreen { Live: true }) row.AddChild(w < 1200 ? Ui.IconButton("flag", "Report", () => Screens.Report.Open(), kind: "Glass") : Ui.Button("Report", () => Screens.Report.Open(), "flag", kind: "Glass"));
             row.AddChild(Ui.IconButton(Settings.Mute ? "mute" : "sound", Settings.Mute ? "Sound On" : "Sound Off", () => { Settings.Mute = !Settings.Mute; Settings.Save(); Refresh(); }, kind: "Glass"));
             row.AddChild(Screens.Friends.Button(w < 1150));
             var face = Ui.Button("", kind: "Glass").Do(b => { b.TooltipText = b.AccessibilityName = "Account"; });
