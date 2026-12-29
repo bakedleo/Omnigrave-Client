@@ -1,4 +1,4 @@
-using Godot;
+using System.Runtime.InteropServices;
 
 namespace Omnigrave;
 
@@ -17,5 +17,24 @@ public static class Spare
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Forced, true);
         GC.WaitForPendingFinalizers();
         GC.Collect(GC.MaxGeneration, GCCollectionMode.Aggressive, true, true);
+        try { Loose(); } catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
     }
+
+    /// <summary>What the engine let go of stays with the app until the system's own store of memory is asked to hand it back.</summary>
+    static unsafe void Loose()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var how = stackalloc uint[2] { 1, 0 };
+            HeapSetInformation(0, 3, how, 8);
+            HeapCompact(GetProcessHeap(), 0);
+        }
+        else if (OperatingSystem.IsLinux()) malloc_trim(0);
+        else if (OperatingSystem.IsIOS() || OperatingSystem.IsMacOS()) malloc_zone_pressure_relief(0, 0);
+    }
+    [DllImport("kernel32")] static extern IntPtr GetProcessHeap();
+    [DllImport("kernel32")] static extern nuint HeapCompact(IntPtr heap, uint flags);
+    [DllImport("kernel32")] static extern unsafe int HeapSetInformation(IntPtr heap, int kind, void* what, nuint size);
+    [DllImport("libc")] static extern int malloc_trim(nuint keep);
+    [DllImport("/usr/lib/libSystem.dylib")] static extern nuint malloc_zone_pressure_relief(IntPtr zone, nuint goal);
 }
