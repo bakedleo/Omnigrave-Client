@@ -30,6 +30,13 @@ static class Names
     /// <summary>The house's id in any spelling: Star Alliance, StarAlliance, staralliance. Empty when it is none.</summary>
     public static string HouseId(string text) => ByLetters.TryGetValue(Letters(text), out var h) ? h.Id : "";
     public static string House(string id) => ByLetters.TryGetValue(Letters(id), out var h) ? h.Name : id;
+    static readonly Dictionary<string, string> Inks = new()
+    {
+        ["brobnar"] = "ff6a2a", ["dis"] = "d5489a", ["ekwidon"] = "f0483a", ["geistoid"] = "9b6bff", ["logos"] = "5aa9ff", ["mars"] = "54dc7a", ["ouboros"] = "ff7d3c", ["sanctum"] = "4db8ff", ["saurian"] = "ffc93c",
+        ["shadows"] = "e8c34a", ["skyborn"] = "a9d8ff", ["star-alliance"] = "4f8bff", ["unfathomable"] = "e06bd8", ["untamed"] = "5fd45a", ["redemption"] = "ffd98a", ["keyraken"] = "2fd3c0", ["elders"] = "e0a860", ["ironyx-rebels"] = "8fa3b8",
+    };
+    /// <summary>The light of a house: what its cards look like when something happens to them.</summary>
+    public static Godot.Color? Ink(string house) => Inks.TryGetValue(HouseId(house), out var c) ? new(c) : null;
     /// <summary>The line under a deck's name, its houses spelled properly.</summary>
     public static string DeckLine(string line) => string.Join(" · ", line.Split(" · ").Select(p => HouseId(p) is { Length: > 0 } id ? House(id) : p));
     public static string Capital(string word) => word.Length == 0 ? word : char.ToUpperInvariant(word[0]) + word[1..];
