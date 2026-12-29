@@ -77,7 +77,7 @@ public abstract class FowShelf(CardLook look)
         frame.Use(look, () => { Search(false); });
         _rows = new() { MouseFilter = Control.MouseFilterEnum.Ignore };
         Rows();
-        frame.SetFilters(_bar = new CardFilters(look, "Name, Text or Race", Filters.Words, w => { Filters.Words = w; Search(); }, more: _rows, key: "fow"));
+        frame.SetFilters(_bar = new CardFilters(look, "Name, Text or Race", Filters.Words, w => { var any = Filters.Any; Filters.Words = w; if (any != Filters.Any) Changed(); else Search(); }, more: _rows, key: "fow"));
         frame.Grid.Pick += i => { Pick(Found[i]); frame.OpenCard(); };
         Search(Picked is not null);
         Pane();

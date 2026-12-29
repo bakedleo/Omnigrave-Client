@@ -33,11 +33,12 @@ public partial class FowDeckList : VBoxContainer
         _cards = cards;
         this.Grow(true);
         AddThemeConstantOverride("separation", 0);
-        _scroll = Ui.Scroll(_list);
+        // A phone has no height to spare: there the choices scroll away with the cards.
+        _scroll = Ui.Scroll(App.Phone ? Ui.Col(0, _tools, _list) : _list);
         // The names of the section and part in sight stay at the top.
         var top = new Control { ClipContents = true, MouseFilter = MouseFilterEnum.Ignore }.Fill().With(_head.Do(h => { h.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); h.MouseFilter = MouseFilterEnum.Ignore; }));
         var hold = new Control { MouseFilter = MouseFilterEnum.Pass, ClipContents = true }.Grow(true).With(_scroll.Fill(), top);
-        this.With(_tools, hold);
+        this.With(App.Phone ? null : _tools, hold);
         _scroll.GetVScrollBar().ValueChanged += _ => Stick();
         _scroll.Resized += Stick;
         Tools();
@@ -176,7 +177,7 @@ public partial class FowDeckList : VBoxContainer
     void Stick()
     {
         if (_parts.Count == 0) return;
-        var y = _scroll.ScrollVertical;
+        var y = _scroll.ScrollVertical - (App.Phone ? _list.Position.Y : 0);
         var part = _parts.LastOrDefault(p => p.Head.Position.Y <= y + 32) ?? _parts[0];
         var key = part.Zone + " " + GetInstanceId() + " " + string.Join(',', _zones.GetValueOrDefault(part.Zone, []).Count, _zones.Sum(z => z.Value.Count));
         _head.Visible = y > 0;
