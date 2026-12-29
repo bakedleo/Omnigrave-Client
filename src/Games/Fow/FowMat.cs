@@ -31,13 +31,15 @@ public sealed partial class FowMat : TableLayout
         (_payY, _pay) = (V("payment").F, V("paySize").FOr(.86f));
         foreach (var from in new[] { mat, own })
         {
-            // On a wide table a pile that is empty most of the time shows no outline.
-            foreach (var (name, p) in from["piles"].Pairs) _piles[name] = new(p["x"].F, p["y"].F, p["size"].F, form == "" ? name is "Removed" or "Runes" or "Life break" : p["rare"].Bool, p["turns"].Bool);
+            // A zone few decks have shows its outline while it holds a card.
+            foreach (var (name, p) in from["piles"].Pairs) _piles[name] = new(p["x"].F, p["y"].F, p["size"].F, name is "Runes" or "Life break" or "SUB-RULER", p["turns"].Bool);
             foreach (var (name, r) in from["rest"].Pairs) _rest[name] = new(r["x"].F + (form == "" && name == "left" ? Aside : 0), r["y"].F, r["step"].F, r["size"].F, r["room"].F);
         }
+        // A rested ruler reaches over to the removed cards.
+        if (form == "" && _piles.TryGetValue("Removed", out var out_)) _piles["Removed"] = out_ with { X = out_.X + .09f };
         // The table asks here which zones are piles.
         foreach (var (name, p) in _piles) Zones[name] = new(name, "pile", false, p.X, p.Y, 1, 1, p.Size, 0, false, 1, true, false, []);
-        foreach (var (name, b) in own["boxes"].Pairs)
+        foreach (var (name, b) in own.Has("boxes") ? own["boxes"].Pairs : mat["boxes"].Select(b => (b["name"].Str, b)))
             foreach (var s in Both) _boxes.Add(new(name, -1, s, b["x"].F * s, b["y"].F * s, b["w"].F, b["h"].F, Row: true));
     }
     /// <summary>The sub-ruler and what stands by lie this much nearer to the middle than on the mat: a rested ruler would cover the first letter of the name.</summary>
@@ -47,11 +49,15 @@ public sealed partial class FowMat : TableLayout
     /// <summary>The zone of a piece on this table: its own place, or the side where the rest lies.</summary>
     string At(string zone) => zone is "field" or "stone" or "payment" or "hand" || _piles.ContainsKey(zone) ? zone : zone is "right" or "Deck" or "Grave" or "Removed" or "Runes" ? "right" : "left";
 
-    protected override IEnumerable<Slot> Outlines() => _boxes.Concat(Both.SelectMany(s => _piles.Where(p => !p.Value.Rare).Select(p => new Slot(p.Key, 0, s, p.Value.X * s, p.Value.Y * s, p.Value.Turns ? p.Value.Size : p.Value.Size * Aspect, p.Value.Size, Pile: true))));
+    protected override IEnumerable<Slot> Outlines() => _boxes.Concat(Both.SelectMany(s => _piles.Where(p => !p.Value.Rare || _used.Contains((p.Key, s))).Select(p => new Slot(p.Key, 0, s, p.Value.X * s, p.Value.Y * s, p.Value.Turns ? p.Value.Size : p.Value.Size * Aspect, p.Value.Size, Pile: true)))).Concat(_lone);
+    /// <summary>The rare zones that hold a card, and the places of cards without a zone of their own.</summary>
+    HashSet<(string, int)> _used = [];
+    List<Slot> _lone = [];
 
     public override Dictionary<string, Berth> Place(IReadOnlyList<Piece> pieces, IReadOnlyList<Tables.Spot> open)
     {
         Dictionary<string, Berth> at = [];
+        List<Slot> lone = [];
         foreach (var side in Both)
         {
             var mine = pieces.Where(p => p.Side == side && p.Zone != "hand").ToList();
@@ -89,6 +95,7 @@ public sealed partial class FowMat : TableLayout
                     return false;
                 }
                 if (!_rest.TryGetValue(rail, out var r)) continue;
+                if (r.Room > 0 && rest.Count > 0) lone.Add(new(rail, -1, side, r.X * side, r.Y * side, r.Size * Aspect + Math.Min(r.Room, (rest.Count - 1) * r.Size * .5f), r.Size));
                 for (var i = 0; i < rest.Count; i++)
                     if (r.Room > 0) Put(rest[i], r.X + (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2) * Math.Min(r.Size * .5f, r.Room / 2 / Math.Max(1, rest.Count / 2)), r.Y, r.Size, .002f + i * .01f);
                     else
@@ -96,10 +103,13 @@ public sealed partial class FowMat : TableLayout
                         // Many of them close up, so that none lies on the other player's side. The sub-ruler keeps its own place.
                         int first = rest[0].Zone == "SUB-RULER" ? 1 : 0, more = rest.Count - 1 - first;
                         float from = r.Y + first * r.Step, step = more > 0 ? Math.Min(r.Step, Math.Max(.08f, (-.52f - from) / more)) : r.Step;
+                        if (step == r.Step || i < first) lone.Add(new(rail, -1, side, r.X * side, (i < first ? r.Y : from + (i - first) * step) * side, r.Size * Aspect, r.Size));
                         Put(rest[i], r.X, i < first ? r.Y : from + (i - first) * step, r.Size, .002f + (step < r.Step ? (rest.Count - i) * .01f : 0));
                     }
             }
         }
+        HashSet<(string, int)> used = [.. pieces.Where(p => _piles.TryGetValue(p.Zone, out var spot) && spot.Rare).Select(p => (p.Zone, p.Side))];
+        if (!used.SetEquals(_used) || !lone.SequenceEqual(_lone)) { (_used, _lone) = (used, lone); Redraw(); }
         return at;
     }
 

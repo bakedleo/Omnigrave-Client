@@ -31,6 +31,26 @@ static class Devtools
         };
     }
 
+    static bool _gaps;
+    static async Task Gaps(App app, float seconds, float least)
+    {
+        _gaps = true; RenderingServer.RenderLoopEnabled = true; app.GetViewport().Disable3D = false;
+        ulong began = Time.GetTicksUsec(), last = began, sum = 0; int late = 0, all = 0;
+        // Drawing programs made: for the menus, with a mesh, with its surface, while drawing, and the finer ones afterwards.
+        static ulong[] Made() => [.. new[] { RenderingServer.RenderingInfo.PipelineCompilationsCanvas, RenderingServer.RenderingInfo.PipelineCompilationsMesh, RenderingServer.RenderingInfo.PipelineCompilationsSurface, RenderingServer.RenderingInfo.PipelineCompilationsDraw, RenderingServer.RenderingInfo.PipelineCompilationsSpecialization }.Select(k => RenderingServer.GetRenderingInfo(k))];
+        var had = Made();
+        while (Time.GetTicksUsec() - began < seconds * 1e6)
+        {
+            await app.ToSignal(app.GetTree(), SceneTree.SignalName.ProcessFrame);
+            var now = Time.GetTicksUsec(); all++;
+            if (now - last > least * 1000) { late++; sum += now - last; GD.Print($"gap {(now - last) / 1000} ms at {(last - began) / 1e6:0.00} s, {Route.Path.Split('/').ElementAtOrDefault(2)}{(Screens.CoinFlip.Open ? ", coin" : "")}, made {string.Join(' ', Made().Zip(had, (a, b) => a - b))}, stopped {GC.GetTotalPauseDuration().TotalMilliseconds:0}"); }
+            had = Made();
+            last = now;
+        }
+        GD.Print($"gaps: {late} of {all} frames, {sum / 1000} ms");
+        _gaps = false;
+    }
+
     public static async void Start(App app)
     {
         var args = OS.GetCmdlineUserArgs();
@@ -44,7 +64,7 @@ static class Devtools
         var still = lines.Count > 0 && Arg("film") is null;
         async Task Wait(double s)
         {
-            if (still) { RenderingServer.RenderLoopEnabled = false; app.GetViewport().Disable3D = true; }
+            if (still && !_gaps) { RenderingServer.RenderLoopEnabled = false; app.GetViewport().Disable3D = true; }
             await app.ToSignal(app.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
         }
         async Task Draw(int frames)
@@ -156,6 +176,7 @@ static class Devtools
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
                         if (duel.Prompt != p) continue;
+                        if (w.Length > 5 && w[5] == "drops" && duel.Table is { } mat2 && mat2.HandKeys.Any(k => mat2.Drops?.GetValueOrDefault(k) is { Count: > 0 })) break; // … SEED drops: as soon as a hand card can be dragged
                         asked++;
                         // The same question again and again is one the app can't answer, or shows wrongly.
                         var what = p.Kind + " " + string.Join(",", p.Options.Select(o => o.Kind + o.Label));
@@ -193,6 +214,11 @@ static class Devtools
                         if (w.Length > 2) break;
                     }
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
+                    break;
+                case "card": // card KEY: taps the card or pile with this key; "me-" at its start stands for the own seat
+                    if ((Route.Now as Duel.DuelScreen) is not { Table: { } mat } here) break;
+                    if (mat.Anchor(line[5..].Replace("me-", here.Me + "-")) is not { } spot2) { GD.Print("no ", line); break; }
+                    foreach (var down in new bool?[] { null, true, false }) { var p2 = spot2.GetCenter() * App.Scale; Input.ParseInputEvent(down is { } d2 ? new InputEventMouseButton { Position = p2, GlobalPosition = p2, ButtonIndex = MouseButton.Left, Pressed = d2, ButtonMask = d2 ? MouseButtonMask.Left : 0 } : new InputEventMouseMotion { Position = p2, GlobalPosition = p2 }); await Wait(.08); }
                     break;
                 case "arena": // arena ID QUALITY [mini]: another arena or quality, as in the settings
                     (Settings.Arena, Settings.Quality, Settings.Mini) = (w[1], (int)N(2), w.Length > 3);
@@ -272,6 +298,20 @@ static class Devtools
                     while (Time.GetTicksUsec() - began < N(1) * 1e6) { await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw); drawn++; var now = Time.GetTicksUsec(); slowest = Math.Max(slowest, now - last); last = now; }
                     GD.Print($"fps {drawn * 1e6 / (last - began):0.0}, slowest {slowest / 1000} ms, memory {Device.Memory() >> 20} MB, quality {Settings.Quality}, arena {Settings.Arena}, {DisplayServer.WindowGetSize()}, made {(GC.GetTotalAllocatedBytes() - took) / 1024.0 / drawn:0.0} KB a frame, {GC.CollectionCount(0) - cleared} rounds, {(GC.GetTotalPauseDuration() - stood).TotalMilliseconds:0} ms stopped");
                     break;
+                case "looks": // looks DIR: every shader any arena or table asks for, saved for an export
+                    foreach (var (id, _) in Arenas.ArenaData.All)
+                        foreach (var mini in new[] { false, true })
+                            for (var q = 0; q < 4 && (!mini || Arenas.ArenaData.HasMini(id)); q++) (await Arenas.ArenaView.Open(id, mini, q)).Free();
+                    foreach (var t in Arenas.Backstage.Table())
+                    {
+                        // An export looks for words in scenes.
+                        if (t is Label3D) { using var scene = new PackedScene(); scene.Pack(t); DirAccess.MakeDirRecursiveAbsolute(w[1]); ResourceSaver.Save(scene, w[1] + "/words.tscn"); }
+                        t.Free();
+                    }
+                    Shaders.Save(w[1]);
+                    break;
+                case "gaps": // gaps SECONDS MS: tells of every frame that took longer, while the next lines play
+                    _ = Gaps(app, N(1), N(2)); break;
                 case "kids": // kids: what stands in the app now, to see what an earlier screen left
                     foreach (var t in new Node[] { app, app.GetTree().Root }) GD.Print($"kids {t.Name}: {string.Join(" ", t.GetChildren().Select(k => $"{k.GetType().Name}{(k is CanvasItem { Visible: false } ? "(hidden)" : "")}:{k.FindChildren("*", "", true, false).Count}"))}");
                     break;

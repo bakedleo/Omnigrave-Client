@@ -24,7 +24,7 @@ void vertex() {
 			float e = exp(-drag * t), k = (1. - e) / drag;
 			p = from + v * k; p.y += pull * (t - k) / drag;
 			go = v * e; go.y += pull * k;
-			p.xz += vec2(sin(t * 4.6 + chance * 40.), cos(t * 3.7 + chance * 90.)) * .07 * (kind == 3. || kind == 4. ? 1. : .25) * t;
+			p.xz += vec2(sin(t * 4.6 + chance * 40.), cos(t * 3.7 + chance * 90.)) * .07 * (kind == 3. || kind == 4. || kind == 11. ? 1. : .25) * t;
 			if (p.y < .045) { p.y = .045; go.y = 0.; }
 		}
 		else if (way < 1.5) {
@@ -52,7 +52,7 @@ void vertex() {
 			q = vec2(d.y * q.x + d.x * q.y, -d.x * q.x + d.y * q.y);
 		}
 		else {
-			if (kind == 3. || kind == 4. || kind == 6. || kind == 5.) q.x *= .3 + .7 * abs(cos(t * 6. + chance * 30.));
+			if (kind == 3. || kind == 4. || kind == 6. || kind == 5. || kind == 11.) q.x *= .3 + .7 * abs(cos(t * 6. + chance * 30.));
 			q = turned(kind == 1. ? chance * .8 : chance * 6.28 + spin * t) * q;
 		}
 		VERTEX = eye + vec3(q, 0.);
@@ -91,6 +91,13 @@ void fragment() {
 	else if (kind < 9.5) {                                                                                                  // smoke
 		float n = clouds(p * 1.7 + more.w * 31. + vec2(0., u));
 		a = smoothstep(1., .1, r + (n - .5) * .7) * .55 * smoothstep(0., .15, u); tone = .7 + .5 * n;
+	}
+	else if (kind > 10.5 && kind < 11.5) {                                                                                  // a page of a book
+		vec2 q = abs(p); a = smoothstep(.02, -.02, max(q.x - .66, q.y - .9));
+		tone = .86 + .14 * p.y - .42 * smoothstep(.05, .02, abs(fract(p.y * 4.5) - .5) - .06) * step(q.x, .46) * step(q.y, .72) - .3 * smoothstep(.58, .66, q.x);
+	}
+	else if (kind > 11.5) {                                                                                                 // a cannon's ball
+		a = smoothstep(.98, .92, r); tone = .55 + 1.6 * smoothstep(.75, .0, length(p - vec2(-.32, .38))) + .5 * smoothstep(.75, 1., r) * smoothstep(.2, -1., p.y);
 	}
 	else {                                                                                                                  // ice, a crystal
 		float s = 3.14159 / 3., w = atan(p.y, p.x); w = abs(mod(w + s * .5, s) - s * .5);

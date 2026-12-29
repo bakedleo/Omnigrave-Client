@@ -15,12 +15,17 @@ public sealed partial class Astral
         var q = _v.Quality;
         if (q == 0) return;
         MeshInstance3D Show(Mesh mesh, ShaderMaterial m) => _v.Put(new MeshInstance3D { Mesh = mesh, MaterialOverride = m, CustomAabb = Everywhere, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off });
-        ShaderMaterial Body(int order) => new() { Shader = Shaders.File("arenas/astral_ship"), RenderPriority = order };
+        ShaderMaterial Body(int order, float layer = 0)
+        {
+            var m = new ShaderMaterial { Shader = Shaders.File("arenas/astral_ship"), RenderPriority = order };
+            m.SetShaderParameter("layer", layer);
+            return m;
+        }
         ShaderMaterial Streak(string kind, int order) => new() { Shader = Shaders.Get("arenas/astral_streak", "unshaded,blend_add,cull_disabled,depth_draw_never,shadows_disabled,fog_disabled", [kind]), RenderPriority = order };
 
         _ring = Body(-31);
         Show(StationMesh(q > 1 ? 36 : 20), _ring);
-        var hauler = new Ship { Body = Body(-29), Size = .062f, Round = 150, Phase = .82f, Share = .62f, From = new(-8, 7.5f, -.7f), By = new(0, 7.2f, .3f), To = new(9, 6.5f, 1.1f) };
+        var hauler = new Ship { Body = Body(-29, 1), Size = .062f, Round = 150, Phase = .82f, Share = .62f, From = new(-8, 7.5f, -.7f), By = new(0, 7.2f, .3f), To = new(9, 6.5f, 1.1f) };
         Show(Hauler(), hauler.Body);
         _ships.Add(hauler);
         (Vector3, Vector3, Vector3, float, float)[] ways = [(new(6, 6, 1.4f), new(1, 8, -.7f), new(-7, 5, .5f), 37, .1f), (new(-3, 9, -2.4f), new(-1, 7.5f, 1.2f), new(8, 5, .4f), 53, .55f), (new(-9, -3, 2), new(-7, 2, 2.6f), new(-4, 9, .2f), 61, .3f)];
@@ -35,7 +40,7 @@ public sealed partial class Astral
         for (var i = 0; i < (q == 1 ? 1 : 3); i++)
         {
             var (a, b, c, round, phase) = ways[i];
-            var s = new Ship { Body = Body(-27), Trail = Streak("TRAIL", -28), Size = .026f, Round = round, Phase = phase, Share = .34f, From = a, By = b, To = c };
+            var s = new Ship { Body = Body(-27, 2 + i), Trail = Streak("TRAIL", -28), Size = .026f, Round = round, Phase = phase, Share = .34f, From = a, By = b, To = c };
             Show(shuttle, s.Body); Show(trail, s.Trail);
             _ships.Add(s);
         }

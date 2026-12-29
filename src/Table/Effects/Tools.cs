@@ -8,7 +8,7 @@ public partial class Effects
     // ---- the pools ----
     Pool? _sparks, _signs, _over, _ribbons, _curtains;
     int _made = -1;
-    IEnumerable<Pool> Pools => _sparks is null ? [] : [_sparks, _signs!, _over!, _ribbons!, _curtains!];
+    IEnumerable<Pool> Pools => _sparks is null ? [] : [_sparks, _signs!, _over!, _ribbons!, _curtains!, _marks!, _arms!];
 
     void Make()
     {
@@ -18,6 +18,8 @@ public partial class Effects
         // On the cloth, under the words that stand there; then what stands over the cards.
         _signs = new(Root, "sign", square, _made == 0 ? 12 : 32, -1);
         _over = new(Root, "sign", square, _made == 0 ? 6 : 24, 4);
+        _marks = new(Root, "battle", square, _made == 0 ? 4 : 10, -1);
+        _arms = new(Root, "battle", square, _made == 0 ? 4 : 16, 5);
         _curtains = new(Root, "curtain", Pipe(), 4, 4);
         _ribbons = new(Root, "ribbon", Strip(_made == 0 ? 16 : 36), 12, 5);
         _sparks = new(Root, "spark", square, _made switch { 0 => 150, 1 => 520, 2 => 1100, _ => 2000 }, 6);
@@ -85,8 +87,8 @@ public partial class Effects
         _sparks!.Add(to - at, new(size, longer, 0), new(high, beside, 2), at, tint, _now + after, life, (int)bit + .83f, Chance.NextSingle());
 
     /// <summary>How a shape shines by itself: petals, splinters and coins are solid.</summary>
-    static float Shine(Bit b) => b switch { Bit.Petal or Bit.Leaf or Bit.Coin or Bit.Smoke => 0, Bit.Splinter => .35f, Bit.Bubble or Bit.Drop => .55f, _ => 1 };
-    static float Large(Bit b) => b switch { Bit.Star => .34f, Bit.Smoke => .7f, Bit.Leaf or Bit.Petal => .24f, Bit.Splinter => .16f, Bit.Drop => .15f, Bit.Bubble => .2f, Bit.Crystal => .26f, Bit.Streak => .10f, _ => .2f };
+    static float Shine(Bit b) => b switch { Bit.Petal or Bit.Leaf or Bit.Coin or Bit.Smoke or Bit.Page or Bit.Ball => 0, Bit.Splinter => .35f, Bit.Bubble or Bit.Drop => .55f, _ => 1 };
+    static float Large(Bit b) => b switch { Bit.Star => .34f, Bit.Smoke => .7f, Bit.Leaf or Bit.Petal => .24f, Bit.Splinter => .16f, Bit.Drop => .15f, Bit.Bubble => .2f, Bit.Crystal => .26f, Bit.Page => .34f, Bit.Ball => .5f, Bit.Streak => .10f, _ => .2f };
     static float Long(Bit b) => b switch { Bit.Streak => .55f, Bit.Drop => .12f, _ => 0 };
 
     // ---- places ----
@@ -221,22 +223,22 @@ public partial class Effects
 
     static Variant Picture(CardNode c, string side) => c.Sheet.MaterialOverride is ShaderMaterial m ? m.GetShaderParameter(side) : default;
 
-    void Break(CardNode c, Color tint, Vector2 struck, Vector3 push)
+    void Break(CardNode c, Style s, Vector2 struck, Vector3 push)
     {
         if (_made == 0) return;
         var p = Lies(c, false);
         var look = new ShaderMaterial { Shader = Shaders.File("table/effects/shards"), RenderPriority = 3 };
         var up = (c.Now.Turn * Vector3.Back).Z > 0;
         look.SetShaderParameter("front", Picture(c, "front")); look.SetShaderParameter("back", Picture(c, "back"));
-        look.SetShaderParameter("up", up ? 1f : 0f); look.SetShaderParameter("birth", _now); look.SetShaderParameter("life", 1.05f); look.SetShaderParameter("chance", Chance.NextSingle());
+        look.SetShaderParameter("up", up ? 1f : 0f); look.SetShaderParameter("birth", _now); look.SetShaderParameter("life", s.Life); look.SetShaderParameter("way", (float)s.Breaks); look.SetShaderParameter("chance", Chance.NextSingle());
         var turn = up ? c.Now.Turn : c.Now.Turn * new Quaternion(Vector3.Up, MathF.PI);
         look.SetShaderParameter("struck", struck); look.SetShaderParameter("push", turn.Inverse() * push);
-        var l = tint.SrgbToLinear();
-        look.SetShaderParameter("ink", new Vector3(l.R, l.G, l.B));
+        var (l, m) = (s.Main.SrgbToLinear(), s.Second.SrgbToLinear());
+        look.SetShaderParameter("ink", new Vector3(l.R, l.G, l.B)); look.SetShaderParameter("second", new Vector3(m.R, m.G, m.B));
         var node = new MeshInstance3D { Mesh = Broken(Table.Layout.Aspect), MaterialOverride = look, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, CustomAabb = new(new(-3, -3, -1), new(6, 6, 5)) };
         node.Transform = new Transform3D(new Basis(turn).Scaled(Vector3.One * p.Size), p.At + new Vector3(0, 0, .03f));
         Root.AddChild(node);
-        _things.Add(new(node, look, _now + 1.05f, node.QueueFree));
+        _things.Add(new(node, look, _now + s.Life, node.QueueFree));
     }
 
     ShaderMaterial Dust(CardNode c, Color tint)

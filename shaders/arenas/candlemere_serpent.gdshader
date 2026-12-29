@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 // UV.x runs from the head (0) to the tail (1), UV.y around it.
 #include "res://shaders/place.gdshaderinc"
 #include "res://shaders/noise.gdshaderinc"
-uniform vec4 way_ = vec4(-150., 560., 210., 80.); // the middle of its round and half its axes
+uniform vec4 way_ = vec4(110., 690., 190., 80.); // the middle of its round and half its axes
 uniform float level = -46.;
 uniform float round_ = 71.;
 varying vec3 at;
