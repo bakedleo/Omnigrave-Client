@@ -133,7 +133,15 @@ static class Devtools
                     }
                     Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
-                case "say": GD.Print(line[4..]); break;
+                case "arena": // arena ID QUALITY [mini]: another arena or quality, as in the settings
+                    (Settings.Arena, Settings.Quality, Settings.Mini) = (w[1], (int)N(2), w.Length > 3);
+                    Settings.Save();
+                    await Wait(6);
+                    break;
+                case "frames": // frames COUNT PREFIX: a picture of each of the first frames that are drawn
+                    for (var i = 1; i <= N(1); i++) { await Draw(1); app.GetViewport().GetTexture().GetImage().SavePng($"{w[2]}{i:00}.png"); }
+                    break;
+                case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "quit": app.GetTree().Quit(); return;
             }
         }

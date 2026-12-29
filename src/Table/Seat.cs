@@ -8,6 +8,8 @@ public partial class Seat : Camera3D
     /// <summary>The tilt a duel starts with.</summary>
     public const float Home = .62f;
     const float Near_ = .65f;
+    /// <summary>From the usual seat and from above, the eye is over the room's beams or in them: what hangs higher than this over the table is not drawn.</summary>
+    const float Ceiling = 14;
     public float Tilt = Home, Zoom = 1;
     /// <summary>Shift of the picture to the right and up in parts of the window; up is negative Y as on the screen.</summary>
     public Vector2 Pan;
@@ -62,12 +64,16 @@ public partial class Seat : Camera3D
         var half = Mathf.Lerp(height / d, MathF.Tan(Mathf.DegToRad(26)), k);
         Projection = ProjectionType.Frustum;
         KeepAspect = KeepAspectEnum.Height;
-        Near = Near_;
+        var near = Mathf.Lerp(Near_, d - Ceiling, Smooth((1 - Tilt) / (1 - Home)) * (1 - k));
+        Near = near;
         Far = FarSight;
-        Size = 2 * Near_ * half;
+        Size = 2 * near * half;
         var middle = Open.GetCenter() - new Vector2(.5f, .5f);
         FrustumOffset = new Vector2(-(Pan.X + middle.X) * aspect, Pan.Y - offset * Open.Size.Y + middle.Y) * Size * (1 - k);
     }
+
+    /// <summary>How far from the eye the player holds the hand.</summary>
+    public float Hand => Math.Max(9, Near + 1.5f);
 
     /// <summary>Where a place of the table shows on the screen, in points.</summary>
     public Vector2 OnScreen(Vector3 at) => UnprojectPosition(new(at.X, at.Z, -at.Y));
