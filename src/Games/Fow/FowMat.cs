@@ -37,6 +37,8 @@ public sealed class FowMat : TableLayout
             foreach (var (name, p) in from["piles"].Pairs) _piles[name] = new(p["x"].F, p["y"].F, p["size"].F, form == "" ? name is "Removed" or "Runes" or "Life break" : p["rare"].Bool, p["turns"].Bool);
             foreach (var (name, r) in from["rest"].Pairs) _rest[name] = new(r["x"].F, r["y"].F, r["step"].F, r["size"].F, r["room"].F);
         }
+        // The table asks here which zones are piles.
+        foreach (var (name, p) in _piles) Zones[name] = new(name, "pile", false, p.X, p.Y, 1, 1, p.Size, 0, false, 1, true, false, []);
         foreach (var (name, b) in own["boxes"].Pairs)
             foreach (var s in Both) _boxes.Add(new(name, -1, s, b["x"].F * s, b["y"].F * s, b["w"].F, b["h"].F, Row: true));
     }
