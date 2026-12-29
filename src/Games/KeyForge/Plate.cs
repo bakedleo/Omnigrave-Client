@@ -12,7 +12,7 @@ partial class Plate : BoxContainer
     static readonly Dictionary<string, Color> Inks = new() { ["red"] = new("ff5d55"), ["blue"] = new("56a8ff"), ["yellow"] = new("ffd34f") };
 
     /// <summary>The colour of a key.</summary>
-    public static Color Ink(string key) => Inks.GetValueOrDefault(key, Look.Text);
+    public static Color Ink(string key) => !Inks.TryGetValue(key, out var ink) ? Look.Text : Look.Light ? ink.Darkened(key == "yellow" ? .35f : .2f) : ink;
 
     readonly Label _name = null!, _pool = null!, _cost = null!;
     readonly HBoxContainer _houses = null!, _keys = null!, _more = null!, _token = null!;
@@ -105,7 +105,7 @@ partial class Plate : BoxContainer
             key.MouseFilter = MouseFilterEnum.Pass;
             key.TooltipText = $"{Names.Capital(color)} Key{(cost is not null && !done ? $" · {cost}" : "")}";
             key.CustomMinimumSize = new(flat && !_roomy ? 16 : many ? 22 : 26, 26);
-            if (cost is not null && !done) { var n = Ui.Text(cost.Value.ToString(), Look.Bright, 11, 700); n.AddThemeConstantOverride("outline_size", 4); n.AddThemeColorOverride("font_outline_color", Colors.Black); n.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); n.GrowHorizontal = GrowDirection.Begin; n.GrowVertical = GrowDirection.Begin; key.AddChild(n); }
+            if (cost is not null && !done) { var n = Ui.Text(cost.Value.ToString(), Colors.White, 11, 700); n.AddThemeConstantOverride("outline_size", 4); n.AddThemeColorOverride("font_outline_color", Colors.Black); n.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); n.GrowHorizontal = GrowDirection.Begin; n.GrowVertical = GrowDirection.Begin; key.AddChild(n); }
             _keys.AddChild(key);
         }
         if (_forged >= 0 && forged > _forged && Settings.Motion && _keys.GetChildren().OfType<TextureRect>().ElementAtOrDefault(Array.IndexOf(Names.Keys, s.Keys[^1])) is { } just)
@@ -119,10 +119,10 @@ partial class Plate : BoxContainer
 
         _more.Clear();
         _token.Clear();
-        if (s.Chains > 0) _more.AddChild(Ui.Row(5, Symbols.Icon("chain", 15, true), Ui.Text(s.Chains.ToString(), Look.Muted, 13, 700)));
+        if (s.Chains > 0) _more.AddChild(Ui.Row(5, Symbols.Icon("chain", 15, true, Look.Light ? Look.Muted : null), Ui.Text(s.Chains.ToString(), Look.Muted, 13, 700)));
         if (b.Tides)
         {
-            var (word, ink) = b.High is null ? ("Neutral", Look.Muted) : b.High == s.Seat ? ("High", new Color("bfeaff")) : ("Low", Look.Dim);
+            var (word, ink) = b.High is null ? ("Neutral", Look.Muted) : b.High == s.Seat ? ("High", new Color(Look.Light ? "0b6f8c" : "bfeaff")) : ("Low", Look.Dim);
             _more.AddChild(Ui.Row(5, Symbols.Icon("tide", 15, true, ink), Ui.Text(word, ink, 13, 700)).Do(r => r.TooltipText = word + " Tide"));
         }
         if (s.Token != "")
