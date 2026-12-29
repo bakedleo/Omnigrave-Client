@@ -167,9 +167,14 @@ sealed class Board
 /// <summary>Something that happened. Its data stays as the engine sent it.</summary>
 readonly record struct Event(long Seq, string Kind, J Data)
 {
-    /// <summary>As it came from the server.</summary>
+    /// <summary>As it came from the server, under its plain kind.</summary>
     public J Raw { get; init; }
-    public static Event Read(J e) { var kind = e["kind"].Str; return new(e["seq"].Long, kind.EndsWith("_seen") ? kind[..^5] : kind, e["payload"]) { Raw = e }; }
+    public static Event Read(J e)
+    {
+        var kind = e["kind"].Str;
+        if (kind.EndsWith("_seen")) e = J.Of(new Body { ["seq"] = e["seq"].Long, ["kind"] = kind = kind[..^5], ["payload"] = e["payload"] });
+        return new(e["seq"].Long, kind, e["payload"]) { Raw = e };
+    }
 
     /// <summary>The events for this seat: what only it may know takes the place of what everybody was told just before.</summary>
     public static List<Event> Own(IEnumerable<J> events)
@@ -199,12 +204,4 @@ readonly record struct Event(long Seq, string Kind, J Data)
         }
         return ends;
     }
-
-    /// <summary>The sound of an event (client/sounds of the pack), or empty. Turning, impacts and flights sound from the table itself.</summary>
-    public string Sound(int me) => Kind switch
-    {
-        "move" => Data["reason"].Str == "draw" ? "draw" : Data["to"].Str is "play" or "playing" ? "play" : "",
-        "fight" => "attack", "aember" => Data["amount"].Int > 0 ? "aember" : "", "steal" or "capture" or "pay" => "aember", "forge" => "forge",
-        "action" or "trigger" or "tide" or "flip" => "chain", "shuffle" => "shuffle", "turn" => Data["seat"].Int == me ? "turn" : "", _ => "",
-    };
 }

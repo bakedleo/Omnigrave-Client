@@ -16,15 +16,17 @@ partial class Plate : BoxContainer
 
     readonly Label _name = null!, _pool = null!, _cost = null!;
     readonly HBoxContainer _houses = null!, _keys = null!, _more = null!;
-    readonly Label _away = null!;
+    readonly Label _away = null!, _time = null!;
+    readonly bool _flat;
     string _shown = "";
     int _forged = -1, _count = -1;
     Tween? _later;
 
     public Plate() { }
-    /// <param name="flat">One bar over or under the table, as on a phone held upright.</param>
-    public Plate(bool flat)
+    /// <param name="flat">Small, as on a phone. `bar`: all in one line, over or under the table of a phone held upright.</param>
+    public Plate(bool flat, bool bar)
     {
+        _flat = flat;
         Vertical = true;
         AddThemeConstantOverride("separation", flat ? 2 : 4);
         MouseFilter = MouseFilterEnum.Ignore;
@@ -35,22 +37,27 @@ partial class Plate : BoxContainer
         _pool = Ui.Text("0", Look.Bright, flat ? 20 : 27, 700);
         _cost = Ui.Text("", Look.Muted, flat ? 12 : 13, 600);
         _keys = Ui.Row(flat ? 0 : 4);
-        Pool = Ui.Row(5, Symbols.Icon("aember", flat ? 18 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
-        var top = Ui.Row(8, _name.Grow(), _away, _houses);
-        var low = Ui.Row(8, Pool, flat ? null : Ui.Space(), _keys);
-        if (flat) AddChild(Ui.Row(8, top.Grow(), low)); else this.With(top, low);
-        AddChild(_more = Ui.Row(14));
+        Pool = Ui.Row(flat ? 3 : 5, Symbols.Icon("aember", flat ? 16 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        var top = Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time = Ui.Text("", Look.Muted, 12, 700), _houses);
+        var low = Ui.Row(flat ? 6 : 8, Pool, bar ? null : Ui.Space(), _keys);
+        if (bar) AddChild(Ui.Pad(Ui.Row(6, top.Grow(), low), 10, 0, 8, 0)); else if (flat) AddChild(Ui.Pad(Ui.Col(1, top, low), 10, 2, 8, 2)); else this.With(top, low);
+        _more = Ui.Row(14);
+        AddChild(flat ? Ui.Pad(_more, 10, 0, 8, 0) : _more);
+        if (flat) Alignment = AlignmentMode.Center;
         foreach (var c in GetChildren().OfType<Control>()) Pass(c);
     }
     static void Pass(Control c) { c.MouseFilter = MouseFilterEnum.Pass; foreach (var k in c.GetChildren().OfType<Control>()) Pass(k); }
 
     /// <param name="house">The active house, on the plate of the player whose turn it is.</param>
     /// <param name="late">Seconds until the æmber that is on its way has landed: only then the count rises.</param>
-    public void Show(Side s, Board b, string name, bool away, bool turn, string house, float late = 0)
+    public void Show(Side s, Board b, string name, bool away, string time, bool runs, bool turn, string house, float late = 0)
     {
         _name.Text = name.ToUpperInvariant();
         _name.AddThemeColorOverride("font_color", turn ? Look.Gold2 : Look.Gold);
         _away.Visible = away;
+        _time.Visible = time != "";
+        _time.Text = time;
+        _time.AddThemeColorOverride("font_color", runs ? Look.Text : Look.Muted);
         _cost.Text = "/ " + s.KeyCost;
         // Told again while the æmber is still on its way.
         var waits = _later?.IsRunning() == true && _count == s.Aember;
@@ -66,12 +73,12 @@ partial class Plate : BoxContainer
             if (before >= 0 && before != _count && Settings.Motion) Rise(_count - before);
         }
 
-        var flat = GetChildCount() == 2;
+        var flat = _flat;
         var now = $"{string.Join(',', s.Houses)} {house} {string.Join(',', s.Plate)} {s.Chains} {b.Tides} {b.High} {s.Token} {App.Scale}";
         if (now == _shown) return;
         _shown = now;
         _houses.Clear();
-        foreach (var h in s.Houses) _houses.AddChild(new Badge(h, h == house, flat ? 24 : 26));
+        foreach (var h in s.Houses) _houses.AddChild(new Badge(h, h == house, flat ? 21 : 26));
         _keys.Clear();
         var many = s.KeysToWin > 3;
         var forged = s.Keys.Count;
@@ -81,7 +88,7 @@ partial class Plate : BoxContainer
             var key = Symbols.Icon("key", size, false, done ? Inks.GetValueOrDefault(color, Look.Text) : Look.Line2);
             key.MouseFilter = MouseFilterEnum.Pass;
             key.TooltipText = $"{Names.Capital(color)} Key{(cost is not null && !done ? $" · {cost}" : "")}";
-            key.CustomMinimumSize = new(flat ? 17 : many ? 22 : 26, 26);
+            key.CustomMinimumSize = new(flat ? 16 : many ? 22 : 26, 26);
             if (cost is not null && !done) { var n = Ui.Text(cost.Value.ToString(), Look.Bright, 11, 700); n.AddThemeConstantOverride("outline_size", 4); n.AddThemeColorOverride("font_outline_color", Colors.Black); n.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomRight); n.GrowHorizontal = GrowDirection.Begin; n.GrowVertical = GrowDirection.Begin; key.AddChild(n); }
             _keys.AddChild(key);
         }
