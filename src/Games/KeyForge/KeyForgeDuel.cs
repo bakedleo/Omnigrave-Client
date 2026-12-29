@@ -272,7 +272,7 @@ sealed class KeyForgeDuel : DuelGame
         if (Duel.Board is null) return null;
         if (!_plates.TryGetValue(seat, out var plate) || !GodotObject.IsInstanceValid(plate) || !plate.IsInsideTree())
         {
-            _plates[seat] = plate = new Plate(flat);
+            _plates[seat] = plate = new Plate(flat, Duel.Form == "tall");
             plate.Looked += id => Duel.Show(new TableCard { Id = id }, _cards.NameOf(id));
         }
         plate.Show(B.Sides[seat], B, Duel.SeatName(seat), away, Duel.TurnSeat == seat, Duel.TurnSeat == seat ? B.House : "", Settings.Motion ? AemberFlight.Landing(S.Gems, seat) : 0);

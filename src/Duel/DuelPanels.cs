@@ -77,6 +77,9 @@ public partial class DuelScreen
         _question.AnchorLeft = _question.AnchorRight = _question.AnchorTop = _question.AnchorBottom = 1;
         _question.OffsetRight = _question.OffsetLeft = _question.OffsetBottom = _question.OffsetTop = -12;
         _question.GrowHorizontal = _question.GrowVertical = GrowDirection.Begin;
+        // Words that wrap know their height only once they have a width: the panel closes up again then.
+        var asks = _question;
+        asks.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(asks)) asks.ResetSize(); }).CallDeferred();
         _hud.AddChild(_question);
         // Its words wrap once it has its width; then it is as low as they need.
         _question.MinimumSizeChanged += () => Callable.From(() => { if (IsInstanceValid(_question)) _question?.ResetSize(); }).CallDeferred();
