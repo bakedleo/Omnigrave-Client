@@ -226,13 +226,17 @@ public partial class TableView : Node3D
         Rows(next);
         foreach (var c in _hand.Concat(_far)) if (!c.Placed) { c.Now = Fan(c); c.Placed = true; }
         Strikes(before, next, still);
+        // Numbers beside each other in one line share the room between their cards.
+        var numbered = _cards.Values.Where(c => c.Berth is not null && c.Piece.Title.Contains(" / ") || c.Berth is not null && c.Piece.Hurt != "").Select(c => (Card: c, B: c.Berth!, Y: c.Berth!.Y - c.Piece.Side * c.Berth!.Size * (c.Piece.Turned ? Layout.Aspect : 1) / 2)).ToList();
+        foreach (var (c, b, y) in numbered) c.Fit = Math.Clamp(numbered.Where(o => o.Card != c && Math.Abs(o.Y - y) < .2f).Select(o => Math.Abs(o.B.X - b.X) * 1.9f / (o.Card.Breadth + c.Breadth + .001f)).DefaultIfEmpty(1).Min(), .55f, 1);
         Names(next);
         Mats(next);
         Frames();
         if (!next.Fresh)
         {
             // What leaves is meant itself, not what lies in its place now.
-            CardNode? Meant(Fx fx) => fx.Key is null ? null : Effects.Leaves(fx) && ghosts.FirstOrDefault(g => g.Move.From == fx.Key).Card is { } gone ? gone : _cards.GetValueOrDefault(fx.Key);
+            CardNode? Meant(Fx fx) => fx.Key is null ? null : Effects.Leaves(fx) && Gone(fx.Key) is { } gone ? gone : _cards.GetValueOrDefault(fx.Key) ?? Gone(fx.Key);
+            CardNode? Gone(string key) => ghosts.FirstOrDefault(g => g.Move.From == key).Card;
             foreach (var fx in next.Effects) Effects.Play(fx, Meant(fx), fx.To is null ? null : _cards.GetValueOrDefault(fx.To));
         }
         Stir();
@@ -333,7 +337,7 @@ public partial class TableView : Node3D
         const int px = 56;
         return new Label3D
         {
-            Font = engraved ? Look.Display(700) : Look.Sans(700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
+            Font = engraved ? Look.Far("cinzel", 700) : Look.Far("inter", 700), FontSize = px, PixelSize = tall / px * 1.36f, Uppercase = engraved, Shaded = false, DoubleSided = false,
             Modulate = engraved ? Arena.Number.A(.92f) : Colors.White, OutlineSize = engraved ? 9 : 16, OutlineModulate = new(0, 0, 0, engraved ? .55f : .85f),
             TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic, CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = engraved ? -.2f : .3f,
         };

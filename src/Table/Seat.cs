@@ -50,7 +50,8 @@ public partial class Seat : Camera3D
             float HeightAt(float y) => d * y * MathF.Cos(a) / (d + y * MathF.Sin(a));
             float top = HeightAt(box.Y), bottom = HeightAt(box.Z), side = box.X * d / (d + box.Z * MathF.Sin(a));
             height = Math.Max((top - bottom) / 2, side / (aspect * Open.Size.X / Open.Size.Y));
-            offset = -(top + bottom) / 4 / height;
+            // Room to spare lies at the near edge, under the hand.
+            offset = -(top - height) / 2 / height;
         }
         height /= Zoom * Open.Size.Y;
         var k = Smooth(Room);
@@ -75,7 +76,11 @@ public partial class Seat : Camera3D
     /// <summary>The place at a height over the table under a point of the screen.</summary>
     public Vector3 OnTable(Vector2 point, float z = 0)
     {
-        Vector3 o = ProjectRayOrigin(point), d = ProjectRayNormal(point);
+        // Godot's own ProjectRayNormal leaves out the offset of a frustum camera, and with it the panel beside the table.
+        var view = GetViewport().GetVisibleRect().Size;
+        float half = Size / 2, nx = point.X / view.X * 2 - 1, ny = 1 - point.Y / view.Y * 2;
+        var o = GlobalPosition;
+        var d = GlobalTransform.Basis.Orthonormalized() * new Vector3(FrustumOffset.X + nx * half * view.X / view.Y, FrustumOffset.Y + ny * half, -Near);
         var t = Math.Abs(d.Y) < 1e-5f ? 0 : (z - o.Y) / d.Y;
         var p = o + d * t;
         return new(p.X, -p.Z, z);

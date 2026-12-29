@@ -140,7 +140,7 @@ public partial class CardNode : Node3D
     {
         if (on && Piece.Name != "")
         {
-            _name ??= Word(.075f, Look.Sans(700), Look.Text, .0f);
+            _name ??= Word(.075f, Look.Far("inter", 700), Look.Text, .0f);
             _name.Text = Piece.Name;
             _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -185,9 +185,9 @@ public partial class CardNode : Node3D
         if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
         Say(ref _title, p.Zone == "hand" ? "" : p.Title, () => _table.Words(this, cut));
         Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Red2.Lightened(.15f); return l; });
-        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Sans(700), Colors.White, .3f));
-        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Display(700), Look.GoldHi, .34f));
-        Say(ref _note, p.Note, () => Word(.15f, Look.Sans(700), Colors.White, .34f));
+        Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("\n", p.Marks), () => Word(.115f, Look.Far("inter", 700), Colors.White, .3f));
+        Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.GoldHi, .34f));
+        Say(ref _note, p.Note, () => Word(.15f, Look.Far("inter", 700), Colors.White, .34f));
         if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Green.Lightened(.3f) : p.NoteTone < 0 ? Look.Red2.Lightened(.2f) : Colors.White;
     }
 
@@ -219,14 +219,16 @@ public partial class CardNode : Node3D
                 // Words of the far side stand behind their card, a high pile hides a little more of the felt there.
                 var rise = Piece.Side < 0 ? Thick * b.Size * .75f : 0;
                 var y = (b.Room > 0 ? b.PlaceY : b.Y) - Piece.Side * ((b.Room > 0 ? room : Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) / 2 + (pile ? .16f : .135f)) + rise;
+                float first = Wide(_title), last = _hurt is { Visible: true } ? Wide(_hurt) : 0;
+                // Numbers of cards that lie close together stay apart.
+                var fit = Fit;
+                (first, last) = (first * fit, last * fit);
                 if (_hurt is { Visible: true })
                 {
-                    float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
-                    float first = Wide(_title), last = Wide(_hurt);
-                    Flat(_title, new(b.X - last / 2, y, .006f + tall));
-                    Flat(_hurt, new(b.X + first / 2, y, .006f + tall));
+                    Flat(_title, new(b.X - last / 2, y, .006f + tall), fit);
+                    Flat(_hurt, new(b.X + first / 2, y, .006f + tall), fit);
                 }
-                else Flat(_title, new(b.X, y, .006f + tall));
+                else Flat(_title, new(b.X, y, .006f + tall), fit);
             }
         }
         var top = Thick * Now.Size + .02f;
@@ -237,6 +239,11 @@ public partial class CardNode : Node3D
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
     /// <summary>A word at a place of the table, whatever way the card is turned.</summary>
-    void Flat(Label3D l, Vector3 at) => l.Transform = Transform.AffineInverse() * new Transform3D(Basis.Identity, at);
+    void Flat(Label3D l, Vector3 at, float size = 1) => l.Transform = Transform.AffineInverse() * new Transform3D(Basis.Identity.Scaled(Vector3.One * size), at);
+    /// <summary>How large the words beside it are, where others stand close.</summary>
+    public float Fit = 1;
+    /// <summary>How wide they are at their full size.</summary>
+    public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt));
+    static float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
     void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }
 }

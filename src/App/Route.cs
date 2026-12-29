@@ -38,9 +38,10 @@ public static class Route
         ["*/lobby"] = () => new Screens.Lobby(),
         ["*/decks"] = () => new Screens.Decks(),
         ["*/deck"] = () => new Screens.DeckBuilder(),
+        ["*/balance"] = () => new Screens.Balance(),
         ["*/cards"] = () => new Screens.Cards(),
         ["*/duel"] = () => new Duel.DuelScreen(),
-        ["*/replay"] = () => new Screens.ReplayView(),
+        ["*/replay"] = () => new Duel.DuelScreen.Replay(),
         ["/arena"] = () => new Screens.ArenaTry(),
         ["/effects"] = () => new Tables.EffectsTry(),
     };

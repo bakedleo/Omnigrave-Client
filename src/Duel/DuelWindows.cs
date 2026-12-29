@@ -240,13 +240,17 @@ public partial class DuelScreen
         var wide = Math.Min(330, r.Size.X - 24);
         p.CustomMinimumSize = new(wide, 0);
         p.ClipContents = true;
-        p.Ready += () =>
+        p.Modulate = Colors.Transparent;
+        p.Ready += async () =>
         {
+            // The text knows its height once it has its width.
+            for (var i = 0; i < 2; i++) { p.Size = new(wide, 0); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(p)) return; }
             var high = Math.Min(p.GetCombinedMinimumSize().Y, r.Size.Y - 24);
             p.Size = new(wide, high);
             var a = Table?.Anchor(key) ?? new Rect2(r.GetCenter(), Vector2.One);
             var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.Size.X / 2 ? r.Size.X - wide - 12 : 12;
             p.Position = new(x, _form == "tall" ? a.GetCenter().Y > r.Size.Y / 2 ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
+            p.Modulate = Colors.White;
         };
         App.It.AddChild(_big = p);
     }
@@ -256,7 +260,8 @@ public partial class DuelScreen
     {
         var shell = App.It.Shell;
         shell.Tools.Clear();
-        if (Full) return;
+        if (Kept && (Parts.Contains("test") || int.TryParse(Parts.ElementAtOrDefault(1), out _))) shell.Tools.AddChild(Ui.Button(App.It.Size.X < 1100 ? "" : "Balance Test", () => Route.Go($"/{Game}/balance"), "scales", kind: "Glass").Do(t => t.TooltipText = t.AccessibilityName = "Balance Test"));
+        if (Full || Kept && App.Phone) return;
         Button b = null!;
         b = Ui.Button("Arena", () => ArenaMenu(b), kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;

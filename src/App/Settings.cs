@@ -9,7 +9,7 @@ public static class Settings
     public static string Theme = "midnight", Arena = "lanternwick";
     public static bool Mini, Mute, Meter, Calm, FieldArt = true, ZoneLabels = true, Motion = true, ConfirmPhase;
     /// <summary>0 Low, 1 Medium, 2 High, 3 Cinematic.</summary>
-    public static int Quality = App.Touch ? 1 : 2;
+    public static int Quality = App.Touch ? 1 : Weak && !Devtools.On ? 0 : 2;
     /// <summary>Frames a second at most; 0 lets the screen decide.</summary>
     public static int Frames;
     public static double Tilt = .62, Speed = 1, Volume = .2, Music = .5, Ambience = .4, Effects = .65, Combat = .6, Abilities = .55, Interface = .25;
@@ -32,10 +32,23 @@ public static class Settings
     public static void Load()
     {
         J had;
-        try { had = J.File(FileName); } catch (System.Text.Json.JsonException) { return; }
+        try { had = J.File(FileName); } catch (System.Text.Json.JsonException) { Apply(); return; }
         foreach (var (name, _, set) in Fields) if (had.Has(name)) set(had[name]);
         foreach (var (name, v) in had["more"].Pairs) More[name] = v.Str;
         Apply();
+    }
+
+    /// <summary>For trying things: any setting by its name in the file.</summary>
+    public static bool Put(string name, string value)
+    {
+        foreach (var (known, get, set) in Fields)
+        {
+            if (known != name) continue;
+            set(J.Of(get() switch { bool => value is "true" or "1", int => int.Parse(value), double => double.Parse(value, System.Globalization.CultureInfo.InvariantCulture), _ => value }));
+            Save();
+            return true;
+        }
+        return false;
     }
 
     public static void Save()
@@ -48,5 +61,7 @@ public static class Settings
         Changed?.Invoke();
     }
 
-    static void Apply() => Engine.MaxFps = Frames;
+    /// <summary>No graphics card: the processor draws, so everything starts at the lightest and slow.</summary>
+    public static bool Weak => RenderingServer.GetVideoAdapterType() == RenderingDevice.DeviceType.Cpu || RenderingServer.GetVideoAdapterName().Contains("Basic Render", StringComparison.OrdinalIgnoreCase);
+    static void Apply() => Engine.MaxFps = Frames == 0 && Weak && !Devtools.On ? 20 : Frames;
 }

@@ -58,8 +58,8 @@ public partial class ArenaView : Node3D
         var root = App.It?.GetTree().Root;
         if (root is not null)
         {
-            root.Msaa3D = q switch { 0 => Viewport.Msaa.Disabled, 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
-            root.Scaling3DScale = q switch { 0 => .6f, 1 => App.Touch ? .75f : .9f, _ => 1 };
+            root.Msaa3D = q switch { 0 or 1 => Viewport.Msaa.Msaa2X, _ => Viewport.Msaa.Msaa4X };
+            root.Scaling3DScale = q switch { 0 => App.Touch ? .65f : .85f, 1 => App.Touch ? .75f : .9f, _ => 1 };
             root.PositionalShadowAtlasSize = 0;
         }
         RenderingServer.DirectionalShadowAtlasSetSize(q == 3 ? 4096 : 2048, true);
@@ -75,7 +75,10 @@ public partial class ArenaView : Node3D
     /// <summary>A node for a <see cref="Place"/>: it goes when the arena is built again.</summary>
     public T Put<T>(T node) where T : Node { _scenery.AddChild(node); return node; }
 
-    public override void _Process(double delta) => Breathe(Settings.Calm ? 0 : Math.Min(delta, .1));
+    /// <summary>Nothing moves, for pictures that belong together.</summary>
+    public bool Halted;
+
+    public override void _Process(double delta) => Breathe(Settings.Calm || Halted ? 0 : Math.Min(delta, .1));
 
     void Breathe(double step)
     {

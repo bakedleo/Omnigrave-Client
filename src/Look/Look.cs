@@ -49,13 +49,26 @@ public static class Look
     /// <summary>Small capital labels: heavy Inter with wide spacing.</summary>
     public static Font Caps() => Font_("inter", 700, 1);
 
-    static Font Font_(string family, int weight, int spacing)
+    /// <summary>The same letters for the table: with smaller copies of each, so that they stay whole far away and at lower qualities.</summary>
+    public static Font Far(string family, int weight) => Font_(family, weight, 0, true);
+
+    static readonly Dictionary<string, FontFile> FarFiles = [];
+    static FontFile File(string file, bool far)
     {
-        if (Fonts.TryGetValue((family, weight * 10 + spacing), out var had)) return had;
-        Font One(string file) => new FontVariation { BaseFont = GD.Load<FontFile>($"res://fonts/{file}.woff2"), VariationOpentype = new() { [2003265652] = weight }, SpacingGlyph = spacing };
+        var plain = GD.Load<FontFile>($"res://fonts/{file}.woff2");
+        if (!far) return plain;
+        if (!FarFiles.TryGetValue(file, out var made)) FarFiles[file] = made = new FontFile { Data = plain.Data, GenerateMipmaps = true, Hinting = TextServer.Hinting.None };
+        return made;
+    }
+
+    static Font Font_(string family, int weight, int spacing, bool far = false)
+    {
+        var at = weight * 10 + spacing + (far ? 5 : 0);
+        if (Fonts.TryGetValue((family, at), out var had)) return had;
+        Font One(string file) => new FontVariation { BaseFont = File(file, far), VariationOpentype = new() { [2003265652] = weight }, SpacingGlyph = spacing };
         var font = (FontVariation)One(family + "-latin");
         font.Fallbacks = family == "inter" ? [One("inter-latin-ext"), One("inter-greek"), One("inter-cyrillic")] : [One("cinzel-latin-ext"), One("inter-latin"), One("inter-greek"), One("inter-cyrillic")];
-        return Fonts[(family, weight * 10 + spacing)] = font;
+        return Fonts[(family, at)] = font;
     }
 
     /// <summary>One of our icons, white, so that a control can tint it. Names are the keys of data/icons.json.</summary>

@@ -18,7 +18,7 @@ public partial class App : Control
     public Shell Shell { get; private set; } = null!;
     Control _over = null!;
     VBoxContainer _said = null!;
-    bool _phone;
+    (bool, bool, bool) _phone;
 
     public bool IsRunning() => true;
 
@@ -65,7 +65,7 @@ public partial class App : Control
     {
         if (Session.In == _wasIn) { Shell.Refresh(); return; }
         _wasIn = Session.In;
-        if (Session.In) Play.Start(); else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
+        if (Session.In) { Play.Start(); Screens.DeckSources.Start(); } else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
         Shell.Refresh();
     }
 
@@ -87,7 +87,7 @@ public partial class App : Control
         DisplayServer.WindowSetMinSize(new Vector2I((int)(900 * Scale), (int)(600 * Scale)));
     }
 
-    void Fit() { Shell.Fit(); if (Phone != _phone) { _phone = Phone; Rebuild(); } }
+    void Fit() { Shell.Fit(); if ((Phone, Upright, Touch && Size.X > Size.Y) is var now && now != _phone) { _phone = now; Rebuild(); } }
 
     /// <summary>Builds the whole surface again: another theme, or the phone was turned.</summary>
     public void Rebuild()
@@ -137,7 +137,7 @@ public partial class App : Control
         var scrim = new ColorRect { Color = new(.02f, .027f, .04f, .72f), MouseFilter = MouseFilterEnum.Stop }.Fill();
         var gone = false;
         void Close() { if (gone) return; gone = true; scrim.QueueFree(); closed?.Invoke(); }
-        scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) Close(); };
+        scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); };
         var panel = Ui.Panel(title, body, title is null ? null : Ui.IconButton("x", "Close", Close, Step.Small, "Ghost"));
         panel.CustomMinimumSize = new(Math.Min(width, It.Size.X - 16), 0);
         panel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
@@ -161,7 +161,7 @@ public partial class App : Control
         var catcher = new Control { MouseFilter = MouseFilterEnum.Stop }.Fill();
         var box = new PanelContainer { ThemeTypeVariation = "Float", CustomMinimumSize = new(width, 0) }.With(list);
         catcher.AddChild(box);
-        catcher.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true }) catcher.QueueFree(); };
+        catcher.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) catcher.QueueFree(); };
         catcher.SetMeta("close", Callable.From(catcher.QueueFree));
         It._over.AddChild(catcher);
         var r = from.GetGlobalRect();
