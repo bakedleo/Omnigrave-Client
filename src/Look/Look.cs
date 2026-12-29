@@ -16,11 +16,17 @@ public static class Look
     public static Color Bg0, Bg1, Bg2, Pn, Pn2, Head, Line, Line2, Text, Muted, Dim, Gold, Gold2, GoldHi, GoldLo, OnGold, Blue, Red, Red2, Green, Violet, Bright, PlateHi, PlateLo, Metal1, Metal2;
     public static Color Wash, Edge, Shade;
     public static bool Light => Theme == "ivory";
+    /// <summary>What the player's Text Size makes of every font size.</summary>
+    public static float Type { get; private set; } = 1;
+    public static readonly (string Name, float Type)[] TextSizes = [("S", .9f), ("M", 1), ("L", 1.15f), ("XL", 1.3f)];
+    /// <summary>A font size as the player wants it.</summary>
+    public static int Px(int size) => Mathf.RoundToInt(size * Type);
 
     public static void Use(string theme)
     {
         if (Themes[theme].None) theme = "midnight";
         Theme = theme;
+        Type = TextSizes.FirstOrDefault(t => t.Name == Settings.TextSize, TextSizes[1]).Type;
         var t = Themes[theme];
         Color C(string name) => new(t[name].Str);
         Bg0 = C("bg0"); Bg1 = C("bg1"); Bg2 = C("bg2"); Pn = C("pn"); Pn2 = C("pn2"); Head = C("head"); Line = C("line"); Line2 = C("line2");

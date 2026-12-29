@@ -83,9 +83,14 @@ public partial class Shell : Control
         {
             row.AddChild(Ui.IconButton(Settings.Mute ? "mute" : "sound", Settings.Mute ? "Sound On" : "Sound Off", () => { Settings.Mute = !Settings.Mute; Settings.Save(); Refresh(); }, kind: "Glass"));
             row.AddChild(Screens.Friends.Button(w < 1150));
-            var face = Ui.Button(w < 1200 ? "" : Session.Name, kind: "Glass").Do(b => { b.Icon = Look.Icon("user", 16); b.TooltipText = "Account"; });
+            var face = Ui.Button("", kind: "Glass").Do(b => { b.TooltipText = b.AccessibilityName = "Account"; });
+            var who = Ui.Row(8, new Screens.Face(Session.Name, Session.Me["picture"], 22), w < 1200 ? null : Ui.Text(Session.Name, null, 13, 600), Ui.Icon("chev", 14));
+            Ui.Quiet(who);
+            face.AddChild(Ui.Pad(who, 8, 0).Fill().Do(Ui.Quiet));
+            face.CustomMinimumSize = new(who.GetCombinedMinimumSize().X + 16, face.CustomMinimumSize.Y);
             face.Pressed += () => App.Menu(face, Ui.Col(0,
                 App.MenuItem("My Profile", () => Route.Go("/profile"), "user"), App.MenuItem("Replays", () => Route.Go("/replays"), "play"), App.MenuItem("Settings", () => Route.Go("/account"), "gear"),
+                App.MenuItem("Report a Problem", () => Screens.Report.Open(), "flag"),
                 App.MenuItem("Sign Out", () => App.Ask("Sign Out", "Sign Out", () => App.Try(Session.SignOut)), "leave")), true);
             row.AddChild(face);
         }
@@ -161,7 +166,7 @@ public partial class Shell : Control
     }
 
     /// <summary>A game's logo.</summary>
-    public static Control GameMark(string id, float size) => new CardArt(Session.Game(id)["icon"] is { IsText: true } at && at.Str.StartsWith('/') ? at.Str : $"/content/games/{id}/{Session.Game(id)["version"].Str}/icon") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+    public static Control GameMark(string id, float size) => new CardArt($"/content/games/{id}/{Session.Game(id)["version"].Str}/client/icon.png") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
 
     // ---- the window ----
     static void Maximize() => DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Maximized ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Maximized);
@@ -218,6 +223,7 @@ public partial class Stage : Control
     public override void _Draw()
     {
         var on = GetCanvasItem();
+        if (_as == Screen.Behind.None) return; // the 3D world shows through
         DrawRect(new(Vector2.Zero, Size), Look.Bg0);
         if (_as == Screen.Behind.None) return;
         float w = Size.X, h = Size.Y;
