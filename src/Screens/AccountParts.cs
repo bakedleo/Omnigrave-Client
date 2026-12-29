@@ -17,10 +17,10 @@ static class PageParts
     public static Control Heading(string text, params Node?[] right)
     {
         var title = Ui.Title(text, Low ? 22 : Narrow ? 28 : 34);
-        title.AddThemeColorOverride("font_shadow_color", Look.Bg0);
+        title.AddThemeColorOverride("font_shadow_color", Look.Bg0.A(.45f));
         title.AddThemeConstantOverride("shadow_offset_x", 0);
-        title.AddThemeConstantOverride("shadow_offset_y", 1);
-        title.AddThemeConstantOverride("shadow_outline_size", 10);
+        title.AddThemeConstantOverride("shadow_offset_y", 2);
+        title.AddThemeConstantOverride("shadow_outline_size", 4);
         return Ui.Flow(8, title.Do(t => t.Grow())).With(right).Do(f => { f.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill; });
     }
 
