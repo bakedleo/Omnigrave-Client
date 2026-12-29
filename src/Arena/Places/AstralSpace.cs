@@ -24,10 +24,10 @@ public sealed partial class Astral
     /// <summary>A picture of the sky, smaller for the lower qualities.</summary>
     static ImageTexture Picture(string name, int half, bool small = true) 
     {
-        var m = Open(name);
+        using var m = Open(name);
         for (var i = 0; i < half; i++) m.Resize(m.GetWidth() / 2, m.GetHeight() / 2, Image.Interpolation.Bilinear);
         if (small) m.GenerateMipmaps();
-        return ImageTexture.CreateFromImage(m);
+        return Pressed.Texture(m);
     }
 
     static Image Open(string name)
@@ -45,14 +45,14 @@ public sealed partial class Astral
         int w = 0, h = 0;
         for (var i = 0; i < 4; i++)
         {
-            var m = Open(names[i]);
+            using var m = Open(names[i]);
             for (var j = 0; j < half; j++) m.Resize(m.GetWidth() / 2, m.GetHeight() / 2, Image.Interpolation.Bilinear);
             m.Convert(Image.Format.R8);
             (w, h, parts[i]) = (m.GetWidth(), m.GetHeight(), m.GetData());
         }
         var to = new byte[w * h * 4];
         for (var i = 0; i < w * h; i++) for (var j = 0; j < 4; j++) to[i * 4 + j] = parts[j][i];
-        var all = Image.CreateFromData(w, h, false, Image.Format.Rgba8, to);
+        using var all = Image.CreateFromData(w, h, false, Image.Format.Rgba8, to);
         all.GenerateMipmaps();
         return ImageTexture.CreateFromImage(all);
     }

@@ -588,6 +588,10 @@ public partial class TableView : Node3D
         return [.. new[] { new Vector3(-w, h, 0), new(w, h, 0), new(w, -h, 0), new(-w, -h, 0) }.Select(v => Eye.OnScreen(p.At + b * v))];
     }
 
-    /// <summary>Another arena took this one's place: colours and light follow.</summary>
-    public override void _ExitTree() => Effects.Clear();
+    /// <summary>The table goes. Its pad stands among the panels of the screen, so it has to be taken along; else it holds the table and its whole arena.</summary>
+    public override void _ExitTree()
+    {
+        Effects.Clear();
+        if (_pad is not null && IsInstanceValid(_pad)) _pad.QueueFree();
+    }
 }
