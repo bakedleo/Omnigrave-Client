@@ -130,12 +130,25 @@ public partial class EffectsTry : Screen
         var n = Filmed[name] = Filmed.GetValueOrDefault(name) + 1;
         GD.Print($"fx {name} {fx.Key}>{fx.To} side {fx.Side} amount {fx.Amount} {about}");
         if (n > int.Parse(Arg("times", "2"))) return;
+        // One at a time: each stops the clock.
+        if (_filming) { Filmed[name]--; return; }
+        _filming = true;
+        try { await Take(table, name, n); } finally { _filming = false; }
+    }
+    static bool _filming;
+    static async Task Take(TableView table, string name, int n)
+    {
         var began = TableView.Now;
         var i = 0;
         foreach (var at in new[] { 180, 480, 720 })
         {
             while (TableView.Now < began + at) { await table.ToSignal(table.GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(table) || !table.IsInsideTree()) return; }
-            await table.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            // A script that plays by itself leaves the drawing off (Devtools): on for the picture, with time standing still.
+            var (view, frozen) = (table.GetTree().Root, TableView.Frozen);
+            var off = view.Disable3D;
+            TableView.Frozen = began + at; RenderingServer.RenderLoopEnabled = true; view.Disable3D = false;
+            for (var f = 0; f < 3; f++) await table.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            TableView.Frozen = frozen; view.Disable3D = off;
             if (!IsInstanceValid(table) || !table.IsInsideTree()) return;
             table.GetTree().Root.GetTexture().GetImage().SavePng($"{Film_}{name}-{n}-{i++}.png");
         }
