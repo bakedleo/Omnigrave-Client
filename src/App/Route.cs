@@ -75,6 +75,9 @@ public static class Route
         Show(s);
     }
 
+    /// <summary>What the mouse's back button does: the place before this one, if there is one.</summary>
+    public static void Return() { if (Session.In && Back_.Count > 0) Back(); }
+
     /// <summary>The place before this one.</summary>
     public static void Back(string otherwise = "/")
     {

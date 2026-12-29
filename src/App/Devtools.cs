@@ -176,7 +176,13 @@ static class Devtools
                     break;
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
-                case "stat": GD.Print($"stat {string.Join(' ', w.Skip(1))}: {OS.GetStaticMemoryUsage() >> 20} MB, managed {GC.GetTotalMemory(true) >> 20} MB, graphics {(long)Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed) >> 20} MB, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}"); break;
+                case "stat": // memory: of the app, of the engine, of .NET (taken from the system / in use), of textures and of all else for drawing
+                    if (DisplayServer.GetName() != "headless") { var flat = app.GetViewport().Disable3D; await Draw(1); app.GetViewport().Disable3D = flat; await Draw(1); }
+                    static long Mb(double b) => (long)(b / (1 << 20));
+                    static double Of(RenderingServer.RenderingInfo k) => RenderingServer.GetRenderingInfo(k);
+                    var all = Device.Memory(); var net = GC.GetGCMemoryInfo().TotalCommittedBytes;
+                    GD.Print($"stat {string.Join(' ', w.Skip(1))}: {Mb(all)} MB, engine {Mb(OS.GetStaticMemoryUsage())}, .NET {Mb(net)} / {Mb(GC.GetTotalMemory(true))}, textures {Mb(Of(RenderingServer.RenderingInfo.TextureMemUsed))}, buffers {Mb(Of(RenderingServer.RenderingInfo.BufferMemUsed))}, held {Mb(Of(RenderingServer.RenderingInfo.VideoMemUsed))}, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
+                    break;
                 case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); break; // set quality 0
                 case "fps": // fps SECONDS: draws and tells the speed and the memory
                     await Draw(1);

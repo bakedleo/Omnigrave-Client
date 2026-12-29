@@ -63,9 +63,10 @@ public static class Art
     static readonly SemaphoreSlim Busy = new(Loads);
     static readonly Dictionary<string, WeakRef> Known = [];
     static readonly Dictionary<string, Task<Texture2D?>> Coming = [];
-    static readonly LinkedList<Texture2D> Recent = [];
-    /// <summary>How many pictures stay in memory after the last screen let go of them.</summary>
-    public static int Kept = 160;
+    static readonly LinkedList<(Texture2D Picture, int Bytes)> Recent = [];
+    static int _recent;
+    /// <summary>How much memory the newest pictures may keep after the last screen let go of them. A small one takes 0.1 MB, a full one 0.4 to 1.3.</summary>
+    static int Kept => (App.Touch ? 32 : Settings.Quality == 0 ? 48 : 96) << 20;
 
     /// <summary>A card's picture. `key` as the game's card data names it, `size` "small" or "full". Null when the server has none.</summary>
     public static Task<Texture2D?> Card(string game, string key, string size = "small") => Get($"/content/art/{game}/{size}/{Api.Part(key)}");
@@ -129,11 +130,15 @@ public static class Art
                 catch (ApiError e) when (kept && e.Status == 0) { bytes = await File.ReadAllBytesAsync(file); }
             var image = await Task.Run(() => Decode(bytes));
             if (image is null) return null;
-            if (Dressed.TryGetValue(dress, out var make)) image = await make(path, image);
-            var texture = ImageTexture.CreateFromImage(image);
+            if (Dressed.TryGetValue(dress, out var make)) { var raw = image; image = await make(path, image); if (image != raw) raw.Dispose(); }
+            var picture = image;
+            // Logos and faces are few and small, and have soft edges.
+            var texture = path.StartsWith("/content/art/") ? await Task.Run(() => Pressed.Texture(picture)) : ImageTexture.CreateFromImage(picture);
             Known[asked] = GodotObject.WeakRef(texture);
-            Recent.AddFirst(texture);
-            while (Recent.Count > Kept) Recent.RemoveLast();
+            var size = Pressed.Size(image.GetWidth(), image.GetHeight());
+            image.Dispose();
+            Recent.AddFirst((texture, size)); _recent += size;
+            while (_recent > Kept && Recent.Count > 1) { _recent -= Recent.Last!.Value.Bytes; Recent.RemoveLast(); }
             return texture;
         }
         catch (ApiError) { return null; }

@@ -147,7 +147,7 @@ public partial class FowDeckList : VBoxContainer
         var name = card?.Name ?? r.Id;
         var flips = zone is "ruler" or "sideRuler" ? string.Join(", ", _cards.Backs(r.Id).Where(b => b.JRuler).Select(b => b.Name)) : "";
         var words = Ui.Col(0, Ui.Text(name, null, 13, 600, true), flips == "" ? null : Ui.Text("J: " + flips, Look.Muted, 12, 500, true)).Grow().Middle();
-        var row = new Drop(this, zone, r) { CustomMinimumSize = new(0, flips != "" ? 46 : App.Touch ? 40 : 32), MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = name };
+        var row = new Drop(this, zone, r) { CustomMinimumSize = new(0, flips != "" ? 46 : App.Touch ? 40 : 32), MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = App.Touch ? "" : name };
         row.AddThemeStyleboxOverride("panel", new RowBox());
         row.Press = () => { if (card is not null) Pick(card); };
         return row.With(Ui.Pad(Ui.Row(6, Ui.Text(r.Copies.ToString(), Look.Gold, 13, 700).Quieted(), words.Quieted(), Small("min", "Remove One", () => Minus(zone, r.Id)), Small("plus", "Add One", () => Plus(zone, r.Id))), 12, 0));
@@ -159,7 +159,7 @@ public partial class FowDeckList : VBoxContainer
     {
         var card = _cards.Get(r.Id);
         var width = _view.TileWidth;
-        var tile = new Drop(this, zone, r) { CustomMinimumSize = new(width, width * 670 / 480), Upright = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = card?.Name ?? r.Id };
+        var tile = new Drop(this, zone, r) { CustomMinimumSize = new(width, width * 670 / 480), Upright = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = App.Touch ? "" : card?.Name ?? r.Id };
         tile.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         tile.Press = () => { if (card is not null) Pick(card); };
         var count = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkEnd, SizeFlagsVertical = SizeFlags.ShrinkEnd };

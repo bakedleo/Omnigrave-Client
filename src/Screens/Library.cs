@@ -137,7 +137,7 @@ public partial class Library : Screen
         else
         {
             var h = App.It.Size.Y;
-            var art = Mathf.Clamp(h * (!Narrow && h >= 1000 ? .20f : .145f), 118, 230);
+            var art = !Narrow && h >= 1000 ? h * .20f : Mathf.Clamp(h * .145f, 118, 230);
             var shelf = new TileShelf(App.Upright ? 80 * HomeParts.Type : Math.Max(112, art * _shape.Ratio), art, App.Upright ? 12 : 22, Narrow ? 8 : 0);
             foreach (var d in decks.Take(12))
             {
