@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled;
 #include "res://shaders/place.gdshaderinc"
 #include "res://shaders/arenas/candlemere_flight.gdshaderinc"
 uniform vec3 lit_ : source_color = vec3(1., .93, .78);
-uniform vec3 dim_ : source_color = vec3(.62, .48, .52);
+uniform vec3 dim_ : source_color = vec3(.90, .72, .60);
 uniform float beat = 5.;
 varying vec3 at;
 
@@ -12,7 +12,7 @@ void vertex() {
 	float n = INSTANCE_CUSTOM.x, t = arena_time;
 	vec3 here = flight(n, t), on = flight(n, t + .15) - here, x = normalize(on), y = normalize(cross(vec3(0., 0., 1.), x)), bend = normalize(flight(n, t + .6) - flight(n, t + .3)) - x;
 	// It leans into its curve; between beats it glides.
-	float glide = smoothstep(-.2, .5, sin(t * .7 + n * 3.)), w = sin(t * beat + n * 2.) * glide * .75 + .16, out_ = abs(VERTEX.y);
+	float glide = smoothstep(-.2, .5, sin(t * .7 + n * 3.)), w = sin(t * beat + n * 2.) * glide * .55 + .14, out_ = abs(VERTEX.y);
 	vec3 p = VERTEX * wing_;
 	p.z += sin(w) * out_ * wing_ - .25 * out_ * out_ * wing_ * w;
 	p.y *= cos(w * .8);

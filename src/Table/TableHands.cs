@@ -18,6 +18,16 @@ public partial class TableView
     public Func<string, Spot, Vector2, bool>? Dropped;
     /// <summary>Where each card of the own hand may be dropped.</summary>
     public Dictionary<string, List<Spot>>? Drops;
+    /// <summary>Cards of the field that the player may lay elsewhere, and where one was laid. The game's layout then puts it there.</summary>
+    public Func<string, bool>? Slides;
+    public event Action<string, Vector2>? Slid;
+    CardNode? _slid;
+    void Slide(Vector2 p)
+    {
+        var way = Eye.OnTable(p) - Eye.OnTable(_from);
+        (_slid!.Push, _slid.PushStart) = (new Vector3(way.X, way.Y, .16f), -1);
+        Stir();
+    }
     /// <summary>The player moved the camera.</summary>
     public event Action? Turned;
 
@@ -94,11 +104,13 @@ public partial class TableView
     internal void Point(Vector2 p)
     {
         if (_held is not null) { Carry(p); return; }
+        if (_slid is not null) { if (IsInstanceValid(_slid) && _slid.Berth is not null) Slide(p); return; }
         if (_pressed is not null && (p - _from).Length() > (App.Touch ? 10 : 6))
         {
             _moved = true;
             if (_long) { Held?.Invoke(_pressed.Key, false); _long = false; }
             if (_pressed is { Hand: true, Piece.Side: > 0 } && !Still) { _held = _pressed; _heldAt = _hand.IndexOf(_held); Sound.Play("lift", Eye.OnTable(p).X); Carry(p); return; }
+            if (_pressed is { Hand: false, Flying: false, PushStart: < 0 } && Slides?.Invoke(_pressed.Key) == true) { _slid = _pressed; Sound.Play("lift", Eye.OnTable(p).X); Slide(p); return; }
         }
         if (App.Touch && _pressed is null) return;
         var c = At(p);
@@ -139,6 +151,9 @@ public partial class TableView
         if (over && spots is { Count: > 0 })
         {
             aim = PlaceAt(p, spots);
+            // A flow row has no open places while a card is dragged: the end or gap nearest to it.
+            if (aim is null && _slots.Find(s => s.Row && spots.Any(o => o.Zone == s.Zone && o.Side == s.Side && o.On is null) && s.Holds(Eye.OnTable(p))) is { } row)
+                aim = Layout.Gaps(_laid.Pieces, spots).Where(g => g.Zone == row.Zone && g.Side == row.Side).OrderBy(g => Math.Abs(g.X - Eye.OnTable(p).X)).FirstOrDefault();
             if (aim is null && spots.Any(s => s.Zone == "table") && Layout.OwnSide is { } own && own.Holds(Eye.OnTable(p))) aim = own;
         }
         if (over) { var on = Eye.OnTable(p); Sound.Drag(on.X, on.Y); } else Sound.Release();
@@ -169,6 +184,17 @@ public partial class TableView
             else { held.From = held.Now; held.Start = Now; held.Time = 180; held.Arc = 0; }
             if (App.Touch) Hover(null);
             Lit();
+            return;
+        }
+        if (_slid is { } laid)
+        {
+            _slid = null;
+            if (!IsInstanceValid(laid) || laid.Berth is not { } b) return;
+            var to = new Vector2(b.X + laid.Push.X, b.Y + laid.Push.Y);
+            (laid.Now.At, laid.Push) = (laid.Now.At + laid.Push, default);
+            Fly(laid, 0, 200, 0);
+            Slid?.Invoke(laid.Key, to);
+            if (App.Touch) Hover(null);
             return;
         }
         if (was && pressed is not null) { Held?.Invoke(pressed.Key, false); Hover(null); return; }
@@ -226,7 +252,8 @@ public partial class TableView
                 {
                     // A second finger: it was no press on a card.
                     if (_long && _pressed is not null) Held?.Invoke(_pressed.Key, false);
-                    _pressed = _held = null; _loose = null; _long = false; _moved = true; Hover(null); Lit();
+                    if (_slid is not null && IsInstanceValid(_slid)) Shove(_slid, default, 160);
+                    _pressed = _held = _slid = null; _loose = null; _long = false; _moved = true; Hover(null); Lit();
                 }
                 break;
             case InputEventScreenDrag d:

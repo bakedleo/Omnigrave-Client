@@ -21,12 +21,12 @@ static class Devtools
         var still = lines.Count > 0;
         async Task Wait(double s)
         {
-            if (still) RenderingServer.RenderLoopEnabled = false;
+            if (still) { RenderingServer.RenderLoopEnabled = false; app.GetViewport().Disable3D = true; }
             await app.ToSignal(app.GetTree().CreateTimer(s), SceneTreeTimer.SignalName.Timeout);
         }
         async Task Draw(int frames)
         {
-            RenderingServer.RenderLoopEnabled = true;
+            RenderingServer.RenderLoopEnabled = true; app.GetViewport().Disable3D = false;
             for (var i = 0; i < frames; i++) await app.ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         }
         foreach (var line in lines)
@@ -113,6 +113,25 @@ static class Devtools
                         if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }
+                    break;
+                case "ready": // ready N: taps the Nth card of the table that can be used now
+                case "drop": // drop N [hold]: drags the Nth hand card that can go somewhere to its first place; "hold" keeps it there
+                    if ((Route.Now as Duel.DuelScreen)?.Table is not { } felt) break;
+                    var nth = w.Length > 1 ? (int)N(1) : 0;
+                    Vector2 to2 = default;
+                    var keys = w[0] == "ready" ? felt.ReadyKeys.ToList() : felt.HandKeys.Where(k => felt.Drops?.GetValueOrDefault(k) is { Count: > 0 }).ToList();
+                    if (keys.Count == 0 || felt.Anchor(keys[Math.Min(nth, keys.Count - 1)]) is not { } from2) { GD.Print("no card for ", line); break; }
+                    void Point(Vector2 at, bool? down) { at *= App.Scale; Input.ParseInputEvent(down is { } d ? new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = d, ButtonMask = d ? MouseButtonMask.Left : 0 } : new InputEventMouseMotion { Position = at, GlobalPosition = at, ButtonMask = MouseButtonMask.Left }); }
+                    var start = from2.GetCenter();
+                    Point(start, null); await Wait(.1); Point(start, true); await Wait(.08);
+                    if (w[0] == "drop")
+                    {
+                        to2 = felt.WhereOnScreen(felt.Drops![keys[Math.Min(nth, keys.Count - 1)]][0]) ?? start;
+                        for (var i = 1; i <= 8; i++) { Point(start.Lerp(to2, i / 8f), null); await Wait(.03); }
+                        await Wait(.2);
+                        if (w.Length > 2) break;
+                    }
+                    Point(w[0] == "drop" ? to2 : start, false); await Wait(.15);
                     break;
                 case "say": GD.Print(line[4..]); break;
                 case "quit": app.GetTree().Quit(); return;

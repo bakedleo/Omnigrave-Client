@@ -16,8 +16,8 @@ public sealed class Corsair : Place
     static readonly Arm[] Beside = [new(-92, 52, 112, .35f, 0), new(-138, 120, 150, -.2f, 2.1f), new(104, 86, 124, 2.75f, 4.2f), new(-88, -96, 108, .2f, 1.2f), new(98, -70, 116, 3.05f, 5.4f)];
     static readonly Arm[] InTheBay = [new(1196, -420, 150, 2.5f, 0), new(1300, -300, 190, 3.3f, 2.1f), new(1110, -330, 120, 1.6f, 4.2f), new(-60, 760, 170, 4.4f, 1.2f)];
     // Place, phase and length.
-    static readonly Color[] Pod = [new(132, 150, 0, 20), new(150, 172, .9f, 18), new(118, 196, 1.7f, 16), new(-128, 176, 2.6f, 19), new(-150, 200, 3.3f, 17)];
-    static readonly Color[] BayPod = [new(300, 560, 0, 44), new(350, 520, .7f, 38), new(395, 575, 1.5f, 40), new(930, 470, 2.4f, 40), new(985, 440, 3.1f, 36)];
+    static readonly Color[] Pod = [new(236, 176, 0, 27), new(262, 214, .9f, 24), new(222, 240, 1.7f, 22), new(-226, 168, 2.6f, 26), new(-250, 206, 3.3f, 23)];
+    static readonly Color[] BayPod = [new(300, 560, 0, 58), new(350, 510, .7f, 50), new(395, 575, 1.5f, 53), new(930, 470, 2.4f, 53), new(985, 430, 3.1f, 48)];
 
     Node3D? _offing, _vessel;
     ShaderMaterial _sea = null!;
@@ -78,7 +78,7 @@ public sealed class Corsair : Place
         if (q > 0 || !mini)
         {
             var hide = Tide.Material("corsair_dolphin");
-            hide.SetShaderParameter("turn", turn); hide.SetShaderParameter("every", Every); hide.SetShaderParameter("high", mini ? 52f : 30f);
+            hide.SetShaderParameter("turn", turn); hide.SetShaderParameter("every", Every); hide.SetShaderParameter("high", mini ? 60f : 46f);
             _offing.AddChild(Tide.Swarm(Dolphin(q > 1 ? 1 : .6f), hide, [.. pod.Select(d => (Vector3.Zero, 1f, Colors.White, d))], 1600));
         }
         else pod = [];
@@ -87,6 +87,9 @@ public sealed class Corsair : Place
         new Reach().Rigging(-3, 5.6f, 0x6b4a22, 8.5f)
             .Motes(22, "float s = r.z < .5 ? -1. : 1., w = smoothstep(.2, .9, sin(arena_time * .55 + s * 1.5)); k *= w; q = vec3(s * (10.6 - f * (1.6 + r.y)), 1. + 5. * fract(r.x * 5.7) - .6 * f, -.2 + 3.4 * f * (1. - f) * (.5 + r.y));", .3f, 0x6f9fb4, 0xe4f6fb, .9f)
             .Show(v);
+        // The cabin lies far aft, and is dark only if the sun's shadows reach it.
+        if (q == 1 && !mini) foreach (var sun in bay.GetParent().GetChildren().OfType<DirectionalLight3D>()) sun.DirectionalShadowMaxDistance = 115;
+        Tide.Soften(bay.GetParent(), q);
         Tick(v.Time);
     }
 

@@ -19,6 +19,35 @@ public static class LobbySide
         };
         App.It.AddChild(board);
     }
+
+    /// <summary>Between two games of a match. A swap stays until Reset, for this deck in this match and the next.</summary>
+    public static SideBoard Between(Duel.DuelScreen duel)
+    {
+        var first = Zones.From(duel.FirstDeck);
+        var key = $"{duel.Game}.side.{Mark(first):x}";
+        void Keep(Zones now)
+        {
+            if (now.Same(first)) Settings.More.Remove(key);
+            else Settings.More[key] = J.Text(new Body { ["moves"] = DeckBook.SideMoves(first, now).Select(m => new Body { ["card"] = m.Card, ["from"] = m.From, ["to"] = m.To }).ToList() });
+            Settings.Save();
+        }
+        var kept = Settings.More.GetValueOrDefault(key, "") is { Length: > 0 } had ? DeckBook.ApplySiding(first, J.Parse(System.Text.Encoding.UTF8.GetBytes(had))["moves"].Select(m => new SideMove(m["card"].Str, m["from"].Str, m["to"].Str))) : first;
+        return new(duel.Game, first, kept)
+        {
+            Moved = Keep,
+            Go = (now, goFirst) => Play.Ask("room.ready", new Body { ["roomId"] = duel.Room, ["deckName"] = "", ["deck"] = now, ["errata"] = Settings.More.GetValueOrDefault("errata", "on"), ["goFirst"] = goFirst }),
+            Unready = () => Play.Ask("room.unready", new Body { ["roomId"] = duel.Room }),
+            Surrender = duel.Surrender
+        };
+    }
+
+    // The same number for the same deck, on every start of the app.
+    static ulong Mark(Zones z)
+    {
+        var h = 14695981039346656037UL;
+        foreach (var (part, ids) in z.OrderBy(p => p.Key, StringComparer.Ordinal)) foreach (var c in part + ":" + string.Join(",", ids.Order(StringComparer.Ordinal))) h = (h ^ c) * 1099511628211UL;
+        return h;
+    }
 }
 
 /// <summary>
@@ -125,7 +154,7 @@ public partial class SideBoard : Control
             (_wide, _high) = (Math.Min(1500, room.X), Math.Min(940, room.Y));
             frame.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Bg1, Look.Line));
         }
-        else { (_wide, _high) = (room.X, room.Y); frame.AddThemeStyleboxOverride("panel", new StyleBoxEmpty()); }
+        else { (_wide, _high) = (room.X, room.Y); frame.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Bg1)); }
         frame.Position = new(l + (room.X - _wide) / 2, t + (room.Y - _high) / 2);
         frame.CustomMinimumSize = frame.Size = new(_wide, _high);
         AddChild(frame);

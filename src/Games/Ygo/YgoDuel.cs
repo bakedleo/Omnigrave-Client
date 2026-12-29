@@ -126,7 +126,7 @@ public sealed class YgoDuel : DuelGame
                 case "chain": yield return new("activate", Story.Drawn(key, now, Me, Duel.Watching), null, SideOf(seat), p["link"].Int, Tint: TintOf(id)); break;
                 case "chain_solved": yield return new("resolve", old.Chain.Find(c => c.Link == p["link"].Int) is { } l ? Story.Drawn(l.Key, now, Me, Duel.Watching) : null, null, 0, p["link"].Int, Tint: old.Chain.Find(c => c.Link == p["link"].Int) is { } m ? TintOf(m.Id) : null); break;
                 case "chain_negated" or "chain_disabled": yield return new("negate", old.Chain.Find(c => c.Link == p["link"].Int) is { } n ? Story.Drawn(n.Key, now, Me, Duel.Watching) : null, null, 0, p["link"].Int); break;
-                case "attack": yield return new("attack", from, to == "" ? null : to, SideOf(from.Length > 0 ? from[0] - '0' : Me)); break;
+                case "attack": yield return new("attack", from, to == "" ? null : to, SideOf(from.Length > 0 ? from[0] - '0' : Me), Tint: now.Find(from) is { Id: not "" } a ? TintOf(a.Id) : null); break;
                 case "damage": yield return new("damage", null, null, SideOf(seat), p["amount"].Int); break;
                 case "recover": yield return new("heal", null, null, SideOf(seat), p["amount"].Int); break;
                 case "pay": yield return new("pay", null, null, SideOf(seat), p["amount"].Int); break;
