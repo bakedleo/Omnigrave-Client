@@ -114,7 +114,7 @@ public partial class App : Control
         words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         p.AddChild(Ui.Row(10, words, Ui.IconButton("x", "Close", p.QueueFree, Step.Small, "Ghost")));
         It._said.AddChild(p);
-        It._said.OffsetTop = Safe.T + Shell.Bar + 8;
+        It._said.OffsetTop = Safe.T + Shell.Bar + 8 + Lift;
         var t = p.CreateTween();
         t.TweenProperty(p, "modulate:a", 1f, .15).From(0f);
         t.TweenInterval(bad ? 10 : 4);
@@ -194,6 +194,13 @@ public partial class App : Control
 
     public static bool Covered => It._over.GetChildCount() > 0;
     public static void Uncover() { foreach (var c in It._over.GetChildren()) c.QueueFree(); }
+
+    public override void _Input(InputEvent e)
+    {
+        Finger(e);
+        // The mouse's own back button.
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Xbutton1, Pressed: true }) { GetViewport().SetInputAsHandled(); if (_over.GetChildCount() == 0) Route.Return(); }
+    }
 
     public override void _UnhandledKeyInput(InputEvent e)
     {

@@ -197,9 +197,9 @@ static class Devtools
                 case "say": GD.Print(line[4..].Replace("PATH", Route.Path)); break;
                 case "keyboard": Keys(N(1)); await Wait(.6); break; // keyboard POINTS: as if one came up; 0 takes it away
                 case "fields": // fields POINTS NAME: writes in every text field that shows, one after another, with a keyboard this high, and tells which it covers
-                    var all = app.FindChildren("*", "", true, false).OfType<Control>().Where(c => c is LineEdit { Editable: true } or TextEdit { Editable: true } && c.IsVisibleInTree()).ToList();
+                    var lots = app.FindChildren("*", "", true, false).OfType<Control>().Where(c => c is LineEdit { Editable: true } or TextEdit { Editable: true } && c.IsVisibleInTree()).ToList();
                     Keys(N(1));
-                    foreach (var c in all)
+                    foreach (var c in lots)
                     {
                         if (!GodotObject.IsInstanceValid(c) || !c.IsVisibleInTree()) continue;
                         c.GrabFocus();

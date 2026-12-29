@@ -79,7 +79,7 @@ public static class CardUi
     public static void Zoom(string game, string key)
     {
         var s = CardShape.Of(game);
-        var box = App.It.Size - new Vector2(32, 32);
+        var box = App.Clear.Size - new Vector2(32, 32);
         var h = Math.Min(Math.Min(box.Y, box.X * s.Tall), 1000);
         CardOver.Show(new CenterContainer().With(Picture(game, key, "full").Do(p => p.CustomMinimumSize = new(h / s.Tall, h))));
     }

@@ -56,13 +56,14 @@ public partial class App
     bool _finger;
     Vector2 _fingerAt;
     double _idle;
-    Control? _last;
+    Control? _last, _edits;
+    double _held;
 
     void Device(double delta)
     {
         var keys = Keyboard;
-        var foot = (Upright ? Safe.B : 0) + Shell.Low;
-        if (keys == 0 && Lift == 0) { if (_said.OffsetBottom != -24 - foot) _said.OffsetBottom = -24 - foot; return; }
+        if (_finger && Touch && (_held += delta) > .5 && _held - delta <= .5 && GetViewport().GuiGetHoveredControl() is { } on && (on is LineEdit { Editable: true } or TextEdit { Editable: true })) Edit(on);
+        if (keys == 0 && Lift == 0) return;
         var field = Typing is { } f && IsAncestorOf(f) ? f : null;
         // The field is gone with its window, but iOS has not heard of it.
         _idle = keys > 0 && field is null ? _idle + delta : 0;
@@ -74,8 +75,8 @@ public partial class App
         var want = keys > 0 && field is not null ? Needed(field, Size.Y - keys) : 0;
         Lift = Math.Abs(want - Lift) < .75f ? want : Mathf.Lerp(Lift, want, 1 - (float)Math.Exp(-delta * 18));
         OffsetTop = OffsetBottom = -Lift;
-        // Messages stand over the keyboard.
-        _said.OffsetBottom = -24 - Math.Max(foot, keys - Lift);
+        // Messages stay where they are.
+        _said.OffsetTop = Safe.T + Shell.Bar + 8 + Lift;
     }
 
     /// <summary>How far up `field` has to go to stand above `line`: with the buttons under it where the whole panel has room, else alone.</summary>
@@ -95,7 +96,7 @@ public partial class App
         return Math.Clamp(low - line, 0, Math.Clamp(top - head, 0, It.Size.Y - line));
     }
 
-    public override void _Input(InputEvent e)
+    void Finger(InputEvent e)
     {
         // The mouse's own back button.
         if (e is InputEventMouseButton { ButtonIndex: MouseButton.Xbutton1, Pressed: true }) { GetViewport().SetInputAsHandled(); if (_over.GetChildCount() == 0) Route.Return(); }
@@ -105,13 +106,33 @@ public partial class App
             InputEventMouseButton { ButtonIndex: MouseButton.Left } m => (m.Pressed, m.Position),
             _ => (_finger, new Vector2(float.NaN, 0))
         };
+        if (e is InputEventScreenDrag { Position: var moved } && (moved - _fingerAt).Length() > 10 || e is InputEventMouseMotion { Position: var by } && (by - _fingerAt).Length() > 10) _held = 9;
         if (float.IsNaN(at.X)) return;
-        if (down) { if (!_finger) { _finger = true; _fingerAt = at; } return; }
+        if (down) { if (!_finger) { _finger = true; _fingerAt = at; _held = 0; } return; }
         if (!_finger) return;
         // What the finger lay on hears of it first.
         Callable.From(() => _finger = false).CallDeferred();
         // A tap beside the field closes the keyboard; a drag scrolls.
-        if (Keyboard > 0 && (at - _fingerAt).Length() < 12 && Typing is { } f && !f.GetGlobalRect().HasPoint(at)) f.ReleaseFocus();
+        if (Keyboard > 0 && (at - _fingerAt).Length() < 12 && !(_edits is not null && IsInstanceValid(_edits)) && Typing is { } f && !f.GetGlobalRect().HasPoint(at)) f.ReleaseFocus();
+    }
+
+    /// <summary>A finger that rests on a text field gets what a right click gets: Godot has no such thing on iOS, and a password is often pasted.</summary>
+    void Edit(Control field)
+    {
+        if (!field.HasFocus()) field.GrabFocus();
+        var line = field as LineEdit;
+        var area = field as TextEdit;
+        var picked = line?.HasSelection() ?? area!.HasSelection();
+        var list = Ui.Col(0);
+        void Item(string name, LineEdit.MenuItems a, TextEdit.MenuItems b) =>
+            list.AddChild(MenuItem(name, () => { if (!IsInstanceValid(field)) return; if (line is not null) line.MenuOption((int)a); else area!.MenuOption((int)b); }).Do(i => i.FocusMode = FocusModeEnum.None));
+        if (OperatingSystem.IsIOS() || DisplayServer.ClipboardHas()) // asking iOS what is there would already show its question
+            Item("Paste", LineEdit.MenuItems.Paste, TextEdit.MenuItems.Paste);
+        if (picked && line is not { Secret: true }) { Item("Copy", LineEdit.MenuItems.Copy, TextEdit.MenuItems.Copy); Item("Cut", LineEdit.MenuItems.Cut, TextEdit.MenuItems.Cut); }
+        if ((line?.Text ?? area!.Text) != "") { Item("Select All", LineEdit.MenuItems.SelectAll, TextEdit.MenuItems.SelectAll); Item("Clear", LineEdit.MenuItems.Clear, TextEdit.MenuItems.Clear); }
+        if (list.GetChildCount() == 0) return;
+        Menu(field, list, width: 160);
+        _edits = (Control)_over.GetChild(_over.GetChildCount() - 1);
     }
 
     // ---- away and back ----

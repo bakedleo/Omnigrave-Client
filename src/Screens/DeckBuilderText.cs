@@ -7,7 +7,7 @@ public static class DeckText
 {
     static TextEdit Box(string text, bool fixed_, string placeholder = "")
     {
-        var t = new TextEdit { Text = text, Editable = !fixed_, PlaceholderText = placeholder, WrapMode = TextEdit.LineWrappingMode.Boundary, CustomMinimumSize = new(0, Math.Min(320, App.It.Size.Y - 260)), SelectingEnabled = true };
+        var t = new TextEdit { Text = text, Editable = !fixed_, PlaceholderText = placeholder, WrapMode = TextEdit.LineWrappingMode.Boundary, CustomMinimumSize = new(0, Math.Min(320, App.Clear.Size.Y - 260)), SelectingEnabled = true };
         t.AddThemeFontSizeOverride("font_size", 13);
         t.AddThemeColorOverride("font_readonly_color", Look.Text);
         return t;

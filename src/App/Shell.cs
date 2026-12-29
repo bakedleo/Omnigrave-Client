@@ -36,7 +36,7 @@ public partial class Shell : Control
         Tools = Ui.Row();
         AddChild(_safe.With(col.With(_head, _hold, _foot)));
         if (Windowed) AddChild(new Edges().Fill());
-        if (screen is not null) _hold.AddChild(screen.Fill());
+        if (screen is not null) { _hold.ClipContents = screen is not Screen { Full: true }; _hold.AddChild(screen.Fill()); }
         Fit();
         Refresh();
     }
@@ -47,6 +47,7 @@ public partial class Shell : Control
     {
         Tools.Clear();
         _hold.Clear();
+        _hold.ClipContents = !s.Full;
         _hold.AddChild(s.Fill());
         Refresh();
     }
@@ -66,7 +67,7 @@ public partial class Shell : Control
         _stage.Show(s?.Stage ?? Screen.Behind.Whole);
         // A phone gives a duel the whole window.
         _head.Visible = s is not { Full: true };
-        _head.AddThemeStyleboxOverride("panel", s is Duel.DuelScreen ? LookTheme.Flat(Look.Bg0) : new StyleBoxEmpty());
+        _head.AddThemeStyleboxOverride("panel", s is Duel.DuelScreen ? LookTheme.Flat(Look.Bg0).Do(b => (b.ExpandMarginLeft, b.ExpandMarginTop, b.ExpandMarginRight, _) = App.Safe) : new StyleBoxEmpty());
         if (Tools.GetParent() is { } at) at.RemoveChild(Tools);
         _head.Clear();
         var w = App.It.Size.X;
@@ -86,7 +87,7 @@ public partial class Shell : Control
         if (known)
         {
             if (Session.In && !Play.Open && !_fresh) row.AddChild(Ui.Text("Offline", Look.Red2, 12, 600));
-            if (s is Duel.DuelScreen && Screens.Report.About is not null) row.AddChild(w < 1200 ? Ui.IconButton("flag", "Report", () => Screens.Report.Open(), kind: "Glass") : Ui.Button("Report", () => Screens.Report.Open(), "flag", kind: "Glass"));
+            if (s is Duel.DuelScreen and not Screens.Replay) row.AddChild(w < 1200 ? Ui.IconButton("flag", "Report", () => Screens.Report.Open(), kind: "Glass") : Ui.Button("Report", () => Screens.Report.Open(), "flag", kind: "Glass"));
             row.AddChild(Ui.IconButton(Settings.Mute ? "mute" : "sound", Settings.Mute ? "Sound On" : "Sound Off", () => { Settings.Mute = !Settings.Mute; Settings.Save(); Refresh(); }, kind: "Glass"));
             row.AddChild(Screens.Friends.Button(w < 1150));
             var face = Ui.Button("", kind: "Glass").Do(b => { b.TooltipText = b.AccessibilityName = "Account"; });
@@ -116,8 +117,6 @@ public partial class Shell : Control
     static string _last = "";
     // Says nothing about the line in the first moments, while it is still being opened.
     static bool _fresh => Time.GetTicksMsec() < 8000;
-    /// <summary>How high the bar of tabs at a phone's foot stands.</summary>
-    public float Low => IsInstanceValid(_foot) && _foot.Visible ? _foot.Size.Y : 0;
 
     void Foot(Screen? s, J game, bool known)
     {
