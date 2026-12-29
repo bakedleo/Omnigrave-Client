@@ -13,11 +13,28 @@ public sealed class Corsair : Place
 
     // Where an arm comes up, how long it is, which way it bends, and its phase.
     readonly record struct Arm(float X, float Y, float Long, float Way, float Phase);
-    static readonly Arm[] Beside = [new(-92, 52, 112, .35f, 0), new(-138, 120, 150, -.2f, 2.1f), new(104, 86, 124, 2.75f, 4.2f), new(-88, -96, 108, .2f, 1.2f), new(98, -70, 116, 3.05f, 5.4f)];
+    static readonly Arm[] Beside = [new(-92, 52, 112, .35f, 0), new(-138, 120, 150, -.2f, 2.1f), new(104, 86, 124, 2.75f, 4.2f), new(-100, -96, 108, .2f, 1.2f), new(98, -70, 116, 3.05f, 5.4f)];
     static readonly Arm[] InTheBay = [new(1196, -420, 150, 2.5f, 0), new(1300, -300, 190, 3.3f, 2.1f), new(1110, -330, 120, 1.6f, 4.2f), new(-60, 760, 170, 4.4f, 1.2f)];
     // Place, phase and length.
     static readonly Color[] Pod = [new(236, 176, 0, 27), new(262, 214, .9f, 24), new(222, 240, 1.7f, 22), new(-226, 168, 2.6f, 26), new(-250, 206, 3.3f, 23)];
-    static readonly Color[] BayPod = [new(300, 560, 0, 58), new(350, 510, .7f, 50), new(395, 575, 1.5f, 53), new(930, 470, 2.4f, 53), new(985, 430, 3.1f, 48)];
+    static readonly Color[] BayPod = [new(260, 475, 0, 56), new(240, 410, .7f, 50), new(300, 410, 1.5f, 53), new(900, 430, 2.4f, 53), new(980, 490, 3.1f, 48)];
+    const float BayWay = 1.2f, Fast = 85;
+
+    // Each gull's own round: its middle, how wide, how high, its pace and phase. All paths are clear of canvas, masts, palms and the lighthouse
+    // (godot/arenas/clip_corsair.py follows them); measure again after a change.
+    readonly record struct Round(float X, float Y, float Wide, float High, float Pace, float Phase);
+    static readonly Round[] Flock =
+    [
+        new(-203, 105, 37, 66, .227f, 0), new(123, 123, 46, 95, -.261f, 6.6f), new(-118, 247, 62, 83, .296f, 11), new(109, 204, 51, 71, -.18f, 8.8f), new(-194, -68, 51, 74, .22f, 2.2f),
+        new(202, -90, 50, 33, -.187f, 13.2f), new(142, 19, 55, 34, .237f, 15.4f), new(195, 240, 72, 96, -.274f, 17.6f), new(-106, 211, 74, 116, .179f, 26.4f), new(226, 0, 47, 110, .242f, 4.4f),
+        new(174, -71, 53, 62, .259f, 19.8f), new(-171, 247, 32, 57, .268f, 24.2f), new(221, -63, 52, 88, -.284f, 22)
+    ];
+    static readonly Round[] BayFlock =
+    [
+        new(560, 692, 132, 142, -.188f, 4.4f), new(885, 807, 89, 99, -.159f, 19.8f), new(983, 511, 77, 45, .159f, 22), new(230, 582, 100, 147, -.14f, 8.8f), new(396, 851, 122, 59, .178f, 0),
+        new(1027, 792, 80, 165, .202f, 2.2f), new(576, 932, 100, 96, .168f, 6.6f), new(706, 865, 79, 172, -.181f, 15.4f), new(887, 447, 63, 190, .15f, 24.2f), new(1298, 562, 109, 84, -.195f, 17.6f),
+        new(1165, 991, 82, 84, .152f, 13.2f), new(1256, 327, 71, 50, .185f, 26.4f), new(1060, 953, 117, 46, .137f, 11)
+    ];
 
     Node3D? _offing, _vessel;
     ShaderMaterial _sea = null!;
@@ -74,18 +91,17 @@ public sealed class Corsair : Place
         Cloth(v, "flag", q);
         Gulls(mini, q);
         var pod = (mini ? BayPod : Pod).Take(q == 0 ? 2 : 5).ToArray();
-        var turn = mini ? 1.9f : 0;
+        var turn = mini ? BayWay : 0;
         if (q > 0 || !mini)
         {
             var hide = Tide.Material("corsair_dolphin");
-            hide.SetShaderParameter("turn", turn); hide.SetShaderParameter("every", Every); hide.SetShaderParameter("high", mini ? 60f : 46f);
+            hide.SetShaderParameter("turn", turn); hide.SetShaderParameter("every", Every); hide.SetShaderParameter("high", mini ? 60f : 46f); hide.SetShaderParameter("go", mini ? 1f : 0f);
             _offing.AddChild(Tide.Swarm(Dolphin(q > 1 ? 1 : .6f), hide, [.. pod.Select(d => (Vector3.Zero, 1f, Colors.White, d))], 1600));
         }
         else pod = [];
         if (q > 0) Spray(v, mini, pod);
 
         new Reach().Rigging(-3, 5.6f, 0x6b4a22, 8.5f)
-            .Motes(22, "float s = r.z < .5 ? -1. : 1., w = smoothstep(.2, .9, sin(arena_time * .55 + s * 1.5)); k *= w; q = vec3(s * (10.6 - f * (1.6 + r.y)), 1. + 5. * fract(r.x * 5.7) - .6 * f, -.2 + 3.4 * f * (1. - f) * (.5 + r.y));", .3f, 0x6f9fb4, 0xe4f6fb, .9f)
             .Show(v);
         // The cabin lies far aft, and is dark only if the sun's shadows reach it.
         if (q == 1 && !mini) foreach (var sun in bay.GetParent().GetChildren().OfType<DirectionalLight3D>()) sun.DirectionalShadowMaxDistance = 115;
@@ -302,7 +318,9 @@ public sealed class Corsair : Place
                 // Little as they leave the water, more as they dive.
                 var down = i > 3;
                 float a = i * 2.4f, wide = down ? 7 : 4;
-                all.Add((new(d.R + MathF.Cos(a) * 2, d.G + MathF.Sin(a) * 2, Sea - 1), (down ? 1.5f : .9f) * k * (.7f + i % 3 * .25f), new Vector3(MathF.Cos(a) * wide, MathF.Sin(a) * wide, down ? 9 + i % 4 * 2.5f : 6) * k, 13 * k, 1, Every - 1, d.B - (down ? .715f : .3f) * Every + Every * 2 - i % 3 * .05f));
+                // The bay's leap forward: out here, in there.
+                float on = mini ? (down ? .2f : -.2f) * Every * Fast : 0, x = d.R + on * MathF.Sin(BayWay), y = d.G - on * MathF.Cos(BayWay);
+                all.Add((new(x + MathF.Cos(a) * 2, y + MathF.Sin(a) * 2, Sea - 1), (down ? 1.5f : .9f) * k * (.7f + i % 3 * .25f), new Vector3(MathF.Cos(a) * wide, MathF.Sin(a) * wide, down ? 9 + i % 4 * 2.5f : 6) * k, 13 * k, 1, Every - 1, d.B - (down ? .715f : .3f) * Every + Every * 2 - i % 3 * .05f));
             }
         if (all.Count == 0) return;
         var from = v.Data.Info["materials"].FirstOrDefault(m => m["shader"].Str == "puffs");
@@ -328,9 +346,9 @@ public sealed class Corsair : Place
     void Gulls(bool mini, int q)
     {
         var m = Tide.Material("corsair_gull");
-        if (mini) { m.SetShaderParameter("middle", new Vector3(700, 560, 0)); m.SetShaderParameter("big", 3f); }
+        if (mini) m.SetShaderParameter("big", 3f);
         var n = q switch { 0 => 4, 1 => 7, 2 => 9, _ => 13 };
-        _offing!.AddChild(Tide.Swarm(Gull(), m, [.. Enumerable.Range(0, n).Select(i => (Vector3.Zero, 1f, Colors.White, new Color(80 + i * 22, 60 + i * 29 % 70, (i % 2 == 1 ? 1 : -1) * (.13f + .012f * i), i * 2.2f)))], 1400));
+        _offing!.AddChild(Tide.Swarm(Gull(), m, [.. (mini ? BayFlock : Flock).Take(n).Select(g => (new Vector3(g.X, g.Y, 0), 1f, Colors.White, new Color(g.Wide, g.High, g.Pace, g.Phase)))], 1400));
     }
 
     static ArrayMesh Gull()

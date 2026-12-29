@@ -8,6 +8,8 @@ uniform float every = 4.2;
 uniform float high = 30.;
 // Which way they go: 0 is the ship's.
 uniform float turn = 0.;
+// 1 where the water stands still: a leap leads forward. Beside the ship they keep up with her, and stay.
+uniform float go = 0.;
 varying vec3 n;
 varying vec3 own;
 varying vec3 way;
@@ -22,7 +24,7 @@ void vertex() {
 	// The tail beats.
 	float beat = .05 * smoothstep(.1, -.5, own.x) * sin(arena_time * 6. + INSTANCE_CUSTOM.z + own.x * 3.);
 	mat3 about = mat3(vec3(cos(turn), sin(turn), 0.), vec3(-sin(turn), cos(turn), 0.), vec3(0., 0., 1.));
-	vec3 p = vec3(1.5 * sin(t * .13), 4. * sin(t * .17) - own.x * size / sqrt(1. + climb * climb), level + z);
+	vec3 p = vec3(1.5 * sin(t * .13), 4. * sin(t * .17) - own.x * size / sqrt(1. + climb * climb) - go * (fract(t / every) - .5) * every * fast, level + z);
 	VERTEX = vec3(INSTANCE_CUSTOM.xy, 0.) + about * (p + (side * own.y + up * (own.z + beat)) * size);
 	n = about * (f * NORMAL.x + side * NORMAL.y + up * NORMAL.z);
 	way = (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.)).xyz - VERTEX;

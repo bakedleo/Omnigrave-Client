@@ -17,7 +17,7 @@ public sealed class Pearlwater : Place
     public override Dictionary<string, string> Surfaces => Wet;
     public override HashSet<string> Leaves => ["whale", "manta", "jelly", "bubbles"];
 
-    sealed record School(int N, float Size, uint Body, uint Trim, int Mark, Vector3 At, Vector2 Round, float Pace, float Phase = 0, float Spread = 1.1f, float Loose = 1, int Level = 0, bool Small = false);
+    sealed record School(int N, float Size, uint Body, uint Trim, int Mark, Vector3 At, Vector2 Round, float Pace, float Phase = 0, float Spread = 1.1f, float Loose = 1, float Own = .618f, int Level = 0, bool Small = false);
     sealed record Giant(Node3D Node, Func<float, Vector3> Way);
 
     readonly List<Giant> _giants = [];
@@ -27,33 +27,33 @@ public sealed class Pearlwater : Place
     // The full reef.
     static readonly School[] Reef =
     [
-        new(26, 2.1f, 0xff9a3c, 0xfff2dc, 1, new(0, 10, 9), new(33, 29), .09f, 0, 1.5f),
-        new(30, 1.7f, 0x4a86f0, 0xffd84a, 2, new(0, 6, 15), new(38, 38), -.07f, 2, 1.3f),
-        new(34, 1.5f, 0xffd65a, 0xff9a4a, 0, new(6, 48, 20), new(30, 13), .12f, 1, 1.8f),
-        new(40, 2.4f, 0x9fd0dc, 0x5f9ab4, 0, new(-10, 150, 10), new(70, 34), .05f, 4, 1.4f, Small: true),
-        new(14, 1.9f, 0xf07ab0, 0xb060e0, 2, new(-24, 36, 12), new(11, 9), .2f, 0, 5),
+        new(26, 2.1f, 0xff9a3c, 0xfff2dc, 1, new(0, 9, 10), new(27, 30), .09f, 0, 2.2f, .65f, .7858f),
+        new(30, 1.7f, 0x4a86f0, 0xffd84a, 2, new(-5, 7.5f, 17.7f), new(22.6f, 26.6f), -.07f, 2, 2.6f, .52f, .365f),
+        new(34, 1.5f, 0xffd65a, 0xff9a4a, 0, new(5.5f, 49.5f, 16), new(20, 10.5f), .12f, 1, 3.4f, .48f, .3942f),
+        new(40, 2.4f, 0x9fd0dc, 0x5f9ab4, 0, new(-10, 150, 8), new(76.5f, 33.5f), .05f, 4, 2.1f, .71f, .3859f, Small: true),
+        new(14, 1.9f, 0xf07ab0, 0xb060e0, 2, new(-2.5f, 43, 1.5f), new(8.2f, 9.4f), .2f, 0, 5, .56f, .3556f),
         // A cloud of silver ones in the open water behind the arch, that turns and glitters.
-        new(240, 1.9f, 0xb8dce4, 0x4a86a0, 3, new(-20, 118, 13), new(17, 11), .26f, 0, 6.28f, 1.25f, 2, true),
+        new(240, 1.9f, 0xb8dce4, 0x4a86a0, 3, new(-20, 118, 13), new(17, 11), .26f, 0, 6.28f, 1.25f, .1254f, 2, true),
     ];
     static readonly Vector3[] ReefPosts = [new(29, 36, 5.4f), new(36, 51, 5.4f), new(-33, -26, 5.4f), new(31, -36, 5.4f), new(-34, 20, 6.5f), new(37, -8, 7.5f), new(-30, -40, 6.5f), new(-24, 38, 11)];
     static readonly (Vector3 Foot, float Wide, float Tall)[] ReefShafts = [(new(-22, 30, -6), 5, 80), (new(12, 44, -6), 7, 84), (new(30, 20, -6), 4, 76), (new(-34, -4, -5), 5, 78), (new(2, 96, -30), 9, 120), (new(-40, 110, -50), 12, 140), (new(44, 120, -50), 11, 140), (new(8, -34, -5), 6, 80)];
-    static readonly (Vector3 At, float Size, uint Dye)[] ReefJellies = [(new(-26, 58, 27), 2.8f, 0xf5a8d0), (new(-12, 48, 30), 2, 0xc8b0f8), (new(24, 54, 33), 2.4f, 0xa8dcf8), (new(31, 8, 29), 2, 0xf5b8d8), (new(-24, -6, 31), 2.2f, 0xb8d0ff), (new(4, 118, 34), 3.6f, 0xf5a8d0), (new(-34, 130, 18), 3.4f, 0xb8d0ff), (new(38, 126, 22), 3, 0xf8c8c0)];
-    static readonly Vector2[] ReefSprings = [new(-24, 30), new(30, 30), new(-34, -24), new(20, -30), new(-14, 52)];
+    static readonly (Vector3 At, float Size, uint Dye)[] ReefJellies = [(new(-24, 50.3f, 29), 2.8f, 0xf5a8d0), (new(-12, 48, 30), 2, 0xc8b0f8), (new(22.4f, 53.3f, 32), 2.4f, 0xa8dcf8), (new(25.7f, 7.6f, 29), 2, 0xf5b8d8), (new(-24, -6, 31), 2.2f, 0xb8d0ff), (new(4, 118, 34), 3.6f, 0xf5a8d0), (new(-34, 131.4f, 35.5f), 3.4f, 0xb8d0ff), (new(38, 126, 22), 3, 0xf8c8c0)];
+    static readonly Vector2[] ReefSprings = [new(-22.5f, 27), new(30.3f, 26), new(-26.5f, -25.5f), new(20, -30), new(-16, 49.7f)];
 
     // The miniature, in its own measures.
     static readonly School[] Atoll =
     [
-        new(34, 4.2f, 0xff9a3c, 0xfff2dc, 1, new(-196, -20, 14), new(16, 74), .1f, 0, 2.4f, 1.4f),
-        new(30, 3.4f, 0x4a86f0, 0xffd84a, 2, new(196, 64, 18), new(16, 44), -.12f, 2, 2.2f, 1.3f),
-        new(40, 3.2f, 0xffd65a, 0xff9a4a, 0, new(0, 152, 30), new(92, 16), .09f, 1, 3, 1.3f),
-        new(24, 3.6f, 0xf07ab0, 0xb060e0, 2, new(250, -14, 6), new(40, 40), .16f, 0, 6),
-        new(30, 3.4f, 0x9fd0dc, 0x5f9ab4, 0, new(0, -150, 12), new(150, 14), -.07f, 4, 2.6f, Small: true),
-        new(150, 2.8f, 0xb8dce4, 0x4a86a0, 3, new(-110, 230, 64), new(34, 22), .24f, 0, 6.28f, 2.2f, 2, true),
+        new(30, 3.8f, 0xff9a3c, 0xfff2dc, 1, new(-184.5f, -18, 32), new(15, 71.5f), .1f, 0, 4.6f, 1.18f, .3361f),
+        new(26, 3.1f, 0x4a86f0, 0xffd84a, 2, new(194.5f, 66.5f, 24.5f), new(16, 45), -.12f, 2, 4.4f, 1.05f, .1875f),
+        new(40, 3.2f, 0xffd65a, 0xff9a4a, 0, new(-8, 138, 38.5f), new(105, 14.5f), .09f, 1, 3.4f, 1.23f, .3968f),
+        new(24, 3.6f, 0xf07ab0, 0xb060e0, 2, new(247.5f, -20, 1.5f), new(39, 41), .16f, 0, 6, .82f, .0137f),
+        new(30, 3.4f, 0x9fd0dc, 0x5f9ab4, 0, new(-3, -152.5f, 20), new(144, 13.5f), -.07f, 4, 2.8f, .83f, .6017f, Small: true),
+        new(150, 2.8f, 0xb8dce4, 0x4a86a0, 3, new(-110, 230, 64), new(34, 22), .24f, 0, 6.28f, 2.2f, .5049f, 2, true),
     ];
     static readonly Vector3[] AtollPosts = [new(-226, -34, 20), new(-236, -6, 17), new(-214, -74, 15), new(192, 62, 7), new(196, 88, 7), new(186, 112, 6)];
     static readonly (Vector3 Foot, float Wide, float Tall)[] AtollShafts = [(new(-204, 16, -6), 17, 150), (new(206, 100, -6), 15, 150), (new(250, -14, -50), 24, 190), (new(-70, 196, -6), 18, 160), (new(84, 204, -6), 16, 160)];
-    static readonly (Vector3 At, float Size, uint Dye)[] AtollJellies = [(new(242, -4, 2), 4.6f, 0xf5a8d0), (new(266, -28, -10), 4, 0xc8b0f8), (new(230, -36, 14), 3.6f, 0xa8dcf8), (new(-222, -50, 66), 4, 0xf5b8d8), (new(-120, 160, 40), 3.8f, 0xb8d0ff), (new(130, 170, 38), 4.2f, 0xf8c8c0)];
-    static readonly Vector2[] AtollSprings = [new(-180, 30), new(-196, -60), new(186, 40), new(-70, 140), new(60, 136), new(190, -80)];
+    static readonly (Vector3 At, float Size, uint Dye)[] AtollJellies = [(new(242, -4, 2), 4.6f, 0xf5a8d0), (new(266, -28, -10), 4, 0xc8b0f8), (new(230, -36, 14), 3.6f, 0xa8dcf8), (new(-222, -50, 66), 4, 0xf5b8d8), (new(-114, 159.3f, 41), 3.8f, 0xb8d0ff), (new(135.5f, 169, 38.7f), 4.2f, 0xf8c8c0)];
+    static readonly Vector2[] AtollSprings = [new(-180, 30), new(-196, -41), new(186, 40), new(-70, 140), new(60, 136), new(190, -80)];
 
     public override void Build(ArenaView v)
     {
@@ -96,10 +96,10 @@ public sealed class Pearlwater : Place
             _giants.Add(new(o, way));
         }
         var whale = Tide.Mesh(Tide.Shape(v, "whale"));
-        Vector3 Whale(float t) { var a = t * (mini ? .03f : .02f) + 1.1f; return mini ? new(MathF.Cos(a) * 300, 250 + MathF.Sin(a) * 60, 92 + 8 * MathF.Sin(t * .09f)) : new(MathF.Cos(a) * 230, 330 + MathF.Sin(a) * 110, 26 + 10 * MathF.Sin(t * .09f)); }
+        Vector3 Whale(float t) { var a = t * (mini ? .03f : .02f) + 1.1f; return mini ? new(MathF.Cos(a) * 300, 250 + MathF.Sin(a) * 60, 92 + 8 * MathF.Sin(t * .09f)) : new(46 + MathF.Cos(a) * 182, 271.5f + MathF.Sin(a) * 110, 84.4f + 10 * MathF.Sin(t * .1f)); }
         Swim(whale, Skin(0, 0x3f6f92, 0xc6dcdc, 0, 640), mini ? 70 : 150, Whale);
         // Her calf keeps to her side, a little above.
-        if (q > 0) Swim(whale, Skin(0, 0x5686a4, 0xd6e6e4, 2.2f, 640), mini ? 27 : 58, t => Whale(t - (mini ? 1.6f : 5)) + (mini ? new Vector3(0, -22, 13) : new Vector3(0, -52, 30 + 5 * MathF.Sin(t * .23f))));
+        if (q > 0) Swim(whale, Skin(0, 0x5686a4, 0xd6e6e4, 2.2f, 640), mini ? 27 : 58, t => Whale(t - (mini ? 1.6f : 5)) + (mini ? new Vector3(0, -32, 21) : new Vector3(0, -52, 30 + 5 * MathF.Sin(t * .23f))));
         if (q > 0)
         {
             var manta = Tide.Mesh(Tide.Shape(v, "manta"));
@@ -116,7 +116,7 @@ public sealed class Pearlwater : Place
             Swim(turtle, Skin(2, 0x5a7a3e, 0xe0d6a4, 0, 330), mini ? 15 : 7.5f, t =>
             {
                 var a = t * .052f + (mini ? 2.2f : 1.2f);
-                return mini ? new(-20 + MathF.Cos(a) * 128, 176 + MathF.Sin(a) * 30, 47 + 6 * MathF.Sin(t * .2f)) : new(2 + MathF.Cos(a) * 31, 34 + MathF.Sin(a) * 22, 15 + 3.5f * MathF.Sin(t * .2f) + .5f * MathF.Sin(t * 1.3f));
+                return mini ? new(-12 + MathF.Cos(a) * 108, 180 + MathF.Sin(a) * 30, 53 + 6 * MathF.Sin(t * .2f)) : new(-1.7f + MathF.Cos(a) * 21.5f, 35.5f + MathF.Sin(a) * 15.2f, 20 + 3.5f * MathF.Sin(t * .2f) + .5f * MathF.Sin(t * 1.3f));
             });
         }
 
@@ -184,14 +184,19 @@ public sealed class Pearlwater : Place
     {
         var both = new Node3D { Name = "Fish" };
         List<(Vector3, float, Color, Color)> near = [], far = [];
-        var r = new Random(17);
         for (var s = 0; s < schools.Length; s++)
         {
             var k = schools[s];
             if (k.Level > q) continue;
+            // The fish follow one another at even steps, and their own numbers form a lattice: so no two swim in the same water. More fish make a longer school,
+            // or a denser one where it already goes all the way round.
             var n = q == 0 ? k.N / 2 : q == 3 ? k.N * 5 / 4 : k.N;
+            var step = k.Spread / (k.Spread > 5 ? Math.Max(n, k.N) : k.N) * (q == 0 ? 2 : 1);
             for (var i = 0; i < n; i++)
-                (k.Small || q < 2 ? far : near).Add((Vector3.Zero, 1, Colors.White, new Color(s, k.Phase + (float)r.NextDouble() * k.Spread, k.Size * (.75f + .5f * (float)r.NextDouble()), (float)r.NextDouble())));
+            {
+                var j = q == 0 ? i * 2 : i;
+                (k.Small || q < 2 ? far : near).Add((Vector3.Zero, 1, Colors.White, new Color(s, k.Phase + i * step, k.Size * (.75f + .5f * (j * .7548777f % 1)), (j * k.Own + .13f) % 1)));
+            }
         }
         T[] Eight<T>(Func<School, T> f) => [.. Enumerable.Range(0, 8).Select(i => f(schools[Math.Min(i, schools.Length - 1)]))];
         m.SetShaderParameter("school_at", Eight(k => new Vector4(k.At.X, k.At.Y, k.At.Z, k.Pace)));
