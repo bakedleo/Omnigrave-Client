@@ -36,11 +36,14 @@ static class FowParts
         return p.With(Ui.Row(6, name is null ? null : Ui.Caps(name), value));
     }
 
-    /// <summary>A row of numbers and symbols, such as a cost.</summary>
-    public static Control Cost(FowCard c, float size = 17)
+    /// <summary>The cost of a card.</summary>
+    public static Control Cost(FowCard c) => Symbols(c.Will != "" ? c.Will : $"{{{c.Cost}}}");
+
+    /// <summary>One line of words and symbols, such as a cost.</summary>
+    public static Control Symbols(string text, Color? color = null, int size = 13)
     {
         var row = Ui.Row(1);
-        foreach (var (text, picture) in FowSymbols.Split(c.Will != "" ? c.Will : $"{{{c.Cost}}}")) row.AddChild(picture is null ? Ui.Text(text, null, 13, 700) : FowSymbols.Icon(text, size));
+        foreach (var (part, picture) in FowSymbols.Split(text)) row.AddChild(picture is null ? Ui.Text(part, color, size, 600) : FowSymbols.Icon(part, size * 1.3f));
         return row;
     }
 }
