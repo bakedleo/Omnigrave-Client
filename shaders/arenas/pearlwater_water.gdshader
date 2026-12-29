@@ -21,7 +21,7 @@ void fragment() {
 	c = mix(c, high, smoothstep(.05, .62, h));
 	// Broad slow bands of light and shade out in the blue.
 	float an = atan(v.x, v.y), band = t_noise(vec2(an * 5. + h * 3.5 + arena_time * .025, h * 1.5 + arena_time * .01)).x;
-	c *= 1. + (.16 * smoothstep(.45, .7, band) - .08 * smoothstep(.5, .3, band)) * smoothstep(-.1, .15, h);
+	c *= 1. + (.16 * smoothstep(.45, .7, band) - .08 * smoothstep(.5, .3, band)) * smoothstep(.06, .3, h);
 	if (h > .1) {
 		vec2 q = v.xy / h * 5.;
 		vec4 w = t_noise(q * .6 + vec2(arena_time * .12, 0.));

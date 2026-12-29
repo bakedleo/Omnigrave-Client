@@ -5,7 +5,7 @@ namespace Omnigrave.Arenas;
 /// <summary>Corsair's Wake: the deck of a ship under way on a rough, bright sea. The canvas, the sea, the kraken's arms, gulls and dolphins; as a miniature she lies in a bay.</summary>
 public sealed class Corsair : Place
 {
-    public override Dictionary<string, string> Surfaces { get; } = new() { ["deck"] = "arenas/corsair_deck" };
+    public override Dictionary<string, string> Surfaces { get; } = new() { ["cloth"] = "arenas/corsair_mat", ["deck"] = "arenas/corsair_deck" };
     public override HashSet<string> Leaves => ["sails", "sky", "crags", "spray", "kraken", "suckers", "gull", "wash", "flag"];
 
     const float Sea = -32, Bow = -262, Every = 4.2f;
