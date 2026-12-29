@@ -1,4 +1,5 @@
 // People and animals: flat colour in the light, one hard edge, then deep warm shade; a brush mark where cloth shines, a thin bright line on the lit side.
+// A figure with a file of its own (Place.Surfaces) gets its markings from void pelt(vec3 at, inout vec3 base), at the place before any motion.
 // COLOR.rgb is the root of the colour. CUSTOM0: gloss, bias / 2 + .5, skin, cut / 32. CUSTOM1.x: which motion.
 #include "res://shaders/place.gdshaderinc"
 #include "res://shaders/moves.gdshaderinc"
@@ -36,6 +37,9 @@ void fragment() {
 	vec3 n = normalize(face) * (FRONT_FACING ? 1. : -1.), v = normalize(to_arena(CAMERA_POSITION_WORLD) - at), base = COLOR.rgb * COLOR.rgb;
 #ifdef MAP
 	base *= texture(map, UV).rgb;
+#endif
+#ifdef SURFACE
+	pelt(own, base);
 #endif
 	float sun = dot(n, key), fray = g_noise3(own * 5. + 7.) - .5, k = sun + (kind.y * 2. - 1.) + fray * .12 - .1, e = fwidth(k) * .7 + .004;
 	k = smoothstep(-e, e, k);

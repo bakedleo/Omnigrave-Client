@@ -186,6 +186,7 @@ public partial class LobbyDecks : Control
 
     // ---- the list ----
     bool _revealed;
+    int _chosen = -1;
     void List()
     {
         var shown = _decks.OrderBy(d => !Fits(d)).Where(d => $"{d.Name} {d.Data["line"].Str}".Contains(_search, StringComparison.OrdinalIgnoreCase)).ToList();
@@ -193,7 +194,7 @@ public partial class LobbyDecks : Control
         var synced = _decks.Any(d => d.Source != "");
         List<(Rect2, Func<Control>)> rows = [];
         float x = 0, y = 0;
-        var chosen = -1;
+        _chosen = -1;
         foreach (var (title, items) in new[] { ("My Decks", shown.Where(d => d.Source == "").ToList()), ("Synced Decks", shown.Where(d => d.Source != "").ToList()) })
         {
             if (items.Count == 0) continue;
@@ -205,14 +206,14 @@ public partial class LobbyDecks : Control
             for (var i = 0; i < items.Count; i++)
             {
                 var d = items[i];
-                if (d.Id == Selected?.Id) chosen = rows.Count;
+                if (d.Id == Selected?.Id) _chosen = rows.Count;
                 if (_shape == Shape.Beside) { rows.Add((new(0, y, 0, 53), () => Row(d))); y += 53; }
                 else { rows.Add((new(x + i / 3 * 196, i % 3 * StripRow, 196, StripRow), () => Row(d))); if (i == items.Count - 1) x += (i / 3 + 1) * 196; }
             }
         }
         if (rows.Count == 0) rows.Add((new(0, 0, _shape == Shape.Beside ? 0 : 200, 40), () => Ui.Pad(Ui.Muted(_loaded ? "No decks" : "Loading"), 12, 8)));
         _list.Show(rows);
-        if (chosen >= 0 && !_revealed) { _revealed = true; GetTree().CreateTimer(.1).Timeout += () => { if (IsInstanceValid(this)) _list.Reveal(chosen); }; }
+        if (_chosen >= 0 && !_revealed) { _revealed = true; GetTree().CreateTimer(.1).Timeout += () => { if (IsInstanceValid(this)) _list.Reveal(_chosen); }; }
     }
 
     Control Head(string title, int count)

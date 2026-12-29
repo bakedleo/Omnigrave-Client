@@ -1,4 +1,5 @@
 // Everything solid in an arena. Two broad tones of light, a cool shade that is never black, thin sky light along upper edges.
+// UNTURNED: leaves and grass are lit like the ground they grow from, on both sides.
 // COLOR.rgb is the root of the colour (more steps in the dark), COLOR.a how rough it is. CUSTOM0: metal, sway, glow, -. CUSTOM1.x: which motion.
 #include "res://shaders/place.gdshaderinc"
 #include "res://shaders/moves.gdshaderinc"
@@ -12,7 +13,7 @@ uniform vec3 sun_light[3];
 uniform int lamps = 0;
 uniform vec3 lamp_at[8];
 uniform vec3 lamp_light[8];
-uniform vec2 lamp_reach[8];
+uniform vec3 lamp_reach[8]; // how far, how fast it fades, how much it flickers
 uniform vec3 cast_way = vec3(0., 0., 1.);
 uniform vec3 cast_light = vec3(0.);
 uniform float shine = 1.;
@@ -58,6 +59,9 @@ void vertex() {
 #endif
 	at = to_arena(w);
 	face = to_arena(normalize(MODEL_NORMAL_MATRIX * NORMAL));
+#ifdef SURFACE
+	sight = to_arena(CAMERA_POSITION_WORLD) - at;
+#endif
 }
 
 float falls(float c) {
@@ -90,7 +94,11 @@ void fragment() {
 	vec3 base = COLOR.rgb * COLOR.rgb;
 	float rough = clamp(COLOR.a, .05, 1.), metal = kind.x, clear = 1.;
 #ifdef MAP
+#ifdef BENDS
+	vec4 t = texture(map, UV + bend(at.xy));
+#else
 	vec4 t = texture(map, UV);
+#endif
 	base *= t.rgb;
 	clear = t.a;
 #ifdef CUTOUT
@@ -111,7 +119,9 @@ void fragment() {
 	base = pow(max(base, 0.), vec3(.74)) * .84;
 #endif
 	vec3 n = normalize(face), eye = to_arena(CAMERA_POSITION_WORLD), v = normalize(eye - at);
+#ifndef UNTURNED
 	if (!FRONT_FACING) n = -n;
+#endif
 	vec3 f0 = mix(vec3(.04), base, metal), flat_ = base * (1. - metal) / PI;
 	float a = rough * rough, wet = shine;
 #ifdef CLOTH
@@ -133,6 +143,7 @@ void fragment() {
 			l /= d;
 			float c = max(dot(n, l), 0.), q = d / lamp_reach[i].x, w = 1. - q * q * q * q;
 			vec3 e = lamp_light[i] * pow(max(d, .01), -lamp_reach[i].y) * w * w;
+			if (lamp_reach[i].z > 0.) { float b = arena_time + float(i) * 7.3; e *= 1. + lamp_reach[i].z * (.5 * sin(b * 5.3 + sin(b * 2.1) * 2.) + .3 * sin(b * 9.7) + .4 * sin(b * 1.7)); }
 			o += e * (falls(c) * flat_ + c * wet * gloss(n, v, l, max(a, .02), f0));
 		}
 	}

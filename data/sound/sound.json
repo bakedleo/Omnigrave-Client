@@ -1,0 +1,189 @@
+{
+  "sounds": {
+    "press": {"files": ["menu/press*4"], "as": "interface", "gain": 0.6, "pitch": 0.04, "gap": 30},
+    "tick": {"files": ["menu/tick*2"], "as": "interface", "gain": 0.6},
+    "wrong": {"files": ["menu/wrong"], "as": "interface", "gain": 0.6},
+    "notice": {"files": ["menu/notice"], "as": "call", "gain": 0.32},
+    "knock": {"files": ["menu/knock"], "as": "call", "gain": 0.36},
+    "your-turn": {"files": ["duel/turn"], "as": "call", "gain": 0.42},
+    "win": {"files": ["duel/win"], "as": "call", "gain": 0.5, "duck": 2.5},
+    "lose": {"files": ["duel/lose"], "as": "call", "gain": 0.45, "duck": 2.5},
+    "lift": {"files": ["cards/lift*4"], "as": "effects", "gain": 0.44, "pitch": 0.05},
+    "drop": {"files": ["cards/drop*4"], "as": "effects", "gain": 0.81, "pitch": 0.05, "wood": "cards/drop-wood*4"},
+    "rest": {"files": ["cards/rest*4"], "as": "effects", "gain": 0.44, "pitch": 0.05, "wood": "cards/rest-wood*4"},
+    "spread": {"files": ["cards/spread*4"], "as": "effects", "gain": 0.6, "pitch": 0.04},
+    "stack": {"files": ["cards/stack*4"], "as": "effects", "gain": 0.55, "pitch": 0.05, "wood": "cards/stack-wood*4"},
+    "shuffle": {"files": ["cards/shuffle*4"], "as": "effects", "gain": 0.68, "pitch": 0.04},
+    "draw": {"files": ["cards/draw"], "as": "effects", "gain": 0.6, "pitch": 0.07, "gap": 50},
+    "play": {"files": ["cards/play"], "as": "effects", "gain": 0.65, "pitch": 0.06},
+    "shove": {"files": ["cards/shove"], "as": "effects", "gain": 0.65, "pitch": 0.05},
+    "place": {"files": ["cards/place"], "as": "effects", "gain": 0.68, "pitch": 0.06},
+    "riffle": {"files": ["cards/riffle"], "as": "effects", "gain": 0.45, "pitch": 0.02, "gap": 900},
+    "fan": {"files": ["cards/fan"], "as": "effects", "gain": 0.42, "pitch": 0.03},
+    "click": {"files": ["cards/click"], "as": "effects", "gain": 0.5, "pitch": 0.06, "gap": 50},
+    "flip": {"files": ["cards/flip*3"], "as": "effects", "gain": 0.42, "pitch": 0.05},
+    "set": {"files": ["cards/tuck*3"], "as": "effects", "gain": 0.42, "pitch": 0.05},
+    "reveal": {"files": ["cards/reveal*2"], "as": "effects", "gain": 0.27},
+    "return": {"files": ["cards/bounce*2"], "as": "effects", "gain": 0.3, "pitch": 0.05},
+    "mill": {"files": ["cards/mill*2"], "as": "effects", "gain": 0.4, "pitch": 0.05},
+    "coin": {"files": ["cards/coin"], "as": "effects", "gain": 0.4},
+    "coin-land": {"files": ["cards/coinland*2"], "as": "effects", "gain": 0.45},
+    "dice": {"files": ["cards/dice*2"], "as": "effects", "gain": 0.5},
+    "lunge": {"files": ["fight/lunge*3"], "as": "combat", "gain": 0.27, "pitch": 0.05},
+    "impact": {"files": ["fight/impact*4"], "as": "combat", "gain": 1.02, "pitch": 0.04, "wood": "fight/impact-wood*4"},
+    "heavy": {"files": ["fight/heavy*3"], "as": "combat", "gain": 0.8, "pitch": 0.04},
+    "life": {"files": ["fight/life*2"], "as": "combat", "gain": 0.7},
+    "hurt": {"files": ["fight/hurt"], "as": "combat", "gain": 0.6, "pitch": 0.05, "gap": 70},
+    "destroy": {"files": ["fight/break*3"], "as": "combat", "gain": 0.55, "pitch": 0.06, "gap": 70},
+    "block": {"files": ["fight/block*2"], "as": "combat", "gain": 0.5, "pitch": 0.04},
+    "finish": {"files": ["fight/finish"], "as": "combat", "gain": 1.0, "hit": 0.5, "duck": 3.5},
+    "chase": {"files": ["magic/chase*4"], "as": "abilities", "gain": 0.62, "pitch": 0.04},
+    "resolve": {"files": ["magic/resolve*4"], "as": "abilities", "gain": 1.23, "wood": "magic/resolve-wood*4"},
+    "summon": {"files": ["magic/summon*2"], "as": "abilities", "gain": 0.41, "hit": 0.3},
+    "awaken": {"files": ["magic/awaken"], "as": "abilities", "gain": 0.8, "hit": 0.7, "duck": 2.5},
+    "forge": {"files": ["magic/forge"], "as": "abilities", "gain": 0.7, "duck": 2},
+    "spell": {"files": ["magic/spell*2"], "as": "abilities", "gain": 0.34},
+    "trap": {"files": ["magic/trap*2"], "as": "abilities", "gain": 0.41},
+    "negate": {"files": ["magic/negate*2"], "as": "abilities", "gain": 0.38, "hit": 0.3},
+    "heal": {"files": ["magic/heal*2"], "as": "abilities", "gain": 0.32},
+    "boost": {"files": ["magic/boost*2"], "as": "abilities", "gain": 0.34},
+    "weaken": {"files": ["magic/weaken*2"], "as": "abilities", "gain": 0.34},
+    "banish": {"files": ["magic/banish*2"], "as": "abilities", "gain": 0.34, "hit": 0.6},
+    "gem": {"files": ["magic/gem*3"], "as": "abilities", "gain": 0.36, "pitch": 0.03, "gap": 60},
+    "counter": {"files": ["magic/counter*2"], "as": "abilities", "gain": 0.45, "pitch": 0.06, "gap": 60},
+    "key": {"files": ["magic/key*2"], "as": "abilities", "gain": 0.45},
+    "fire": {"files": ["magic/fire*2"], "as": "abilities", "gain": 0.41},
+    "water": {"files": ["magic/water*2"], "as": "abilities", "gain": 0.38},
+    "wind": {"files": ["magic/wind*2"], "as": "abilities", "gain": 0.36},
+    "earth": {"files": ["magic/earth*2"], "as": "abilities", "gain": 0.52},
+    "light": {"files": ["magic/light*2"], "as": "abilities", "gain": 0.34},
+    "dark": {"files": ["magic/dark*2"], "as": "abilities", "gain": 0.45},
+    "void": {"files": ["magic/void*2"], "as": "abilities", "gain": 0.41}
+  },
+  "arenas": {
+    "moonwell": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["moonwell1", "moonwell2"],
+      "musicGain": 1,
+      "wood": false,
+      "room": [0.7, 0.5, 0.05],
+      "details": [
+        {"files": ["bird*3"], "every": [9, 24], "gain": 0.1},
+        {"files": ["owl*2"], "every": [35, 80], "gain": 0.16},
+        {"files": ["koi*2"], "every": [16, 45], "gain": 0.16},
+        {"files": ["chime*2"], "every": [40, 95], "gain": 0.08}
+      ],
+      "cues": {"koi": {"files": ["koi*2"], "gain": 0.3}, "chime": {"files": ["chime*2"], "gain": 0.2}}
+    },
+    "cinder": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["cinder1", "cinder2"],
+      "musicGain": 0.9,
+      "wood": false,
+      "room": [0.85, 0.35, 0.08],
+      "details": [
+        {"files": ["blurp*3"], "every": [5, 14], "gain": 0.24},
+        {"files": ["ember*3"], "every": [4, 12], "gain": 0.22},
+        {"files": ["anvil*2"], "every": [35, 90], "gain": 0.14},
+        {"files": ["stones*2"], "every": [45, 110], "gain": 0.14}
+      ],
+      "cues": {"burst": {"files": ["burst*2"], "gain": 0.62}, "ember": {"files": ["ember*3"], "gain": 0.4}}
+    },
+    "lanternwick": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["lanternwick1", "lanternwick2"],
+      "musicGain": 1,
+      "wood": true,
+      "room": [0.4, 0.6, 0.035],
+      "details": [
+        {"files": ["steps*3"], "every": [12, 30], "gain": 0.2},
+        {"files": ["clink*3"], "every": [9, 26], "gain": 0.09},
+        {"files": ["door*2"], "every": [30, 80], "gain": 0.13},
+        {"files": ["laugh*2"], "every": [25, 70], "gain": 0.1},
+        {"files": ["bell*2"], "every": [80, 170], "gain": 0.12}
+      ],
+      "cues": {"clink": {"files": ["clink*3"], "gain": 0.2}, "steps": {"files": ["steps*3"], "gain": 0.3}, "cheer": {"files": ["laugh*2"], "gain": 0.4}}
+    },
+    "pearlwater": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["pearlwater1", "pearlwater2"],
+      "musicGain": 1,
+      "wood": false,
+      "room": [0.8, 0.7, 0.07],
+      "details": [
+        {"files": ["bubbles*3"], "every": [4, 13], "gain": 0.14},
+        {"files": ["whale*3"], "every": [28, 75], "gain": 0.2},
+        {"files": ["swim*2"], "every": [18, 50], "gain": 0.16},
+        {"files": ["shell*2"], "every": [20, 55], "gain": 0.12}
+      ],
+      "cues": {"bubbles": {"files": ["bubbles*3"], "gain": 0.25}, "whale": {"files": ["whale*3"], "gain": 0.32}, "swim": {"files": ["swim*2"], "gain": 0.3}}
+    },
+    "corsair": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["corsair1", "corsair2"],
+      "musicGain": 1,
+      "wood": true,
+      "room": [0.3, 0.7, 0.03],
+      "details": [
+        {"files": ["creak*3"], "every": [7, 20], "gain": 0.2},
+        {"files": ["gull*3"], "every": [14, 42], "gain": 0.11},
+        {"files": ["wave*3"], "every": [9, 26], "gain": 0.2},
+        {"files": ["sail*2"], "every": [16, 45], "gain": 0.16},
+        {"files": ["bell"], "every": [90, 190], "gain": 0.1}
+      ],
+      "cues": {"gull": {"files": ["gull*3"], "gain": 0.22}, "wave": {"files": ["wave*3"], "gain": 0.36}, "bell": {"files": ["bell"], "gain": 0.2}, "creak": {"files": ["creak*3"], "gain": 0.3}}
+    },
+    "astral": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["astral1", "astral2"],
+      "musicGain": 1,
+      "wood": false,
+      "room": [0.6, 0.4, 0.05],
+      "details": [
+        {"files": ["beep*4"], "every": [10, 30], "gain": 0.055},
+        {"files": ["relay*3"], "every": [9, 28], "gain": 0.12},
+        {"files": ["servo*2"], "every": [35, 90], "gain": 0.045},
+        {"files": ["hatch*2"], "every": [50, 120], "gain": 0.12}
+      ],
+      "cues": {"beep": {"files": ["beep*4"], "gain": 0.12}, "servo": {"files": ["servo*2"], "gain": 0.12}, "hatch": {"files": ["hatch*2"], "gain": 0.25}}
+    },
+    "candlemere": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["candlemere1", "candlemere2"],
+      "musicGain": 1,
+      "wood": false,
+      "room": [0.75, 0.55, 0.06],
+      "details": [
+        {"files": ["page*3"], "every": [12, 34], "gain": 0.13},
+        {"files": ["quill*2"], "every": [18, 48], "gain": 0.09},
+        {"files": ["wings*2"], "every": [40, 95], "gain": 0.14},
+        {"files": ["chime*2"], "every": [100, 200], "gain": 0.09},
+        {"files": ["spark*2"], "every": [30, 75], "gain": 0.05}
+      ],
+      "cues": {"page": {"files": ["page*3"], "gain": 0.25}, "wings": {"files": ["wings*2"], "gain": 0.25}, "spark": {"files": ["spark*2"], "gain": 0.15}}
+    },
+    "badger": {
+      "bed": "bed",
+      "gain": 1.0,
+      "music": ["badger1", "badger2"],
+      "musicGain": 1,
+      "wood": true,
+      "room": [0.35, 0.7, 0.035],
+      "details": [
+        {"files": ["snap*3"], "every": [5, 16], "gain": 0.24},
+        {"files": ["mug*3"], "every": [12, 34], "gain": 0.17},
+        {"files": ["chair*2"], "every": [22, 60], "gain": 0.12},
+        {"files": ["thunder*2"], "every": [70, 160], "gain": 0.22},
+        {"files": ["snore*2"], "every": [28, 70], "gain": 0.11}
+      ],
+      "cues": {"mug": {"files": ["mug*3"], "gain": 0.3}, "snap": {"files": ["snap*3"], "gain": 0.4}, "thunder": {"files": ["thunder*2"], "gain": 0.4}, "cheer": {"files": ["mug*3"], "gain": 0.4}}
+    }
+  }
+}

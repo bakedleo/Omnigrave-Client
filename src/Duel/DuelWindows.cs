@@ -16,7 +16,7 @@ public partial class DuelScreen
         if (_viewOpen) _windows.AddChild(ViewWindow());
         if (Focus is { } focus) _windows.AddChild(CardMenu(focus.Key, focus.At));
         if (_undo is { } undo && !_undoAsked && !Watching) _windows.AddChild(UndoWindow(undo));
-        if (_state["phase"].Str == "siding" && !FirstDeck.None && !Watching && (_next || Over is null)) Siding();
+        Siding(_state["phase"].Str == "siding" && !FirstDeck.None && !Watching && (_next || Over is null));
     }
 
     // Lies in the middle of the table, or fills a phone.
@@ -50,10 +50,12 @@ public partial class DuelScreen
         int most = Math.Max(1, (int)((room + 10) / (wide + 10))), across = Math.Clamp(list.Count, 1, most), rows = (list.Count + across - 1) / across;
         var grid = new GridContainer { Columns = across, SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Pass };
         grid.AddThemeConstantOverride("h_separation", 10); grid.AddThemeConstantOverride("v_separation", 10);
-        foreach (var c in list) grid.AddChild(c.Wide(wide));
+        foreach (var c in list) { Wrap(c, wide - 12); grid.AddChild(c.Wide(wide)); }
         var pad = Ui.Pad(new CenterContainer { MouseFilter = MouseFilterEnum.Pass }.With(grid), 12, 12);
         var scroll = Ui.Scroll(pad);
-        scroll.Ready += () => { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (phone ? .5f : .82f) - 100)); };
+        pad.MinimumSizeChanged += Fit;
+        scroll.Ready += Fit;
+        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (phone ? .5f : .82f) - 100)); }
         return scroll;
     }
 
@@ -105,7 +107,6 @@ public partial class DuelScreen
         return w;
     }
     bool _tucked;
-    Prompt? _tuckedFor;
 
     /// <summary>The window of a pile: its cards newest first, in a chosen order.</summary>
     public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look)
@@ -194,10 +195,20 @@ public partial class DuelScreen
         return dim.With(new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(box));
     }
 
-    void Siding()
+    // Between two games of a match the side deck screen takes the duel's place.
+    SideBoard? _side;
+    void Siding(bool on)
     {
-        // The table stays behind the siding screen, which the deck part of the game brings.
-        if (DuelSide.For(this) is { } side) _windows.AddChild(side.Fill());
+        if (!on) { if (_side is not null && IsInstanceValid(_side)) _side.QueueFree(); _side = null; return; }
+        if (_side is not null && IsInstanceValid(_side)) { _side.Room(_state, Me); return; }
+        var first = Zones.From(FirstDeck);
+        _side = new SideBoard(Game, first, first)
+        {
+            Go = (deck, goFirst) => Omnigrave.Play.Ask("room.ready", new Body { ["roomId"] = Room, ["deckName"] = "", ["deck"] = deck, ["errata"] = Settings.More.GetValueOrDefault("errata", "on"), ["goFirst"] = goFirst }),
+            Unready = () => Omnigrave.Play.Ask("room.unready", Here), Surrender = Surrender
+        };
+        _side.Room(_state, Me);
+        AddChild(_side.Fill());
     }
 
     // ---- the held card of a phone ----
@@ -280,11 +291,4 @@ public partial class DuelScreen
         if (from is not null) App.Menu(from, scroll, width: 300);
         else App.Dialog("Arena", scroll, 320);
     }
-}
-
-/// <summary>Siding between the games of a match: one line for each game.</summary>
-public static class DuelSide
-{
-    static readonly Dictionary<string, Func<DuelScreen, Control>> Lines = [];
-    public static Control? For(DuelScreen duel) => Lines.TryGetValue(duel.Game, out var make) ? make(duel) : null;
 }

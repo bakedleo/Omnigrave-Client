@@ -143,7 +143,7 @@ public partial class PlayRooms : Screen
 
         var rooms = _rooms ?? [];
         bool Free(J r) => !r["locked"].Bool && !Rooms.Full(r);
-        var lobbies = rooms.Where(r => !Rooms.AsksMe(r) && r["phase"].Str == "waiting" && (_only == "" || r["formatId"].Str == _only) && (!_open || Free(r))).ToList();
+        var lobbies = rooms.Where(r => Rooms.Host(r) != "" && !Rooms.AsksMe(r) && r["phase"].Str == "waiting" && (_only == "" || r["formatId"].Str == _only) && (!_open || Free(r))).ToList();
         _lobbies.Clear();
         var wait = _rooms is null ? _failed != "" ? _failed : "Loading" : "No lobbies";
         if (_shape == Shape.Tall) foreach (var r in lobbies) _lobbies.AddChild(Slip(r, LobbyActions(r), Words(r)));
