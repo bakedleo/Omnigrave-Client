@@ -144,7 +144,7 @@ public partial class DeckFrame : CardFrame
     {
         var col = Ui.Col(6);
         foreach (var p in Editor.Check["problems"]) col.AddChild(_part.Problem(p["text"].Str));
-        App.Dialog("Not Legal", Ui.Pad(Ui.Scroll(col).High(Math.Min(App.It.Size.Y - 120, 24 * Editor.Check["problems"].Count + 8)), 16, 10, 16, 14), 420);
+        App.Dialog("Not Legal", Ui.Pad(Ui.Scroll(col).High(Math.Min(App.Clear.Size.Y - 120, 24 * Editor.Check["problems"].Count + 8)), 16, 10, 16, 14), 420);
     }
     void FitProblems() => _wrongScroll.CustomMinimumSize = new(0, Math.Min(_problems.GetCombinedMinimumSize().Y, App.Phone ? 60 : 114));
 

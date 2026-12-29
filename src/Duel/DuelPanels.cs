@@ -112,6 +112,21 @@ public partial class DuelScreen
 
     static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34).Do(p => p.SetMeta("head", true));
 
+    /// <summary>The panels' color goes on to the edges of the glass, under the island and the home bar.</summary>
+    void Edges(float rail)
+    {
+        if (!Full) return;
+        var on = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
+        on.Draw += () =>
+        {
+            var (_, t, r, b) = App.Safe;
+            var (w, h) = (on.Size.X, on.Size.Y);
+            if (rail == 0) { on.DrawRect(new(0, -t, w, t), Look.Pn); on.DrawRect(new(0, h, w, b), Look.Pn); }
+            else { on.DrawRect(new(w, -t, r, h + t + b), Look.Pn); on.DrawRect(new(w - rail, h, rail, b), Look.Pn); }
+        };
+        AddChild(on);
+    }
+
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
     private protected virtual void Tall()
     {
@@ -122,6 +137,7 @@ public partial class DuelScreen
         _plateBoxes[0] = Boxed(Side(0, 1, 0, 0), _plates[0] = Ui.Col(0).High(40));
         _foot = Ui.Col(0);
         _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
+        Edges(0);
         AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, _question.High(66)));
     }
 
@@ -131,6 +147,7 @@ public partial class DuelScreen
         const float wide = 212;
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
         AddChild(_field);
+        Edges(wide);
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
         _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;
@@ -177,7 +194,8 @@ public partial class DuelScreen
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14 + 21 * row);
+        // Upright the buttons stand in the opponent's plate: there it rises below them.
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, (_form == "tall" && seat != Me ? box.Size.Y + 28 : 14) + 21 * row);
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
@@ -216,9 +234,9 @@ public partial class DuelScreen
         var row = Ui.Row(6, name.Grow(), Away(seat) ? Ui.Caps("Away", Look.Gold) : null, Over is null && Left(seat) is { } left ? Ui.Text($"{left / 60}:{left % 60:00}", left <= 15 ? Look.Red2 : _runs[seat] ? Look.Text : Look.Muted, 12, 700) : null);
         if (Rules.Plate(seat, col)) { col.AddChild(row); col.MoveChild(row, 0); return; }
         var life = Rules.Life(seat);
-        var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        var words = Ui.Row(4, Ui.Text(life.ToString("N0"), Look.Bright, phone ? 21 : (int)Math.Clamp(App.It.Size.X * .0165f, 21, 29), 700), _form == "low" && (Away(seat) || Left(seat) is not null) ? null : Ui.Text(Rules.LifeName, Look.Muted, 11, 600).Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
         words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(110, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
+        if (phone) { name.SizeFlagsHorizontal = SizeFlags.Fill; name.CustomMinimumSize = new(Math.Min(_form == "tall" ? 110 : Away(seat) || Left(seat) is not null ? 72 : 84, name.GetThemeFont("font").GetStringSize(name.Text, fontSize: Look.Px(13)).X + 4), 0); }
         var extra = col.GetChildren().OfType<Control>().ToList();
         foreach (var e in extra) col.RemoveChild(e);
         if (phone) col.AddChild(Ui.Pad(Ui.Row(12, row.Do(r => r.SizeFlagsHorizontal = SizeFlags.Fill), words), 12, 0).Grow(true)); else { col.AddChild(row); col.AddChild(words); }
@@ -269,9 +287,11 @@ public partial class DuelScreen
         }
     }
 
+    string _saying = "";
     void PaintQuestion()
     {
         if (_asking is not { } slot || _question is null) return;
+        var writes = slot.FindChildren("*", "LineEdit", true, false).OfType<LineEdit>().Any(e => e.PlaceholderText == "Chat" && e.HasFocus());
         slot.Clear();
         // Filled before it hangs in the tree, so that its words are broken before anyone asks how high they are.
         var col = Ui.Col(_form == "" || _form == "wide" ? 8 : 6);
@@ -288,10 +308,12 @@ public partial class DuelScreen
             var lines = Ui.Col(2);
             foreach (var (name, text) in _chat.TakeLast(8)) lines.AddChild(Ui.Row(5, Ui.Text(name, Look.Gold, 12, 700), Ui.Text(text, null, 12, 500, true)));
             col.AddChild(lines);
-            var say = Ui.Input("Chat");
+            // The duel goes on while something is being written.
+            var say = Ui.Input("Chat", _saying, t => _saying = t);
             say.MaxLength = 200;
-            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = ""; };
+            say.TextSubmitted += t => { if (t.Trim() == "") return; _ = Quietly("room.chat", new Body { ["roomId"] = Room, ["text"] = t.Trim() }); say.Text = _saying = ""; };
             col.AddChild(say);
+            if (writes) { say.Ready += () => { say.GrabFocus(); say.CaretColumn = _saying.Length; }; }
         }
         else if (Rules.Busy) hide = true;
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));

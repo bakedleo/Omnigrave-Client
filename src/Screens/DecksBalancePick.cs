@@ -17,7 +17,7 @@ public static class BalancePick
         Dictionary<string, List<J>> theirs = [];
         HashSet<string> asked = [];
         string? wrong = null;
-        var list = new RowsInSight { CustomMinimumSize = new(0, Math.Min(App.It.Size.Y - 190, 520)) };
+        var list = new RowsInSight { CustomMinimumSize = new(0, Math.Min(App.Clear.Size.Y - 190, 520)) };
         var from = Ui.Row(0).Do(r => r.Visible = false);
 
         static string Key(J d) => $"{d["id"].Str} {d["rev"].Str} {d["format"].Str}";

@@ -126,7 +126,7 @@ public static class AiDecks
         Control body = small ? Ui.Col(16, left, rules) : Ui.Row(18, left, rules.Wide(320));
         var inside = Ui.Pad(body, 16, 12, 16, 16);
         var scroll = Ui.Scroll(inside);
-        void High() { if (GodotObject.IsInstanceValid(scroll)) scroll.CustomMinimumSize = new(0, Math.Min(inside.GetCombinedMinimumSize().Y, App.It.Size.Y - 80)); }
+        void High() { if (GodotObject.IsInstanceValid(scroll)) scroll.CustomMinimumSize = new(0, Math.Min(inside.GetCombinedMinimumSize().Y, App.Clear.Size.Y - 80)); }
         inside.MinimumSizeChanged += High;
         Used(); Foot(); High();
         close = App.Dialog("Claude Deck", Ui.Col(0, Ui.Pad(used, 16, 8, 16, 0), scroll), 1040, () => gone = true);

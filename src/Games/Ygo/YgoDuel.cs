@@ -186,6 +186,7 @@ public sealed class YgoDuel : DuelGame
         return DuelScreen.PassRow(active, _plan is null ? "Turn On" : "Stop", () => { if (_plan is null) Responses = "auto"; _plan = null; Duel.Change(); },
             [("Battle", theirs && Rank < 3, () => Plan("battle")), ("End", theirs && Rank < 5, () => Plan("end")), ("My Turn", theirs, () => Plan("turn"))], small && App.It.Size.X > App.It.Size.Y);
     }
+    public override void ViewReset() => Responses = "auto";
     public override IEnumerable<Control> ViewRows() => [Ui.Pair("Responses", Ui.Choice([("auto", "Auto"), ("always", "Always"), ("off", "Off")], Responses, r => { Responses = r; Duel.Change(); }))];
     public override IEnumerable<Control> ArenaRows() => [Ui.Row(12, Ui.Text("Field Spell Art", null, 12).Do(l => l.Grow()), Ui.Switch(Settings.FieldArt, v => { Settings.FieldArt = v; Settings.Save(); Duel.Change(); }))];
 

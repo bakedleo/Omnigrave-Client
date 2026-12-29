@@ -81,8 +81,26 @@ public static class Ui
         var b = new Button { Text = text, ThemeTypeVariation = kind ?? (primary ? "Primary" : "Button") + (size == Step.Normal ? "" : size.ToString()), CustomMinimumSize = new(0, High(size)), SizeFlagsVertical = Control.SizeFlags.ShrinkCenter, FocusMode = Control.FocusModeEnum.All, MouseFilter = Control.MouseFilterEnum.Pass, MouseDefaultCursorShape = Control.CursorShape.PointingHand };
         if (kind is null && !primary && size == Step.Normal) b.ThemeTypeVariation = "";
         if (icon is not null) b.Icon = Look.Icon(icon, size == Step.Small ? 14 : 16);
+        if (icon is not null && text != "") Together(b);
         if (press is not null) b.Pressed += press;
         return b;
+    }
+    // On a button wider than its words Godot leaves the icon at the edge. Here icon and words stand in the middle together.
+    static void Together(Button b)
+    {
+        string[] states = ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"];
+        var colors = new Dictionary<string, Color>();
+        b.Ready += () => { foreach (var s in states) { colors[s] = b.GetThemeColor($"icon_{s}_color"); b.AddThemeColorOverride($"icon_{s}_color", Colors.Transparent); } };
+        b.Draw += () =>
+        {
+            if (b.Icon is not { } icon || colors.Count == 0) return;
+            var state = b.GetDrawMode() switch { BaseButton.DrawMode.Hover => "hover", BaseButton.DrawMode.Pressed => "pressed", BaseButton.DrawMode.HoverPressed => "hover_pressed", BaseButton.DrawMode.Disabled => "disabled", _ => "normal" };
+            var box = b.GetThemeStylebox("normal");
+            float sep = b.GetThemeConstant("h_separation"), wide = icon.GetWidth(), left = box.GetMargin(Side.Left), room = b.Size.X - left - box.GetMargin(Side.Right) - wide - sep;
+            var words = b.GetThemeFont("font").GetStringSize(b.Text, fontSize: b.GetThemeFontSize("font_size")).X;
+            var x = b.Alignment == HorizontalAlignment.Center ? Math.Max(0, (room - words) / 2) : 0;
+            b.DrawTexture(icon, new Vector2(left + x, (b.Size.Y - icon.GetHeight()) / 2).Round(), colors[state]);
+        };
     }
     /// <summary>A square button with only an icon. `tip` names it for the pointer and for screen readers.</summary>
     public static Button IconButton(string icon, string tip, Action? press = null, Step size = Step.Normal, string? kind = null)
@@ -108,6 +126,7 @@ public static class Ui
     public static LineEdit Input(string placeholder = "", string text = "", Action<string>? changed = null, bool secret = false)
     {
         var e = new LineEdit { PlaceholderText = placeholder, Text = text, Secret = secret, CustomMinimumSize = new(80, High(Step.Normal)), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, ContextMenuEnabled = true, SelectAllOnFocus = false };
+        if (secret) e.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Password;
         if (changed is not null) e.TextChanged += s => changed(s);
         return e;
     }

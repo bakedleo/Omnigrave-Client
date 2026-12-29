@@ -66,7 +66,6 @@ static class PageParts
     public static LineEdit Secret(string placeholder = "")
     {
         var e = Ui.Input(placeholder, secret: true);
-        e.VirtualKeyboardType = LineEdit.VirtualKeyboardTypeEnum.Password;
         foreach (var state in new[] { "normal", "focus" }) { var b = (StyleBox)Look.Sheet.GetStylebox(state, "LineEdit").Duplicate(); b.ContentMarginRight = 40; e.AddThemeStyleboxOverride(state, b); }
         Button eye = null!;
         eye = Ui.IconButton("eye", "Show Password", () => { e.Secret = !e.Secret; eye.Icon = Look.Icon(e.Secret ? "eye" : "hide", 16); eye.TooltipText = eye.AccessibilityName = e.Secret ? "Show Password" : "Hide Password"; }, kind: "Ghost");
@@ -108,13 +107,12 @@ partial class PageKeyboard : Control
     public ScrollContainer? Of;
     float _last;
     public PageKeyboard() => MouseFilter = MouseFilterEnum.Ignore;
-    public override void _Ready() => SetProcess(DisplayServer.HasFeature(DisplayServer.Feature.VirtualKeyboard));
     public override void _Process(double delta)
     {
         if (Of is null || !IsInstanceValid(Of)) return;
-        var top = App.It.Size.Y - DisplayServer.VirtualKeyboardGetHeight() / App.Scale;
-        var need = Math.Max(0, Of.GetGlobalRect().End.Y - top);
-        if (DisplayServer.VirtualKeyboardGetHeight() == 0) need = 0;
+        var top = App.It.Size.Y - App.Keyboard;
+        var need = Math.Max(0, Of.GetGlobalRect().End.Y + App.Lift - top);
+        if (App.Keyboard == 0) need = 0;
         if (Mathf.IsEqualApprox(need, _last)) return;
         _last = need;
         CustomMinimumSize = new(0, need);

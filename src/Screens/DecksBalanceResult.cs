@@ -176,7 +176,7 @@ public partial class BalanceResult : VBoxContainer
         {
             var decks = await Api.Get($"/me/balance/{run}/decks");
             if (!IsInstanceValid(this) || !IsInsideTree() || run != _run) return;
-            var hold = new PanelContainer { CustomMinimumSize = new(0, Math.Min(App.It.Size.Y - 90, 760)) };
+            var hold = new PanelContainer { CustomMinimumSize = new(0, Math.Min(App.Clear.Size.Y - 90, 760)) };
             hold.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
             void Put(int i)
             {

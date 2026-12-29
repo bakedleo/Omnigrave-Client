@@ -41,7 +41,7 @@ public partial class App : Control
         Window(true);
         AddChild(Shell = new Shell());
         AddChild(_over = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill());
-        AddChild(_said = Ui.Col().Do(c => { c.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide); c.GrowVertical = GrowDirection.Begin; c.OffsetBottom = -24; c.MouseFilter = MouseFilterEnum.Ignore; c.Alignment = BoxContainer.AlignmentMode.End; }));
+        AddChild(_said = Ui.Col().Do(c => { c.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide); c.MouseFilter = MouseFilterEnum.Ignore; }));
         Sound.Start();
         AddChild(new Meter());
         GetViewport().SizeChanged += Fit;
@@ -69,7 +69,7 @@ public partial class App : Control
         Shell.Refresh();
     }
 
-    public override void _Process(double delta) => Play.Pump();
+    public override void _Process(double delta) { Play.Pump(); Device(delta); }
 
     // ---- window ----
     void FitScreen()
@@ -98,28 +98,26 @@ public partial class App : Control
         Route.Again();
     }
 
-    /// <summary>What notches and the home bar cover, in points: left, top, right, bottom.</summary>
-    public static (float L, float T, float R, float B) Safe
-    {
-        get
-        {
-            if (!OS.HasFeature("mobile")) return default;
-            var all = DisplayServer.WindowGetSize();
-            var r = DisplayServer.GetDisplaySafeArea();
-            return (r.Position.X / Scale, r.Position.Y / Scale, (all.X - r.End.X) / Scale, (all.Y - r.End.Y) / Scale);
-        }
-    }
-
     // ---- messages and dialogs ----
     /// <summary>A short message at the foot of the screen.</summary>
     public static void Say(string text, bool bad = false)
     {
-        var p = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
-        p.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn, bad ? Look.Red : Look.Edge, 16, 10));
-        p.AddChild(Ui.Text(text, bad ? Look.Red2 : Look.Text, 13, 600));
+        // The same words twice stay one message.
+        foreach (var o in It._said.GetChildren().OfType<PanelContainer>()) if (o.GetMeta("said").AsString() == text) o.QueueFree();
+        var p = new PanelContainer { SizeFlagsHorizontal = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Stop };
+        p.SetMeta("said", text);
+        var box = LookTheme.Flat(Look.Pn, Look.Edge, 14, 7);
+        box.BorderColor = bad ? Look.Red : Look.Green;
+        p.AddThemeStyleboxOverride("panel", box);
+        var words = Ui.Text(text, bad ? Look.Red2 : Look.Text, 13, 600);
+        if (words.GetCombinedMinimumSize().X > It.Size.X - 90) { words.AutowrapMode = TextServer.AutowrapMode.WordSmart; words.CustomMinimumSize = new(It.Size.X - 90, 0); }
+        words.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        p.AddChild(Ui.Row(10, words, Ui.IconButton("x", "Close", p.QueueFree, Step.Small, "Ghost")));
         It._said.AddChild(p);
+        It._said.OffsetTop = Safe.T + Shell.Bar + 8 + Lift;
         var t = p.CreateTween();
-        t.TweenInterval(bad ? 5 : 3);
+        t.TweenProperty(p, "modulate:a", 1f, .15).From(0f);
+        t.TweenInterval(bad ? 10 : 4);
         t.TweenProperty(p, "modulate:a", 0f, .3);
         t.TweenCallback(Callable.From(p.QueueFree));
     }
@@ -139,7 +137,10 @@ public partial class App : Control
         void Close() { if (gone) return; gone = true; scrim.QueueFree(); closed?.Invoke(); }
         scrim.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left or MouseButton.Right }) Close(); };
         var panel = Ui.Panel(title, body, title is null ? null : Ui.IconButton("x", "Close", Close, Step.Small, "Ghost"));
-        panel.CustomMinimumSize = new(Math.Min(width, It.Size.X - 16), 0);
+        void Fit() => panel.CustomMinimumSize = new(Math.Min(width, Clear.Size.X - 16), 0);
+        Fit();
+        panel.TreeEntered += () => It.Resized += Fit;
+        panel.TreeExiting += () => It.Resized -= Fit;
         panel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         // A long question wraps.
         if (panel.FindChild("Title", true, false) is Label said)
@@ -149,7 +150,7 @@ public partial class App : Control
             if (title!.Length > 40 && said.GetParent().GetParent() is PanelContainer bar) bar.AddThemeStyleboxOverride("panel", LookTheme.Pad(new RuleBox(), 16, 9));
         }
         var middle = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(panel);
-        scrim.AddChild(middle);
+        scrim.AddChild(Within(middle));
         It._over.AddChild(scrim);
         scrim.SetMeta("close", Callable.From(Close));
         return Close;
@@ -159,7 +160,8 @@ public partial class App : Control
     public static void Ask(string title, string yes, Action then)
     {
         Action close = () => { };
-        close = Dialog(title, Ui.Pad(Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true)), 16, 16), Math.Clamp(title.Length * 13, 340, 560));
+        var words = Ui.Lines(title, Look.Text);
+        close = Dialog(null, Ui.Pad(Ui.Col(16, words, Ui.Row(8, Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true))), 18, 16), 380);
     }
 
     /// <summary>A menu that hangs from a button.</summary>
@@ -172,12 +174,14 @@ public partial class App : Control
         catcher.SetMeta("close", Callable.From(catcher.QueueFree));
         It._over.AddChild(catcher);
         var r = from.GetGlobalRect();
+        r.Position -= It.GlobalPosition;
         void Put()
         {
+            var room = Clear.Grow(-8);
             var size = box.GetCombinedMinimumSize();
-            size = new(size.X, Math.Min(size.Y, It.Size.Y - 16));
+            size = new(size.X, Math.Min(size.Y, room.Size.Y));
             box.Size = size;
-            box.Position = new(Mathf.Clamp(right ? r.End.X - size.X : r.Position.X, 8, Math.Max(8, It.Size.X - size.X - 8)), r.End.Y + 4 + size.Y > It.Size.Y ? Math.Max(8, r.Position.Y - size.Y - 4) : r.End.Y + 4);
+            box.Position = new(Mathf.Clamp(right ? r.End.X - size.X : r.Position.X, room.Position.X, Math.Max(room.Position.X, room.End.X - size.X)), r.End.Y + 4 + size.Y > room.End.Y + 4 ? Math.Max(room.Position.Y, r.Position.Y - size.Y - 4) : r.End.Y + 4);
         }
         Put();
         box.MinimumSizeChanged += Put;
@@ -191,10 +195,18 @@ public partial class App : Control
     public static bool Covered => It._over.GetChildCount() > 0;
     public static void Uncover() { foreach (var c in It._over.GetChildren()) c.QueueFree(); }
 
+    public override void _Input(InputEvent e)
+    {
+        Finger(e);
+        // The mouse's own back button.
+        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Xbutton1, Pressed: true }) { GetViewport().SetInputAsHandled(); if (_over.GetChildCount() == 0) Route.Return(); }
+    }
+
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (e is not InputEventKey { Pressed: true, Echo: false } k) return;
         if (k.Keycode == Key.Escape && _over.GetChildCount() > 0) { _over.GetChild(_over.GetChildCount() - 1).GetMeta("close").AsCallable().Call(); AcceptEvent(); }
+        else if (k is { Keycode: Key.Left, AltPressed: true }) { AcceptEvent(); Route.Return(); }
         else if (k.Keycode == Key.F3) { Settings.Meter = !Settings.Meter; Settings.Save(); AcceptEvent(); }
     }
 }

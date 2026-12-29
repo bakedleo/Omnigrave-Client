@@ -51,6 +51,10 @@ public static class Friends
     public static Button Tab()
     {
         _tab = new Button { ThemeTypeVariation = "Item", ToggleMode = true, CustomMinimumSize = new(0, 54), TooltipText = "Friends and Invites" }.Grow();
+        _tab.AddThemeStyleboxOverride("pressed", Look.Sheet.GetStylebox("normal", "Item"));
+        _tab.AddThemeStyleboxOverride("hover_pressed", Look.Sheet.GetStylebox("normal", "Item"));
+        var tab = _tab;
+        tab.Draw += () => { if (tab.ButtonPressed) Brush.Fold(tab.GetCanvasItem(), new(0, 0, tab.Size.X, 2)); };
         _tab.Pressed += Toggle;
         Count();
         return _tab;

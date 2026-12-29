@@ -145,6 +145,8 @@ public abstract class DuelGame
     public virtual string MenuName(string key) => "";
     /// <summary>More rows for the View panel and the Arena menu.</summary>
     public virtual IEnumerable<Control> ViewRows() => [];
+    /// <summary>Puts what those rows set back to how it was at first.</summary>
+    public virtual void ViewReset() { }
     public virtual IEnumerable<Control> ArenaRows() => [];
     /// <summary>Escape: close what only the game has open. True when there was something.</summary>
     public virtual bool Close() => false;

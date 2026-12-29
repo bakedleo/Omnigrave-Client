@@ -49,7 +49,7 @@ public partial class DuelScreen
                     : int.TryParse(duel, out _) ? await Api.Get("/me/replays/" + Api.Part((await Api.Post($"/me/balance/{Api.Part(id)}/duels/{duel}/replay"))["id"].Str))
                     : await Api.Get("/me/replays/" + Api.Part(id));
             }
-            catch (ApiError e) { _missing = e.Status == 404 && e.Code != "no_replay" ? "That replay is not kept, or not yours." : e.Message; }
+            catch (ApiError e) { _missing = (e.Status is 404 or 405 or 400) && e.Code != "no_replay" ? "That replay is not kept, or not yours." : e.Message; }
             if (!IsInstanceValid(this)) return;
             if (_replay.None) { if (_missing == "") _missing = "No Replay"; Change(); return; }
             var seat = Math.Max(0, _replay["seat"].Int);
@@ -203,13 +203,13 @@ public partial class DuelScreen
             if (low)
             {
                 _count.HorizontalAlignment = HorizontalAlignment.Center;
-                _controls.With(Ui.Row(4, Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1))), Ui.Row(4, Word(false), Word(true)), Ui.Row(4, _count.Grow(), GifButton(true)));
+                _controls.With(Ui.Row(4, Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1))), Ui.Row(4, Word(false), Word(true)), Ui.Row(4, _count.Grow(), GifButton()));
                 return;
             }
             var steps = Ui.Row(2, Word(false), Icon("prev", "Back", () => Jump(_at - 1)), _play, Icon("next", "Forward", () => Jump(_at + 1)), Word(true));
             var speed = Ui.Choice([(1f, "1x"), (2f, "2x"), (4f, "4x")], _speed, s => _speed = s);
             speed.SizeFlagsHorizontal = SizeFlags.Fill;
-            if (phone) _controls.With(steps, Ui.Row(8, speed, _ask = Ui.Row(0), Ui.Space(), _count, GifButton(true))); else _controls.With(Ui.Row(8, steps, speed, Ui.Space(), GifButton(false), _count));
+            if (phone) _controls.With(steps, Ui.Row(8, speed, _ask = Ui.Row(0), Ui.Space(), _count, GifButton())); else _controls.With(Ui.Row(8, steps, speed, Ui.Space(), GifButton(), _count));
         }
 
         string Result => _replay["winner"].IsNumber ? _replay["winner"].Int == _replay["seat"].Int ? "Won" : "Lost" : "Draw";

@@ -15,9 +15,10 @@ public partial class DuelScreen
         Button? _gif;
         PanelContainer? _caption;
 
-        Button GifButton(bool small)
+        Button GifButton()
         {
-            _gif = small ? Ui.IconButton("camera", "Save GIF", Press) : Ui.Button("Save GIF", Press, "camera");
+            _gif = Ui.Button("GIF", Press, "down");
+            _gif.TooltipText = _gif.AccessibilityName = "Save GIF";
             if (App.Touch) _gif.CustomMinimumSize = new(44, 44);
             return _gif;
             void Press()
@@ -33,8 +34,8 @@ public partial class DuelScreen
         {
             if (_gif is { } b && IsInstanceValid(b))
             {
-                b.Icon = Look.Icon(Filming ? "x" : "camera", 16);
-                if (b.Text != "") b.Text = Filming ? "Cancel" : "Save GIF";
+                b.Icon = Look.Icon(Filming ? "x" : "down", 16);
+                b.Text = Filming ? "Cancel" : "GIF";
                 b.Visible = _frames.Count > 0;
                 b.TooltipText = b.AccessibilityName = Filming ? "Cancel" : "Save GIF";
             }
