@@ -12,6 +12,7 @@ public static class Content
     static readonly ConcurrentDictionary<string, Task<J>> Read = new();
 
     /// <summary>A file of the installed pack, such as ("ygo", "data/cards.json") or ("ygo", "client/skin.json").</summary>
+    public static string Path(string game, string path) => $"/content/games/{game}/{Session.Game(game)["version"].Str}/{path}";
     public static Task<byte[]> Bytes(string game, string path)
     {
         var version = Session.Game(game)["version"].Str;
@@ -84,8 +85,12 @@ public static class Art
     /// <summary>Gives a picture that the app drew itself a path, for parts that take only a path. Whoever made it holds on to it.</summary>
     public static void Name(string path, Texture2D made) => Known[path] = GodotObject.WeakRef(made);
 
-    static async Task<Texture2D?> Load(string path)
+    /// <summary>Pictures a game makes from one of the server's: "PATH#NAME" is what the maker with that name turns PATH's picture into. It gets the path and the picture.</summary>
+    public static readonly Dictionary<string, Func<string, Image, Task<Image>>> Dressed = [];
+
+    static async Task<Texture2D?> Load(string asked)
     {
+        var (path, dress) = asked.Split('#') is [var plain, var name] ? (plain, name) : (asked, "");
         await Busy.WaitAsync();
         try
         {
@@ -95,14 +100,15 @@ public static class Art
             else { bytes = (await Api.Raw("GET", path)).Bytes; _ = Task.Run(() => Files.Save(file, bytes)); }
             var image = await Task.Run(() => Decode(bytes));
             if (image is null) return null;
+            if (Dressed.TryGetValue(dress, out var make)) image = await make(path, image);
             var texture = ImageTexture.CreateFromImage(image);
-            Known[path] = GodotObject.WeakRef(texture);
+            Known[asked] = GodotObject.WeakRef(texture);
             Recent.AddFirst(texture);
             while (Recent.Count > Kept) Recent.RemoveLast();
             return texture;
         }
         catch (ApiError) { return null; }
-        finally { Busy.Release(); Coming.Remove(path); }
+        finally { Busy.Release(); Coming.Remove(asked); }
     }
 
     /// <summary>PNG, JPEG, WebP or SVG, with smaller copies for the distance.</summary>
