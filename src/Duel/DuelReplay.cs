@@ -26,7 +26,7 @@ public partial class DuelScreen
         int _at = -1;
         float _speed = 1;
         bool _playing;
-        double _next;
+        double _due;
         string _missing = "";
 
         VBoxContainer? _log;
@@ -49,7 +49,7 @@ public partial class DuelScreen
                     : int.TryParse(duel, out _) ? await Api.Get("/me/replays/" + Api.Part((await Api.Post($"/me/balance/{Api.Part(id)}/duels/{duel}/replay"))["id"].Str))
                     : await Api.Get("/me/replays/" + Api.Part(id));
             }
-            catch (ApiError e) { _missing = e.Message; }
+            catch (ApiError e) { _missing = e.Status == 404 && e.Code != "no_replay" ? "That replay is not kept, or not yours." : e.Message; }
             if (!IsInstanceValid(this)) return;
             if (_replay.None) { if (_missing == "") _missing = "No Replay"; Change(); return; }
             var seat = Math.Max(0, _replay["seat"].Int);
@@ -79,7 +79,7 @@ public partial class DuelScreen
             if (!follows || _queue.Count > 0) { _queue.Clear(); _coming.Clear(); _arrived.Clear(); _latest = default; View = default; }
             else _arrived.AddRange(_events.Where(e => e["seq"].Long > before && e["seq"].Long <= now["lastSeq"].Long));
             Arrive(now);
-            _next = Time.GetTicksMsec() + 1000 / _speed;
+            _due = Time.GetTicksMsec() + 1000 / _speed;
             Change();
         }
         void Jump(int to) { if (Filming) return; _playing = false; Go(to); Change(); }
@@ -95,7 +95,7 @@ public partial class DuelScreen
             if (Filming) return;
             _playing = !_playing && _frames.Count > 0;
             if (_playing && _at >= _frames.Count - 1) Go(0);
-            _next = Time.GetTicksMsec() + 300 / _speed;
+            _due = Time.GetTicksMsec() + 300 / _speed;
             Change();
         }
         void ToLine(long seq) { var i = _frames.FindIndex(f => f["lastSeq"].Long >= seq); Jump(i < 0 ? _frames.Count - 1 : i); }
@@ -106,8 +106,8 @@ public partial class DuelScreen
             if (!_playing || App.Covered) return;
             var now = Time.GetTicksMsec();
             // The table finishes what it shows, then a moment to look at it.
-            if (_queue.Count > 0 || now < _held) { _next = Math.Max(_next, now + 350 / _speed); return; }
-            if (now < _next) return;
+            if (_queue.Count > 0 || now < _held) { _due = Math.Max(_due, now + 350 / _speed); return; }
+            if (now < _due) return;
             if (_at >= _frames.Count - 1) { _playing = false; Change(); } else Go(_at + 1);
         }
 
@@ -130,20 +130,21 @@ public partial class DuelScreen
         }
 
         // ---- its frames ----
+        private protected override float RailUsual(float w) => App.Touch ? base.RailUsual(w) : Math.Max(320, base.RailUsual(w));
         private protected override void Wide()
         {
             base.Wide();
             _question!.QueueFree(); _question = null; _asking = null;
-            _field.AnchorRight = 1; _field.AnchorBottom = 1;
             _title = Ui.Row(10);
             var top = Head(_title);
-            top.AnchorRight = 1; top.OffsetRight = _field.OffsetRight; top.OffsetBottom = 36;
+            top.OffsetBottom = 36;
             _controls = Ui.Col(8);
             var foot = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 10, 8), _controls);
-            foot.AnchorTop = foot.AnchorBottom = foot.AnchorRight = 1; foot.OffsetRight = _field.OffsetRight; foot.GrowVertical = GrowDirection.Begin;
+            foot.AnchorTop = foot.AnchorBottom = 1; foot.GrowVertical = GrowDirection.Begin;
             foot.Resized += () => _field.OffsetBottom = -foot.Size.Y;
             _field.OffsetTop = 36; _field.OffsetBottom = -92;
             AddChild(top); AddChild(foot);
+            _besideRail.Add(top); _besideRail.Add(foot);
 
             // The rail holds the card and the log.
             _rail!.Clear();
@@ -182,7 +183,7 @@ public partial class DuelScreen
 
         Button _play = null!;
         Label _count = null!;
-        VBoxContainer _said = null!;
+        VBoxContainer? _said;
         /// <summary>Holds "Why?" on an upright phone, so that the table keeps its size while it plays.</summary>
         HBoxContainer? _ask;
         void Controls(bool phone)
@@ -197,8 +198,8 @@ public partial class DuelScreen
             Button Word(bool next) => Ui.Button("Turn", () => Turn(next ? 1 : -1), next ? "next" : "prev").Do(b => { b.CustomMinimumSize = new(0, high); if (next) b.IconAlignment = HorizontalAlignment.Right; if (phone) b.Grow(); });
             _play = Icon("play", "Play", Toggle, true);
             _count = Ui.Text("", Look.Muted, 12, 600);
-            _said = Ui.Col(0);
-            _controls.With(phone ? _said : null, _bar);
+            _said = phone ? Ui.Col(0) : null;
+            _controls.With(_said, _bar);
             if (low)
             {
                 _count.HorizontalAlignment = HorizontalAlignment.Center;
@@ -230,12 +231,17 @@ public partial class DuelScreen
                 else if (_form == "tall") _title.With(names.Grow(), chip, Ui.Col(0, step, life).Do(c => c.Alignment = BoxContainer.AlignmentMode.Center));
                 else _title.With(names, chip, Ui.Space(), step, life);
             }
-            if (_missing != "" && (_empty is null || !IsInstanceValid(_empty) || _empty.GetParent() != _hud))
+            var word = _missing != "" ? _missing : _at < 0 ? "Loading" : "";
+            if (_empty is null || !IsInstanceValid(_empty) || _empty.GetParent() != _hud)
             {
-                _hud.AddChild(_empty = Ui.Title(_missing, 15, Look.Muted));
+                // It stands on the dark table in every theme.
+                _hud.AddChild(_empty = Ui.Title("", 15, new Color("c9c3b4")));
                 _empty.HorizontalAlignment = HorizontalAlignment.Center; _empty.VerticalAlignment = VerticalAlignment.Center;
+                _empty.MouseFilter = MouseFilterEnum.Ignore;
                 _empty.Fill();
             }
+            _empty.Text = word;
+            _empty.Visible = word != "";
             _bar.Set(_frames.Count, _at, _turns);
             _play.Icon = Look.Icon(_playing ? "pause" : "play", 16);
             _play.TooltipText = _playing ? "Pause" : "Play";
@@ -268,8 +274,8 @@ public partial class DuelScreen
             {
                 // A phone has no log: the reason of the move that is shown.
                 var from = _at > 0 ? _frames[_at - 1]["lastSeq"].Long : -1;
-                _said.Clear(); _ask?.Clear();
-                if (_lines.Where(l => l.Seq > from && l.Seq <= last && _why.ContainsKey(l.Seq)).Select(l => _why[l.Seq]).FirstOrDefault() is { None: false } r) _said.AddChild(Why(r, -1, _ask));
+                _said?.Clear(); _ask?.Clear();
+                if (_lines.Where(l => l.Seq > from && l.Seq <= last && _why.ContainsKey(l.Seq)).Select(l => _why[l.Seq]).FirstOrDefault() is { None: false } r) _said?.AddChild(Why(r, -1, _ask));
                 return;
             }
             foreach (var row in _log.GetChildren().OfType<Line_>()) if (row.Mark(row.Seq == shown, row.Seq > shown)) Callable.From(() => { if (IsInstanceValid(row)) _logBox?.EnsureControlVisible(row); }).CallDeferred();

@@ -37,8 +37,6 @@ public partial class DuelScreen
     bool _logOpen, _viewOpen;
     Action? _turned;
 
-    float RailWide(float w) => Rules?.RailWide(w) ?? Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
-
     static StyleBox Side(int l, int t, int r, int b, Color? fill = null) { var s = new StyleBoxFlat { BgColor = fill ?? Look.Pn, BorderColor = Look.Line, BorderWidthLeft = l, BorderWidthTop = t, BorderWidthRight = r, BorderWidthBottom = b }; return s; }
     static PanelContainer Boxed(StyleBox s, Control? inside = null) { var p = new PanelContainer(); p.AddThemeStyleboxOverride("panel", s); return inside is null ? p : p.With(inside); }
 
@@ -46,13 +44,15 @@ public partial class DuelScreen
     void Frame()
     {
         _rail = null; _question = null; _asking = _card = _order = _foot = _section = null; _cardHead = _orderHead = null; _over = null;
+        _besideRail.Clear(); _grip = null;
         _field = new Control { MouseFilter = MouseFilterEnum.Ignore, ClipContents = true };
         _hud = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
         _windows = new Control { MouseFilter = MouseFilterEnum.Ignore }.Fill();
-        if (_form == "tall") Tall(); else if (_form == "low") Low(); else Wide();
+        if (_form == "tall") Tall(); else if (_form == "low") Low(); else { Wide(); MoveRail(); PlaceRail(); }
         _field.AddChild(_hud);
         if (Rules?.Over() is { } over) _hud.AddChild(_over = over.Fill());
         AddChild(_windows);
+        if (Full) { var gone = new DuelAway(this); gone.SetAnchorsPreset(LayoutPreset.CenterTop); gone.GrowHorizontal = GrowDirection.Both; gone.OffsetTop = 8; _hud.AddChild(gone); }
         _field.Resized += Seat;
         Tools();
     }
@@ -60,8 +60,9 @@ public partial class DuelScreen
     // A window or tablet: the plates lie on the table, the rail stands at the right.
     private protected virtual void Wide()
     {
-        var wide = RailWide(App.It.Size.X);
-        _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
+        var wide = RailWide;
+        _field.AnchorBottom = 1;
+        _besideRail.Add(_field);
         AddChild(_field);
         foreach (var top in new[] { true, false })
         {
@@ -86,7 +87,6 @@ public partial class DuelScreen
 
         _rail = Boxed(Side(1, 0, 0, 0));
         _rail.MouseFilter = MouseFilterEnum.Stop;
-        _rail.AnchorLeft = _rail.AnchorRight = _rail.AnchorBottom = 1; _rail.OffsetLeft = -wide;
         var col = Ui.Col(0);
         _cardHead = Ui.Row(4);
         _card = Ui.Col(5);
@@ -101,7 +101,7 @@ public partial class DuelScreen
         AddChild(_rail.With(col));
     }
 
-    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34);
+    static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34).Do(p => p.SetMeta("head", true));
 
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
     private protected virtual void Tall()
@@ -227,7 +227,7 @@ public partial class DuelScreen
     readonly bool[] _runs = new bool[2];
     double _sentAt;
     int _second = -1;
-    static double Seconds => Time.GetTicksMsec() / 1000.0;
+    public static double Seconds => Time.GetTicksMsec() / 1000.0;
     void Clock(J b)
     {
         for (var i = 0; i < 2; i++) (_left[i], _runs[i]) = (b["left"][i].IsNumber ? b["left"][i].Num : null, false);
@@ -289,7 +289,7 @@ public partial class DuelScreen
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
         if (phone && Over is null && !Watching && Rules.EndTurn is { } end && _undo is null) { col.AddChild(Ui.Row(8, _form == "tall" ? Ui.Space() : null, Ui.Button(Rules.EndName, end, primary: true, size: Step.Large).Wide(150).Do(b => { if (_form == "low") b.Grow(); }))); hide = false; }
-        _question.Visible = !hide || _form == "tall";
+        _question.Visible = !hide || phone;
         Wrap(col, _form == "tall" ? App.It.Size.X - 28 : _form == "low" ? 184 : QuestionWide - 34);
         slot.AddChild(col);
         if (phone) return;
@@ -304,7 +304,7 @@ public partial class DuelScreen
         int? winner = over["winner"].None || over["winner"].Raw == "null" ? null : over["winner"].Int;
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
-        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
         if (over["stats"]["counts"] is { IsList: true } stats && _form is not ("tall" or "low"))
         {
             var grid = new GridContainer { Columns = 3 }.Grow();
@@ -391,13 +391,13 @@ public partial class DuelScreen
                 var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
-                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide(App.It.Size.X) - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
+                b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 8, (_form switch { "" or "wide" => RailWide - 40, "low" => 210, _ => App.It.Size.X }) / steps.Count), b.CustomMinimumSize.Y);
                 b.AddChild(inside.Fill());
                 b.ShowBehindParent = false;
                 b.Draw += () => { if (p.On) b.DrawRect(new(Vector2.Zero, b.Size), Look.Wash); if (p.On || p.Go is not null) b.DrawRect(new(0, b.Size.Y - 2, b.Size.X, 2), Look.Gold); };
                 if (p.Go is { } go) b.Pressed += go;
                 // Room for the whole name: a long one takes it from the short ones.
-                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(inside.GetCombinedMinimumSize().X + 6, b.CustomMinimumSize.Y); };
+                b.Ready += () => { b.Tight(1); b.CustomMinimumSize = new(Math.Min(inside.GetCombinedMinimumSize().X + 6, _form switch { "low" => 216f, "tall" => 9999, _ => RailWide - 42 } / steps.Count), b.CustomMinimumSize.Y); };
                 row.AddChild(b);
             }
             foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
@@ -428,14 +428,15 @@ public partial class DuelScreen
         return box;
     }
 
-    /// <summary>Pass Until with its points, or what goes on now and how to stop it.</summary>
-    public static Control PassRow(string? active, string stop, Action end, IEnumerable<(string Name, bool Can, Action Go)> points)
+    /// <summary>Pass Until with its points, or what goes on now and how to stop it. `slim`: the points stand under the words, for the narrow side of a phone held sideways.</summary>
+    public static Control PassRow(string? active, string stop, Action end, IEnumerable<(string Name, bool Can, Action Go)> points, bool slim = false)
     {
         var row = Ui.Row(4);
         if (active is not null) return row.With(Ui.Text(active, Look.Gold2, 12, 600, true), Ui.Button(stop, end, size: Step.Small));
-        row.AddChild(Ui.Text("Pass Until", Look.Muted, 11, 500).Do(l => l.Grow()));
+        var words = Ui.Text("Pass Until", Look.Muted, 11, 500);
+        if (!slim) row.AddChild(words.Do(l => l.Grow()));
         row.AddThemeConstantOverride("separation", 5);
-        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); b.Ready += () => b.Tight(); }));
-        return row;
+        foreach (var (name, can, go) in points) row.AddChild(Ui.Button(name, go, size: Step.Small).Do(b => { b.Disabled = !can; b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (!can) b.Modulate = new(1, 1, 1, .5f); b.Ready += () => b.Tight(); if (slim) b.Grow(); }));
+        return slim ? Ui.Col(4, words, row) : row;
     }
 }

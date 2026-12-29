@@ -154,8 +154,9 @@ public partial class Shell : Control
 
     static Button GameButton(J game, float w)
     {
-        var b = Ui.Button(game.None ? "Games" : w < 1060 && !App.Upright ? "" : game["name"].Str, kind: "Glass");
+        var b = Ui.Button(game.None ? "Games" : w < 740 && !App.Upright ? "" : game["name"].Str, kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;
+        if (!game.None) Badge(b, game["id"].Str);
         b.Pressed += () =>
         {
             var list = Ui.Col(0);
@@ -171,8 +172,32 @@ public partial class Shell : Control
         return b;
     }
 
+    // The game's logo before its name. A wide one, such as lettering, gets more room.
+    static async void Badge(Button b, string id)
+    {
+        var art = await Art.Get(Mark(id));
+        if (art is null || !IsInstanceValid(b)) return;
+        // Many logos are a square with clear room round the letters.
+        var image = art.GetImage();
+        if (image.IsCompressed()) image.Decompress();
+        var drawn = image.GetUsedRect();
+        var wide = drawn.Size.X > drawn.Size.Y * 1.5f;
+        var size = wide ? new Vector2(44, 24) : new(20, 20);
+        var mark = new TextureRect { Texture = wide ? new AtlasTexture { Atlas = art, Region = drawn, FilterClip = true } : art, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, MouseFilter = MouseFilterEnum.Ignore, TextureFilter = TextureFilterEnum.LinearWithMipmaps };
+        b.AddChild(mark);
+        mark.AnchorTop = mark.AnchorBottom = .5f;
+        (mark.OffsetLeft, mark.OffsetRight, mark.OffsetTop, mark.OffsetBottom) = (10, 10 + size.X, -size.Y / 2, size.Y / 2);
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "disabled", "focus" })
+        {
+            var box = (StyleBox)b.GetThemeStylebox(state).Duplicate();
+            box.ContentMarginLeft = 18 + size.X;
+            b.AddThemeStyleboxOverride(state, box);
+        }
+    }
+
+    static string Mark(string id) => $"/content/games/{id}/{Session.Game(id)["version"].Str}/client/icon.png";
     /// <summary>A game's logo.</summary>
-    public static Control GameMark(string id, float size) => new CardArt($"/content/games/{id}/{Session.Game(id)["version"].Str}/client/icon.png") { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
+    public static Control GameMark(string id, float size) => new CardArt(Mark(id)) { CustomMinimumSize = new(size, size), SizeFlagsVertical = SizeFlags.ShrinkCenter };
 
     // ---- the window ----
     static void Maximize() => DisplayServer.WindowSetMode(DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Maximized ? DisplayServer.WindowMode.Windowed : DisplayServer.WindowMode.Maximized);

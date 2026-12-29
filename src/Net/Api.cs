@@ -51,7 +51,7 @@ public static class Api
             var said = default(J);
             try { said = J.Parse(bytes); } catch (System.Text.Json.JsonException) { }
             var status = (int)answer.StatusCode;
-            Noted(method, path, $"{status} {said["code"].Str}");
+            if (said["code"].Str != "no_picture") Noted(method, path, $"{status} {said["code"].Str}");
             var no = said["error"].IsObject ? said["error"] : said;
             if (status == 401 && Token is not null && !path.Contains("/auth/")) { Keep(null); Session.Lost(); }
             throw new ApiError(no["code"].Or(status == 401 ? "sign_in" : "failed"), no["message"].Or(no["text"].Or(no["title"].Or($"The server answered {status}"))), status);

@@ -46,7 +46,7 @@ public partial class PlayRooms : Screen
             // The page scrolls, and each list is as long as it needs. An invitation comes first.
             foreach (var p in new[] { lobbies, live, invites }) p.SizeFlagsVertical = SizeFlags.ShrinkBegin;
             _first = invites;
-            AddChild(Ui.Scroll(Ui.Pad(Ui.Col(12, create, lobbies, live, invites), edge, 2, edge, edge)).Fill());
+            AddChild(Ui.Scroll(Ui.Pad(Ui.Col(16, App.It.Size.Y < 500 ? null : Ui.Title("Play", 34), create, lobbies, live, invites), edge, 4, edge, edge)).Fill());
         }
         else
         {
@@ -62,6 +62,8 @@ public partial class PlayRooms : Screen
     }
 
     Control? _first;
+    /// <summary>The place after the panel that opens a lobby.</summary>
+    int AfterCreate => App.It.Size.Y < 500 ? 1 : 2;
 
     /// <summary>Two panels with a line between them to drag. What the player chose is kept as a part of the whole.</summary>
     SplitContainer Split(bool down, Control a, Control b, string name, float part)
@@ -174,9 +176,9 @@ public partial class PlayRooms : Screen
         {
             float actions = live.Any(r => r["locked"].Bool) ? 224 : 100;
             var room = (_shape == Shape.Wide ? (Size.X - 56) * (_row is null ? .4f : 1 - _lobbyPart) : Size.X - 40) - actions;
-            var (format, watching) = (room > 360, room > 520);
-            var cols = new List<(string, float)> { ("Players", 2.8f) };
-            if (format) cols.Add(("Format", .8f)); cols.Add(("Match", 1)); if (watching) cols.Add(("Watching", .8f));
+            var (format, watching) = (room > 360, room > 440);
+            var cols = new List<(string, float)> { ("Players", 2.2f) };
+            if (format) cols.Add(("Format", .9f)); cols.Add(("Match", 1)); if (watching) cols.Add(("Watching", 1.15f));
             _live.AddChild(Heads(cols, actions));
             foreach (var r in live)
             {
@@ -197,10 +199,10 @@ public partial class PlayRooms : Screen
                 Rooms.Watchable(r) ? Ui.Button("Watch", () => Enter(r, true)) : null, Ui.Button("Accept", () => Enter(r, false), primary: true).Do(b => b.Disabled = Rooms.Full(r)));
             if (_shape == Shape.Tall) _invites.AddChild(Ui.Pad(Ui.Col(8, Ui.Row(10, Rooms.Face(Rooms.Host(r), 34), words), buttons.Do(b => b.Alignment = BoxContainer.AlignmentMode.End)), 16, 10));
             else _invites.AddChild(Ui.Pad(Ui.Row(10, Rooms.Face(Rooms.Host(r), 34), words, buttons).High(60), 16, 0));
-            _invites.AddChild(Ui.Line());
+            _invites.Finger(); _invites.AddChild(Ui.Line());
         }
         if (invites.Count == 0) _invites.AddChild(None("No invites"));
-        if (_first?.GetParent() is { } col) col.MoveChild(_first, invites.Count > 0 ? 1 : col.GetChildCount() - 1);
+        if (_first?.GetParent() is { } col) col.MoveChild(_first, invites.Count > 0 ? AfterCreate : col.GetChildCount() - 1);
         if (focus.Name is not null && FindChild(focus.Name, true, false) is LineEdit back) { back.GrabFocus(); back.CaretColumn = focus.Caret; }
     }
 
@@ -235,14 +237,16 @@ public partial class PlayRooms : Screen
         for (var i = 0; i < cells.Count; i++) row.AddChild(cells[i].Grow(false, cols[i].Part));
         actions.CustomMinimumSize = new(wide, 0);
         row.AddChild(actions);
-        return Ui.Col(0, Ui.Pad(row.High(high), 16, 0), Ui.Line());
+        return Ui.Col(0, Ui.Pad(row.High(high), 16, 0).Finger(), Ui.Line());
     }
 
-    /// <summary>A phone shows two lines and the buttons under them.</summary>
+    /// <summary>A phone shows two lines, the buttons in the second. A password needs one of its own.</summary>
     static Control Slip(J r, HBoxContainer actions, string words)
     {
         var first = r["phase"].Str == "waiting" ? Ui.Row(10, Rooms.Face(Rooms.Host(r), 30), Ui.Text(Rooms.Host(r), null, 14, 700, true), r["locked"].Bool ? Ui.Icon("lock", 14, Look.Muted) : null) : (HBoxContainer)Versus(r);
-        return Ui.Col(0, Ui.Pad(Ui.Col(8, first, Ui.Lines(words + (r["watching"].Int > 0 ? $" · {r["watching"].Int} watching" : ""), Look.Muted, 12), actions), 16, 11), Ui.Line());
+        var more = Ui.Lines(words + (r["watching"].Int > 0 ? $" · {r["watching"].Int} watching" : ""), Look.Muted, 12);
+        Control second = r["locked"].Bool ? Ui.Col(8, more, actions) : Ui.Row(10, more.Grow().Middle(), actions);
+        return Ui.Col(0, Ui.Pad(Ui.Col(6, first, second), 16, 11).Finger(), Ui.Line());
     }
 
     HBoxContainer Actions(params Node?[] buttons) { var row = Ui.Row(6, buttons); row.Alignment = BoxContainer.AlignmentMode.End; return row; }

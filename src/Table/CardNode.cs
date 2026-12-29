@@ -240,8 +240,8 @@ public partial class CardNode : Node3D
         }
         var top = Thick * Now.Size + .02f;
         Upright(_steps, default, top + .03f);
-        Upright(_note, new(0, b.Size * .12f, 0), top + .03f);
-        Upright(_marks, new(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, 0), top + .02f);
+        if (_note is { Visible: true }) Flat(_note, Now.At + Push + new Vector3(0, b.Size * .12f, top + .03f), Within(_note, b.Near));
+        if (_marks is { Visible: true }) Flat(_marks, Now.At + Push + new Vector3(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, top + .02f), Within(_marks, b.Near));
     }
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
@@ -251,6 +251,13 @@ public partial class CardNode : Node3D
     public float Fit = 1;
     /// <summary>How wide they are at their full size.</summary>
     public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt));
+    /// <summary>Smaller when the words on the card would run into those on the next one.</summary>
+    static float Within(Label3D l, float near)
+    {
+        if (near > 9) return 1;
+        var wide = l.Text.Split('\n').Max(t => l.Font.GetStringSize(t, fontSize: l.FontSize).X) * l.PixelSize;
+        return Math.Clamp((near - .06f) / Math.Max(wide, .01f), .4f, 1);
+    }
     static float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
     void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }
 }

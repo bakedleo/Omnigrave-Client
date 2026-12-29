@@ -43,7 +43,9 @@ public static class Ui
     {
         inside.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         if (sideways) inside.SizeFlagsVertical = Control.SizeFlags.ExpandFill;
-        return new ScrollContainer { HorizontalScrollMode = sideways ? ScrollContainer.ScrollMode.Auto : ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = sideways ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto,
+        // A finger moves the page itself: no bar takes room beside it.
+        var on = App.Touch ? ScrollContainer.ScrollMode.ShowNever : ScrollContainer.ScrollMode.Auto;
+        return new ScrollContainer { HorizontalScrollMode = sideways ? on : ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = sideways ? ScrollContainer.ScrollMode.Disabled : on,
             SizeFlagsHorizontal = Control.SizeFlags.ExpandFill, SizeFlagsVertical = Control.SizeFlags.ExpandFill, ScrollDeadzone = 8 }.With(inside);
     }
     public static Control Line() => new ColorRect { Color = Look.Line.A(.6f), CustomMinimumSize = new(0, 1), MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -110,7 +112,18 @@ public static class Ui
         return e;
     }
     /// <summary>A search box with its icon.</summary>
-    public static LineEdit Search(string placeholder, Action<string> changed) { var e = Input(placeholder, "", changed); /* a line of text never tints its icon */ e.RightIcon = Look.Icon("search", 14, Look.Light ? "#6b5b3e" : "#fff"); e.ClearButtonEnabled = false; return e; }
+    public static LineEdit Search(string placeholder, Action<string> changed)
+    {
+        var e = Input(placeholder, "", changed);
+        var icon = Icon("search", 14, Look.Muted);
+        icon.MouseFilter = Control.MouseFilterEnum.Ignore;
+        e.AddChild(icon);
+        icon.AnchorTop = icon.AnchorBottom = .5f;
+        (icon.OffsetLeft, icon.OffsetRight, icon.OffsetTop, icon.OffsetBottom) = (10, 24, -7, 7);
+        void Room() { foreach (var state in new[] { "normal", "focus", "read_only" }) { var box = (StyleBox)e.GetThemeStylebox(state).Duplicate(); box.ContentMarginLeft = 32; e.AddThemeStyleboxOverride(state, box); } }
+        e.Ready += Room;
+        return e;
+    }
     /// <summary>A label over a control.</summary>
     public static VBoxContainer Field(string label, Control control) => Col(5, Caps(label), control);
 
