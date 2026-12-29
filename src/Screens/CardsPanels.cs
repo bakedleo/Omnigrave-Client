@@ -56,10 +56,19 @@ public partial class CardPanels : Container
         var room = Size.X - Gap * (_panes.Count - 1);
         var all = _panes.Sum(p => p.Share);
         var wide = _panes.Select(p => room * p.Share / all).ToArray();
-        var short_ = wide.Sum(w => Math.Max(0, Least - w));
+        var least = Leasts(room);
+        // Panels that would be too narrow take from the others by what those have to spare.
+        var short_ = wide.Select((w, i) => Math.Max(0, least[i] - w)).Sum();
         if (short_ <= 0) return wide;
-        var spare = wide.Sum(w => Math.Max(0, w - Least));
-        return [.. wide.Select(w => w < Least ? Least : w - (spare > 0 ? short_ * (w - Least) / spare : 0)).Select(MathF.Floor)];
+        var spare = wide.Select((w, i) => Math.Max(0, w - least[i])).Sum();
+        return [.. wide.Select((w, i) => MathF.Floor(w < least[i] ? least[i] : w - (spare > 0 ? short_ * (w - least[i]) / spare : 0)))];
+    }
+    /// <summary>The narrowest each panel may get: what is in it has to fit.</summary>
+    float[] Leasts(float room)
+    {
+        var least = _panes.Select(p => Math.Max(Least, p.Panel.GetCombinedMinimumSize().X)).ToArray();
+        var all = least.Sum();
+        return all <= room ? least : [.. least.Select(l => l * room / all)];
     }
 
     void Resize(int at, InputEvent e)
@@ -72,7 +81,8 @@ public partial class CardPanels : Container
         }
         if (e is not InputEventMouseMotion { ButtonMask: MouseButtonMask.Left } m) return;
         var wide = Widths();
-        var by = Math.Clamp(m.Relative.X, Least - wide[at], wide[at + 1] - Least);
+        var least = Leasts(wide.Sum());
+        var by = Math.Clamp(m.Relative.X, Math.Min(0, least[at] - wide[at]), Math.Max(0, wide[at + 1] - least[at + 1]));
         wide[at] += by; wide[at + 1] -= by;
         var room = wide.Sum();
         for (var i = 0; i < wide.Length; i++) _panes[i].Share = wide[i] / room * _panes.Count;
