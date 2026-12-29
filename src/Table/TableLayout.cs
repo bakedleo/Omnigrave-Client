@@ -10,7 +10,11 @@ public sealed record Slot(string Zone, int Index, int Side, float X, float Y, fl
 }
 
 /// <summary>Where a card lies: its middle, its height, turned or not. `Room` is the height of its place, for the words beside it.</summary>
-public sealed record Berth(float X, float Y, float Z, float Size, bool Turned, float Room, float PlaceY, bool Under = false);
+public sealed record Berth(float X, float Y, float Z, float Size, bool Turned, float Room, float PlaceY, bool Under = false)
+{
+    /// <summary>In a flow row: how far the closest neighbour's middle is.</summary>
+    public float Near { get; init; } = 99;
+}
 
 /// <summary>
 /// Where the zones of a game lie, read from its skin.json (or a changed copy of it): `grid` gives the card height and the distances,
@@ -98,7 +102,7 @@ public class TableLayout
         foreach (var z in Zones.Values.Where(z => z.Flow))
             foreach (var side in new[] { 1, -1 })
                 if (open.Any(o => o.Zone == z.Id && o.Side == side))
-                    foreach (var (gap, _, x, y, size, _) in Flow(z, side, InRow(pieces, z.Id, side), pieces, open).Where(p => p.Piece is null))
+                    foreach (var (gap, _, x, y, size, _, _) in Flow(z, side, InRow(pieces, z.Id, side), pieces, open).Where(p => p.Piece is null))
                         all.Add(new(z.Id, gap, side, x, y, size * Aspect, size, Gap: true));
         return all;
     }
@@ -108,7 +112,7 @@ public class TableLayout
     static List<Piece> InRow(IReadOnlyList<Piece> all, string zone, int side) => [.. all.Where(p => p.Zone == zone && p.Side == side && !Lies(all, p)).OrderBy(p => p.Slot)];
 
     // A flow row has no fixed places: its cards close up around the middle. Up to `Slots` fit at their size, more get smaller together, fewer larger.
-    List<(int Gap, Piece? Piece, float X, float Y, float Size, float Lip)> Flow(Zone z, int side, List<Piece> cards, IReadOnlyList<Piece> all, IReadOnlyList<Spot> open)
+    List<(int Gap, Piece? Piece, float X, float Y, float Size, float Lip, float Near)> Flow(Zone z, int side, List<Piece> cards, IReadOnlyList<Piece> all, IReadOnlyList<Spot> open)
     {
         var line = new List<(int Gap, Piece? Piece)>();
         var gaps = open.Where(o => o.Zone == z.Id && o.Side == side && o.On is null).Select(o => o.Index).Order().ToList();
@@ -126,7 +130,9 @@ public class TableLayout
         var at = new List<float> { 0 };
         for (var i = 1; i < line.Count; i++) at.Add(at[^1] + Math.Max(tight ? 0 : pitch, reach[i - 1].R + reach[i].L + air));
         float last = at[^1] + (tight ? reach[^1].R - reach[0].L : 0), width = tight ? Math.Max(bare, wide) : last + pitch, share = Math.Min(z.Grow, wide / width);
-        return [.. line.Select((l, i) => (l.Gap, l.Piece, (z.X * Dx + (at[i] - last / 2) * share) * side, -z.Row * Dy * side, h * share, Lip * share))];
+        return [.. line.Select((l, i) => (l.Gap, l.Piece, (z.X * Dx + (at[i] - last / 2) * share) * side, -z.Row * Dy * side, h * share, Lip * share, Near(i) * share))];
+        // How far the closest neighbour's middle is.
+        float Near(int i) => Math.Min(i > 0 ? at[i] - at[i - 1] : 99, i + 1 < at.Count ? at[i + 1] - at[i] : 99);
     }
 
     // ---- the cards ----
@@ -134,7 +140,7 @@ public class TableLayout
     public virtual Dictionary<string, Berth> Place(IReadOnlyList<Piece> pieces, IReadOnlyList<Spot> open)
     {
         var at = new Dictionary<string, Berth>();
-        void Lay(Piece p, float x, float y, float size, float lip, float room)
+        void Lay(Piece p, float x, float y, float size, float lip, float room, float near = 99)
         {
             var under = Under(pieces, p);
             if (room > 0 && _within && under.Count > 0)
@@ -149,12 +155,12 @@ public class TableLayout
                 var off = (under.Count - j) * lip * p.Side;
                 at[under[j].Key] = new(x + (p.Turned ? off : 0), y + (p.Turned ? 0 : off), .004f + j * .012f, size, p.Turned, room, y, true);
             }
-            at[p.Key] = new(x, y, .004f + under.Count * .012f, size, p.Turned, room, y);
+            at[p.Key] = new(x, y, .004f + under.Count * .012f, size, p.Turned, room, y) { Near = near };
         }
         foreach (var side in new[] { 1, -1 })
             foreach (var z in Zones.Values)
             {
-                if (z.Flow) { foreach (var (_, p, x, y, size, lip) in Flow(z, side, InRow(pieces, z.Id, side), pieces, open)) if (p is not null) Lay(p, x, y, size, lip, 0); continue; }
+                if (z.Flow) { foreach (var (_, p, x, y, size, lip, near) in Flow(z, side, InRow(pieces, z.Id, side), pieces, open)) if (p is not null) Lay(p, x, y, size, lip, 0, near); continue; }
                 var here = pieces.Where(p => p.Side == side && p.Zone == z.Id && !Lies(pieces, p)).ToList();
                 if (here.Count == 0) continue;
                 float s = z.Shared ? 1 : side, h = Size * z.Size, y0 = -z.Row * Dy * s;

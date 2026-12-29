@@ -91,6 +91,28 @@ public static class Art
     /// <summary>Pictures a game makes from one of the server's: "PATH#NAME" is what the maker with that name turns PATH's picture into. It gets the path and the picture.</summary>
     public static readonly Dictionary<string, Func<string, Image, Task<Image>>> Dressed = [];
 
+    static readonly Dictionary<string, (string Version, DateTime At)> Since = [];
+    /// <summary>When the pictures of the path's game last changed: what was kept before that is asked for again when it is next shown.</summary>
+    static DateTime NewSince(string path)
+    {
+        if (!path.StartsWith("/content/art/")) return DateTime.MinValue;
+        var game = path.Split('/')[3];
+        var version = Session.Game(game)["download"]["artVersion"].Str;
+        if (version == "") return DateTime.MinValue;
+        if (Since.TryGetValue(game, out var known) && known.Version == version) return known.At;
+        var note = Files.Cache($"art/{game}.version");
+        if (!File.Exists(note) || File.ReadAllText(note) != version) Files.Save(note, Encoding.UTF8.GetBytes(version));
+        var at = File.Exists(note) ? File.GetLastWriteTimeUtc(note) : DateTime.MinValue;
+        Since[game] = (version, at);
+        return at;
+    }
+
+    /// <summary>The game has new pictures: those in memory are read again when they are next asked for.</summary>
+    static void Renew(string game, bool data, bool art)
+    {
+        if (art) foreach (var path in Known.Keys.Where(k => k.StartsWith($"/content/art/{game}/")).ToList()) Known.Remove(path);
+    }
+    static Art() => Live.Updated += Renew;
 
     static async Task<Texture2D?> Load(string asked)
     {
@@ -100,8 +122,11 @@ public static class Art
         {
             var file = Files.Cache("art/" + Convert.ToHexString(SHA1.HashData(Encoding.UTF8.GetBytes(Api.Server + path)))[..24]);
             byte[] bytes;
-            if (File.Exists(file)) bytes = await File.ReadAllBytesAsync(file);
-            else { bytes = (await Api.Raw("GET", path)).Bytes; _ = Task.Run(() => Files.Save(file, bytes)); }
+            var kept = File.Exists(file);
+            if (kept && File.GetLastWriteTimeUtc(file) >= NewSince(path)) bytes = await File.ReadAllBytesAsync(file);
+            else
+                try { bytes = (await Api.Raw("GET", path)).Bytes; _ = Task.Run(() => Files.Save(file, bytes)); }
+                catch (ApiError e) when (kept && e.Status == 0) { bytes = await File.ReadAllBytesAsync(file); }
             var image = await Task.Run(() => Decode(bytes));
             if (image is null) return null;
             if (Dressed.TryGetValue(dress, out var make)) image = await make(path, image);

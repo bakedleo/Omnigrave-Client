@@ -28,7 +28,7 @@ public partial class DuelScreen
         var r = Area();
         void Put()
         {
-            var most = r.Size * new Vector2(phone ? 1 : .92f, _form == "low" ? .86f : phone ? .7f : .82f);
+            var most = r.Size * new Vector2(phone ? 1 : .92f, _form == "tall" ? .7f : _form == "low" ? .86f : .82f);
             var want = p.GetCombinedMinimumSize();
             var size = new Vector2(phone ? r.Size.X : Math.Min(Math.Max(Math.Max(width, want.X), 340), most.X), Math.Min(want.Y, most.Y));
             p.Size = size;
@@ -55,7 +55,7 @@ public partial class DuelScreen
         var scroll = Ui.Scroll(pad);
         pad.MinimumSizeChanged += Fit;
         scroll.Ready += Fit;
-        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (phone ? .5f : .82f) - 100)); }
+        void Fit() { var need = pad.GetCombinedMinimumSize(); scroll.CustomMinimumSize = new(need.X, Math.Min(need.Y, r.Size.Y * (_form == "tall" ? .5f : .82f) - 100)); }
         return scroll;
     }
 
@@ -76,11 +76,25 @@ public partial class DuelScreen
             b.AddChild(n);
         }
         var down = Vector2.Zero;
-        b.GuiInput += e =>
+        // A card held on a phone or tablet shows large, as one on the table does.
+        int presses = 0;
+        bool held = false, large = false;
+        void Let() { held = false; if (large) Big(null, default); }
+        b.TreeExiting += Let;
+        b.GuiInput += async e =>
         {
+            if (held && e is InputEventMouseMotion move && (move.GlobalPosition - down).Length() >= 9) Let();
             if (e is not InputEventMouseButton { ButtonIndex: MouseButton.Left } m) return;
-            if (m.Pressed) { down = m.GlobalPosition; look?.Invoke(); }
-            else if ((m.GlobalPosition - down).Length() < 9) press();
+            if (!m.Pressed) { var was = large; Let(); large = false; if (!was && (m.GlobalPosition - down).Length() < 9) press(); return; }
+            down = m.GlobalPosition;
+            look?.Invoke();
+            if (_form == "" || look is null) return;
+            var now = ++presses;
+            (held, large) = (true, false);
+            await ToSignal(GetTree().CreateTimer(.35), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(b) || !b.IsInsideTree() || !held || now != presses || Viewed is null) return;
+            large = true;
+            Big(Viewed, b.GetGlobalRect());
         };
         b.MouseEntered += () => look?.Invoke();
         return b;
@@ -90,6 +104,8 @@ public partial class DuelScreen
     public Control Choose(string title, string about, List<Choice> cards, List<Option> loose, bool cancel, Control? more = null, float tall = 128, string no = "Cancel")
     {
         var p = Prompt!;
+        // Held sideways a phone has room for one row of small cards.
+        if (_form == "low") tall = Math.Min(tall, Math.Max(80, Area().Size.Y * .5f - 72));
         Control body = Cards(cards.Select(c =>
         {
             var n = Picks.IndexOf(c.Option.Id);
@@ -220,17 +236,20 @@ public partial class DuelScreen
             return;
         }
         _side = LobbySide.Between(this);
+        _side.Extra = () => Full ? new DuelAway(this) : null;
         _side.Room(_state, Me);
         AddChild(_side.Fill());
     }
 
     // ---- the held card of a phone ----
     Control? _big;
-    void Hold(string key, bool on)
+    void Hold(string key, bool on) => Big(on ? Rules.LookAt(key) : null, Table?.Anchor(key) ?? new Rect2(App.It.Size / 2, Vector2.One));
+    /// <summary>A card held shows large on the side away from it, until it is let go.</summary>
+    void Big(object? card, Rect2 a)
     {
         if (_big is not null && IsInstanceValid(_big)) _big.QueueFree();
         _big = null;
-        if (!on || Rules.LookAt(key) is not { } card) return;
+        if (card is null) return;
         var r = new Rect2(Vector2.Zero, App.It.Size);
         var box = Ui.Col(5);
         Rules.Preview(box, card);
@@ -246,7 +265,6 @@ public partial class DuelScreen
             for (var i = 0; i < 2; i++) { p.Size = new(wide, 0); await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); if (!IsInstanceValid(p)) return; }
             var high = Math.Min(p.GetCombinedMinimumSize().Y, r.Size.Y - 24);
             p.Size = new(wide, high);
-            var a = Table?.Anchor(key) ?? new Rect2(r.GetCenter(), Vector2.One);
             var x = _form == "tall" ? (r.Size.X - wide) / 2 : a.GetCenter().X < r.Size.X / 2 ? r.Size.X - wide - 12 : 12;
             p.Position = new(x, _form == "tall" ? a.GetCenter().Y > r.Size.Y / 2 ? 12 : r.Size.Y - high - 12 : (r.Size.Y - high) / 2);
             p.Modulate = Colors.White;
@@ -265,6 +283,7 @@ public partial class DuelScreen
         b = Ui.Button("Arena", () => ArenaMenu(b), kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;
         shell.Tools.AddChild(b);
+        shell.Tools.AddChild(new DuelAway(this));
     }
 
     void Options(Button from) => App.Menu(from, Ui.Col(0,

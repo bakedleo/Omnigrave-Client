@@ -125,7 +125,7 @@ public partial class Lobby : Screen
             if (_room["turnTime"].Int > 0) row.AddChild(Ui.Chip($"{_room["turnTime"].Int / 60} min a turn"));
         }
         row.AddChild(Exit());
-        _top.AddChild(Ui.Pad(row, 16, 11));
+        _top.AddChild(Ui.Pad(row.Finger(), 16, _shape == Shape.Tall ? 14 : 16));
     }
     Button Exit() => Ui.Button("Leave Lobby", () => Act(async () => { await Rooms.Leave(Id); Route.Go($"/{Game}/play"); }));
 
@@ -156,12 +156,12 @@ public partial class Lobby : Screen
             Control? end = s["bot"].Bool && Host ? Ui.Button("Remove Bot", () => SetBot(null), size: Step.Small)
                 : name == "" && Host && bots.Count > 0 ? Ui.Button("Add Bot", () => Act(async () => { var bot = await Rooms.LastBot(Game); await Play.Ask("room.bot", BotBody(bot)); }), size: Step.Small)
                 : name != "" && !s["bot"].Bool ? Ui.Chip(!s["connected"].Bool ? "Away" : s["ready"].Bool ? "Ready" : "Choosing", s["ready"].Bool && s["connected"].Bool ? Ui.Tone.Good : Ui.Tone.Plain) : null;
-            _people.AddChild(Ui.Pad(Ui.Row(10, Rooms.Face(name, 35, open: name == ""), who, end).High(_shape == Shape.Low ? 44 : 53), 14, 0));
+            _people.AddChild(Ui.Pad(Ui.Row(10, Rooms.Face(name, 35, open: name == ""), who, end).High(_shape == Shape.Low ? 44 : 57).Finger(_shape == Shape.Low ? 36 : 40), 14, 0));
             _people.AddChild(Ui.Line());
         }
         if (!Bot.None && Host) _people.AddChild(BotFields(bots));
         if (!full) Inviting(full);
-        if (_shape == Shape.Tall && !_settings) { if (full) Inviting(full); Refocus(typing); return; }
+        if (_shape == Shape.Tall && !_settings) { Refocus(typing); return; }
         _people.AddChild(Head("Match Settings"));
         _people.AddChild(MatchFields());
         if (full) Inviting(full);
@@ -194,7 +194,7 @@ public partial class Lobby : Screen
         var pick = Ui.Select(decks, _botDeck, d => { _botDeck = d; Foot(); });
         if (_decks is not null) for (var i = 1; i < decks.Count; i++) pick.SetItemDisabled(i, !_decks.Fits(MyDecks.Get(decks[i].Item1) ?? new()));
         rows.Add(("Bot Deck", pick));
-        return Ui.Pad(Fields([.. rows]), 14, 11);
+        return Ui.Pad(Fields([.. rows]), 14, 11).Finger();
     }
 
     void Inviting(bool full)
@@ -216,7 +216,7 @@ public partial class Lobby : Screen
         }
         var others = asked.Where(a => friends.All(f => !FriendsLine.Same(f.Name, a))).ToList();
         if (others.Count > 0) col.AddChild(Ui.Lines("Invited · " + string.Join(", ", others), Look.Muted, 12));
-        _people.AddChild(Ui.Pad(col, 14, 11));
+        _people.AddChild(Ui.Pad(col, 14, 11).Finger());
     }
 
     Task InviteFriend(string name) => Rooms.Invite(Id, name);
@@ -237,13 +237,17 @@ public partial class Lobby : Screen
         if (Host)
         {
             var timers = new[] { 0, 120, 180, 300, 600 }.Append(turn).Distinct().Order().Select(s => (s, s == 0 ? "Off" : $"{s / 60} minutes a turn"));
-            col.AddChild(Fields(("Format", Ui.Select(Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str)), _room["formatId"].Str, f => Configure(format: f))), ("Turn Timer", Ui.Select(timers, turn, s => Configure(turn: s)))));
+            col.AddChild(Fields(("Format", Ui.Select(Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str)), _room["formatId"].Str, f => Configure(format: f)))).Do(Even));
             col.AddChild(Ui.Choice([(1, "Best of 1"), (3, "Best of 3")], games, n => Configure(games: n), true));
+            col.AddChild(Fields(("Turn Timer", Ui.Select(timers, turn, s => Configure(turn: s)))).Do(Even));
         }
         else col.AddChild(Ui.Lines($"{Rooms.Format(Game, _room["formatId"].Str)} · Best of {games}{(turn > 0 ? $" · {turn / 60} min a turn" : "")}"));
         if (_room["errata"].Str == "off") col.AddChild(Ui.Muted("Printed Wording"));
-        return Ui.Pad(col, 14, 11);
+        return Ui.Pad(col, 14, 11).Finger();
     }
+
+    /// <summary>Two rows with something between them keep their controls in line.</summary>
+    static void Even(GridContainer g) => ((Control)g.GetChild(0)).CustomMinimumSize = new(82, 0);
 
     Control Spectators()
     {
@@ -252,7 +256,7 @@ public partial class Lobby : Screen
         var col = Ui.Col(9, Ui.Muted(who + (!Host && delay > 0 ? $" · {delay} s delay" : "")));
         if (Host && _room["watchers"].Str != "none") col.AddChild(Fields(("Spectator Delay", Ui.Select([(0, "Live"), (30, "30 seconds behind"), (120, "2 minutes behind")], delay, d => Configure(delay: d)))));
         foreach (var s in _room["spectators"]) col.AddChild(Ui.Text(s.Str, cut: true));
-        return Ui.Pad(col, 14, 11);
+        return Ui.Pad(col, 14, 11).Finger();
     }
 
     // ---- a spectator's middle ----
@@ -298,13 +302,13 @@ public partial class Lobby : Screen
         else
         {
             first = deck?.Name ?? "Choose a Deck";
-            if (!Bot.None && Host) second = !BotReady ? "No bot decks" : "Bot Deck · " + (_botDeck == "" ? "Random Deck" : BotPool[0].Name);
+            if (!Bot.None && Host) second = !BotReady ? "No bot decks" : (App.Upright ? "" : "Bot Deck · ") + (_botDeck == "" ? "Random Deck" : BotPool[0].Name);
         }
         if (!Play.Open) second = "Reconnecting";
         var words = Ui.Col(2, _error != "" ? Ui.Lines(_error, Look.Red2) : Ui.Text(first, null, 13, 700, true), _error == "" && second != "" ? Ui.Text(second, Look.Muted, 12, 500, true) : null).Grow().Middle();
         var row = Ui.Row(10, _shape == Shape.Low ? Exit() : null, words);
         var small = _shape is Shape.Tall or Shape.Low;
-        if (!seat.None && _room["watchers"].Str != "none") row.AddChild(Ui.Button(App.Upright ? "Spectate" : "Move to Spectators", () => Act(async () => { await Rooms.Sit(_room, true); _chosen = null; })));
+        if (!seat.None && _room["watchers"].Str != "none") row.AddChild(Ui.Button(App.Upright && App.It.Size.X < 400 ? "Spectate" : "Move to Spectators", () => Act(async () => { await Rooms.Sit(_room, true); _chosen = null; })));
         else if (seat.None) row.AddChild(Ui.Button(Rooms.Full(_room) ? "Seats Full" : "Take Open Seat", () => Act(() => Rooms.Sit(_room, false)), primary: true, size: small ? Step.Normal : Step.Large).Do(b => b.Disabled = Rooms.Full(_room)));
         if (!seat.None)
         {
@@ -314,7 +318,7 @@ public partial class Lobby : Screen
             go.Disabled = !Play.Open || !on && (deck is null || _decks is null || !_decks.Fits(deck) || !Bot.None && !BotReady);
             row.AddChild(go);
         }
-        _foot.AddChild(Ui.Pad(row, 16, _shape == Shape.Low ? 5 : 11));
+        _foot.AddChild(Ui.Pad(row.Finger(_shape == Shape.Low ? 36 : 40), 16, _shape == Shape.Low ? 5 : 11));
     }
 
     void Confirm()

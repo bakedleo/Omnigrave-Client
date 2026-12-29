@@ -14,8 +14,9 @@ public partial class RowsInSight : ScrollContainer
     public RowsInSight(bool sideways)
     {
         _sideways = sideways;
-        HorizontalScrollMode = sideways ? ScrollMode.Auto : ScrollMode.Disabled;
-        VerticalScrollMode = sideways ? ScrollMode.Disabled : ScrollMode.Auto;
+        var on = App.Touch ? ScrollMode.ShowNever : ScrollMode.Auto;
+        HorizontalScrollMode = sideways ? on : ScrollMode.Disabled;
+        VerticalScrollMode = sideways ? ScrollMode.Disabled : on;
         SizeFlagsHorizontal = SizeFlags.ExpandFill; SizeFlagsVertical = SizeFlags.ExpandFill; ScrollDeadzone = 8;
         AddChild(_all);
         GetVScrollBar().ValueChanged += _ => Look_();
@@ -127,7 +128,7 @@ public partial class LobbyDecks : Control
         }
         else
         {
-            var library = Ui.Panel(null, Ui.Col(6, Ui.Pad(Ui.Row(8, search, manage), 10, 8, 10, 0), _list.High(StripHigh)));
+            var library = Ui.Panel(null, Ui.Col(6, Ui.Pad(Ui.Row(8, search, manage), 10, 8, 10, 0).Finger(), _list.High(StripHigh)));
             library.SizeFlagsVertical = SizeFlags.Fill;
             all = Ui.Col(10, library, _browse.Grow(true).High(_shape == Shape.Page ? 400 : 0));
         }
@@ -142,7 +143,7 @@ public partial class LobbyDecks : Control
         Load(false);
     }
 
-    const float StripRow = 52, StripHigh = 3 * StripRow + 8;
+    const float StripRow = 58, StripHigh = 3 * StripRow + 8;
 
     async void Load(bool quiet)
     {
@@ -165,8 +166,8 @@ public partial class LobbyDecks : Control
         _decks = MyDecks.Of(_game);
         _fit.Ask(_decks);
         if (Selected is not null && !_locked) Selected = MyDecks.Get(Selected.Id) is { } now && Fits(now) ? now : null;
-        // The deck shown on Home is the one chosen here, until the player takes another.
-        if (Selected is null && !_locked && MyDecks.Get(Settings.More.GetValueOrDefault(_game + ".home.deck", "")) is { } last && last.Game == _game && Fits(last)) Selected = last;
+        // The deck shown on Home is the one chosen here, until the player takes another. Home shows the first one when none was ever picked.
+        if (Selected is null && !_locked && ((MyDecks.Get(Settings.More.GetValueOrDefault(_game + ".home.deck", "")) is { } had && had.Game == _game ? had : _decks.FirstOrDefault()) is { } last) && Fits(last)) Selected = last;
         List();
         Browse();
         Picked?.Invoke();
@@ -229,12 +230,12 @@ public partial class LobbyDecks : Control
         var (on, why, can) = (d.Id == Selected?.Id, _fit.Why(d), Fits(d));
         var under = why != "" ? why : d.Source != "" ? "Synced · " + d.Source : Games.For(_game).DeckLine(d.Data) is { Length: > 0 } line ? line : d.Zones.Cards + " cards";
         var words = Ui.Col(1, _shape == Shape.Beside ? Ui.Text(d.Name, on ? Look.Gold2 : null, 13, 700, true) : TwoLines(d.Name, on ? Look.Gold2 : null, 700, d.Source != "" || why != "" ? 1 : 2),
-            _shape == Shape.Beside || d.Source != "" || why != "" ? Ui.Text(under, Look.Muted, 12, 500, true) : null).Grow().Middle();
+            _shape == Shape.Beside || d.Source != "" ? Ui.Text(under, Look.Muted, 12, 500, true) : why != "" ? TwoLines(under, Look.Muted, 500).Do(l => l.AddThemeFontSizeOverride("font_size", Look.Px(11))) : null).Grow().Middle();
         var row = Ui.Item(Ui.Row(10, Cover(d, _shape == Shape.Beside ? 32 : 28), words, on ? Ui.Icon("check", 15, Look.Gold) : null), () => { if (!_locked && Fits(d)) Choose(d); }, on);
         row.Disabled = !can || _locked && !on;
         if (!can) row.Modulate = new(1, 1, 1, .5f); else if (_locked && !on) row.Modulate = new(1, 1, 1, .65f);
         row.TooltipText = why;
-        if (_shape == Shape.Beside) row.Draw += () => row.DrawRect(new(0, row.Size.Y - 1, row.Size.X, 1), Look.Line.A(.6f));
+        row.Draw += () => row.DrawRect(new(0, row.Size.Y - 1, row.Size.X, 1), Look.Line.A(.6f));
         return row;
     }
 

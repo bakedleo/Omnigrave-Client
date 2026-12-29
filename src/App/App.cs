@@ -65,7 +65,7 @@ public partial class App : Control
     {
         if (Session.In == _wasIn) { Shell.Refresh(); return; }
         _wasIn = Session.In;
-        if (Session.In) { Play.Start(); Screens.DeckSources.Start(); } else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
+        if (Session.In) { Play.Start(); Screens.DeckSources.Start(); Live.Start(); } else { Play.Stop(); if (Route.Path != "/sign-in" && Route.Path != "") Route.Go("/sign-in"); }
         Shell.Refresh();
     }
 
@@ -141,6 +141,13 @@ public partial class App : Control
         var panel = Ui.Panel(title, body, title is null ? null : Ui.IconButton("x", "Close", Close, Step.Small, "Ghost"));
         panel.CustomMinimumSize = new(Math.Min(width, It.Size.X - 16), 0);
         panel.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        // A long question wraps.
+        if (panel.FindChild("Title", true, false) is Label said)
+        {
+            said.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            said.Grow().SizeFlagsStretchRatio = 100;
+            if (title!.Length > 40 && said.GetParent().GetParent() is PanelContainer bar) bar.AddThemeStyleboxOverride("panel", LookTheme.Pad(new RuleBox(), 16, 9));
+        }
         var middle = new CenterContainer { MouseFilter = MouseFilterEnum.Ignore }.Fill().With(panel);
         scrim.AddChild(middle);
         It._over.AddChild(scrim);
@@ -152,7 +159,7 @@ public partial class App : Control
     public static void Ask(string title, string yes, Action then)
     {
         Action close = () => { };
-        close = Dialog(title, Ui.Pad(Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true)), 16, 16), Math.Max(340, title.Length * 13));
+        close = Dialog(title, Ui.Pad(Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), Ui.Button(yes, () => { close(); then(); }, primary: true)), 16, 16), Math.Clamp(title.Length * 13, 340, 560));
     }
 
     /// <summary>A menu that hangs from a button.</summary>

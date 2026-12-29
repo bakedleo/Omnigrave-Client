@@ -213,7 +213,7 @@ sealed class KeyForgeDuel : DuelGame
         if (B.About != "" && _byKey.GetValueOrDefault(B.About) is { Id: not "" } about) See(about);
         return false;
     }
-    public override void Lost() { _dropped = null; _effect.Clear(); }
+    public override void Lost() { _dropped = null; _effect.Clear(); foreach (var p in _plates.Values) if (p is not null && GodotObject.IsInstanceValid(p)) p.Forget(); }
 
     string About => _byKey.GetValueOrDefault(B.About) is { } c ? _cards.NameOf(c) : "";
     public override bool Quiet { get { Sort(); return _ask is { Menu: true } && !_ask.Buttons.Any(); } }
@@ -244,7 +244,7 @@ sealed class KeyForgeDuel : DuelGame
         {
             var c = _byKey.GetValueOrDefault(o.Target);
             var name = c is null ? o.Label : _cards.NameOf(c) is { Length: > 0 } n ? n : o.Label;
-            return new Choice(asked.Options.Find(x => x.Id == o.Id)!, PictureOf(_cards.Find(c?.Id)), order && o.Label != name ? $"{name}\n{o.Label}" : name, order ? "" : B.PlaceOf(o.Target, Me), Face(c, Me), o.Target);
+            return new Choice(asked.Options.Find(x => x.Id == o.Id)!, PictureOf(_cards.Find(c?.Id)), order && !o.Label.StartsWith(name) ? $"{name}\n{o.Label}" : order ? o.Label : name, order ? "" : B.PlaceOf(o.Target, Me), Face(c, Me), o.Target);
         })], [.. p.Buttons.Select(b => asked.Options.Find(x => x.Id == b.Id)!)], p is { Max: 1, Min: 0 } && !p.Buttons.Any(), tall: 168);
     }
     /// <summary>In play, or in this seat's own hand: chosen on the table itself.</summary>
@@ -287,7 +287,8 @@ sealed class KeyForgeDuel : DuelGame
     }
 
     // ---- plates and phases ----
-    public override string Score => Duel.Board is null ? "" : $"{B.Sides[Me].Keys.Count}-{B.Sides[1 - Me].Keys.Count} Keys";
+    // A phone's replay has no plates, so the æmber is said here as well.
+    public override string Score => Duel.Board is null ? "" : (Duel.Form is "tall" or "low" ? $"{B.Sides[Me].Aember}-{B.Sides[1 - Me].Aember} Æmber · " : "") + $"{B.Sides[Me].Keys.Count}-{B.Sides[1 - Me].Keys.Count} Keys";
     readonly Dictionary<int, Plate> _plates = [];
     public override Control? OwnPlate(int seat, bool flat, bool away, string time, bool runs)
     {
@@ -342,7 +343,7 @@ sealed class KeyForgeDuel : DuelGame
         if (Now(look) is not { } c) return;
         if (PreviewImage(look) is { Length: > 0 } image)
         {
-            var tall = Math.Min(Math.Clamp(App.It.Size.Y * .34f, 150, 520), (RailWide(App.It.Size.X) - 32) * 1.4f);
+            var tall = Math.Min(Math.Clamp(App.It.Size.Y * .34f, 150, 520), (Duel.RailWide - 32) * 1.4f);
             box.AddChild(new CardArt(image) { CustomMinimumSize = new(tall * 300 / 420, tall), SizeFlagsHorizontal = Control.SizeFlags.ShrinkCenter, Material = CardShape.Of(Catalog.Game).Cut });
         }
         foreach (var part in InPlay.About(c, _cards, Turned(look), DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(part);

@@ -230,7 +230,7 @@ public sealed class FowRules : DuelGame
     {
         if (look is not FowSeen seen) return;
         var side = SideOf(seen);
-        var tall = Math.Min(Math.Clamp(App.It.Size.Y * .33f, 150, 460), (RailWide(App.It.Size.X) - 26) / .717f);
+        var tall = Math.Min(Math.Clamp(App.It.Size.Y * .33f, 150, 460), (Duel.RailWide - 26) / .717f);
         if (side is not null) box.AddChild(new FowFace(D.Cards, FowSeen.Of(D.Cards, side.Id, 0), tall));
         foreach (var c in FowPanels.Card(D, seen, _turned is { } t && t.Id == seen.Id ? t.Side : null, f => { _turned = (seen.Id, f); Duel.Change(); }, DuelScreen.PreviewText switch { "S" => 11, "L" => 15, _ => 13 })) box.AddChild(c);
     }
@@ -238,7 +238,7 @@ public sealed class FowRules : DuelGame
     // ---- panels ----
     public override int Life(int seat) => D?.Board?.Of(seat).Life ?? 0;
     public override int FullLife => 4000;
-    public override string LifeName => "Life";
+    public override string LifeName => "LP";
     public override bool Plate(int seat, VBoxContainer box) { if (D?.Board is { } b && FowPanels.Plate(b.Of(seat), pile => Duel.OpenPile(seat, pile)) is { } more) box.AddChild(more); return false; }
     public override int Waiting => D?.Board?.Chase.Count ?? 0;
     public override void Order(VBoxContainer box)

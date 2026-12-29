@@ -110,14 +110,21 @@ public partial class CardNode : Node3D
     async void Front(string image, string small)
     {
         var id = image + small;
-        if (_shown == id) return;
+        if (_shown == id && (id != "" || Piece.Down)) return;
         _shown = id;
         var fine = image != "" && (Hand || _table.Fine) ? image : small == "" ? image : small;
         var had = image == "" ? null : Art.Had(image) ?? Art.Had(small);
-        if (image == "") return; // A card that is turned down keeps its picture until it has turned.
+        // A card that is turned down keeps its picture until it has turned. An open one without a picture, such as a token, shows its name.
+        if (image == "") { if (!Piece.Down) Set("front", "has_front", null); return; }
         Set("front", "has_front", had);
-        if (had is null && small != "" && await Art.Get(small) is { } quick && IsInstanceValid(this) && _shown == id) Set("front", "has_front", quick);
-        if (fine != small && Art.Had(image) is null && await Art.Get(image) is { } full && IsInstanceValid(this) && _shown == id) Set("front", "has_front", full);
+        if (had is null && small != "")
+        {
+            had = await Art.Get(small);
+            if (!IsInstanceValid(this) || _shown != id) return;
+            if (had is not null) Set("front", "has_front", had);
+        }
+        // The large one, also where the small one could not be had.
+        if ((fine != small || had is null) && await Art.Get(image) is { } full && IsInstanceValid(this) && _shown == id) Set("front", "has_front", full);
     }
 
     async void Back(string path)
@@ -144,7 +151,7 @@ public partial class CardNode : Node3D
             _name.Text = Piece.Name;
             _name.Width = _table.Layout.Aspect * .86f / _name.PixelSize;
             _name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
-            _name.Position = new(0, .3f, Thick + .003f);
+            _name.Position = new(0, 0, Thick + .003f);
             _name.Visible = true;
         }
         else if (_name is not null) _name.Visible = false;
@@ -233,8 +240,8 @@ public partial class CardNode : Node3D
         }
         var top = Thick * Now.Size + .02f;
         Upright(_steps, default, top + .03f);
-        Upright(_note, new(0, b.Size * .12f, 0), top + .03f);
-        Upright(_marks, new(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, 0), top + .02f);
+        if (_note is { Visible: true }) Flat(_note, Now.At + Push + new Vector3(0, b.Size * .12f, top + .03f), Within(_note, b.Near));
+        if (_marks is { Visible: true }) Flat(_marks, Now.At + Push + new Vector3(0, -(Piece.Turned ? b.Size * _table.Layout.Aspect : b.Size) * .38f, top + .02f), Within(_marks, b.Near));
     }
 
     static void Hide(Label3D? l) { if (l is not null) l.Visible = false; }
@@ -244,6 +251,13 @@ public partial class CardNode : Node3D
     public float Fit = 1;
     /// <summary>How wide they are at their full size.</summary>
     public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt));
+    /// <summary>Smaller when the words on the card would run into those on the next one.</summary>
+    static float Within(Label3D l, float near)
+    {
+        if (near > 9) return 1;
+        var wide = l.Text.Split('\n').Max(t => l.Font.GetStringSize(t, fontSize: l.FontSize).X) * l.PixelSize;
+        return Math.Clamp((near - .06f) / Math.Max(wide, .01f), .4f, 1);
+    }
     static float Wide(Label3D l) => l.Font.GetStringSize(l.Text, fontSize: l.FontSize).X * l.PixelSize;
     void Upright(Label3D? l, Vector3 off, float z) { if (l is { Visible: true }) Flat(l, Now.At + Push + off + new Vector3(0, 0, z)); }
 }

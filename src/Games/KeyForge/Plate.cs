@@ -15,8 +15,10 @@ partial class Plate : BoxContainer
     public static Color Ink(string key) => Inks.GetValueOrDefault(key, Look.Text);
 
     readonly Label _name = null!, _pool = null!, _cost = null!;
-    readonly HBoxContainer _houses = null!, _keys = null!, _more = null!;
+    readonly HBoxContainer _houses = null!, _keys = null!, _more = null!, _token = null!;
     readonly Label _away = null!, _time = null!;
+    /// <summary>Held sideways, a phone's rail has no line to spare for the token creature.</summary>
+    readonly bool _tokenAbove;
     readonly bool _flat;
     string _shown = "";
     int _forged = -1, _count = -1;
@@ -38,10 +40,12 @@ partial class Plate : BoxContainer
         _cost = Ui.Text("", Look.Muted, flat ? 12 : 13, 600);
         _keys = Ui.Row(flat ? 0 : 4);
         Pool = Ui.Row(flat ? 3 : 5, Symbols.Icon("aember", flat ? 16 : 25), _pool, _cost.Do(l => l.SizeFlagsVertical = SizeFlags.ShrinkEnd));
+        _token = Ui.Row(0).Do(t => t.Visible = flat && !bar);
         // On a phone held upright the houses stand in the second line, so that the name has room.
-        var top = Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time = Ui.Text("", Look.Muted, 12, 700), bar ? null : _houses);
+        var top = Ui.Row(flat ? 6 : 8, _name.Grow(), _away, _time = Ui.Text("", Look.Muted, 12, 700), _token, bar ? null : _houses);
         var low = Ui.Row(flat ? 6 : 8, Pool, bar ? null : Ui.Space(), _keys);
         _more = Ui.Row(bar ? 10 : 14);
+        _tokenAbove = flat && !bar;
         if (bar) AddChild(Ui.Pad(Ui.Col(0, Ui.Row(6, top.Grow(), low), Ui.Row(10, _houses, _more.Grow())), 10, 0, 8, 0));
         else if (flat) { AddChild(Ui.Pad(Ui.Col(1, top, low), 10, 2, 8, 2)); AddChild(Ui.Pad(_more, 10, 0, 8, 0)); }
         else this.With(top, low, _more);
@@ -49,6 +53,9 @@ partial class Plate : BoxContainer
         foreach (var c in GetChildren().OfType<Control>()) Pass(c);
     }
     static void Pass(Control c) { c.MouseFilter = MouseFilterEnum.Pass; foreach (var k in c.GetChildren().OfType<Control>()) Pass(k); }
+
+    /// <summary>The next board has nothing to do with this one: no gain is shown.</summary>
+    public void Forget() { _count = _forged = -1; _later?.Kill(); }
 
     /// <param name="house">The active house, on the plate of the player whose turn it is.</param>
     /// <param name="late">Seconds until the æmber that is on its way has landed: only then the count rises.</param>
@@ -104,6 +111,7 @@ partial class Plate : BoxContainer
         _forged = forged;
 
         _more.Clear();
+        _token.Clear();
         if (s.Chains > 0) _more.AddChild(Ui.Row(5, Symbols.Icon("chain", 15, true), Ui.Text(s.Chains.ToString(), Look.Muted, 13, 700)));
         if (b.Tides)
         {
@@ -115,7 +123,7 @@ partial class Plate : BoxContainer
             var token = new Button { CustomMinimumSize = new(24, 24), TooltipText = "Token Creature", AccessibilityName = "Token Creature", Icon = Symbols.Get("token", 16), IconAlignment = HorizontalAlignment.Center, ThemeTypeVariation = "Ghost" };
             token.Pressed += () => Looked?.Invoke(s.Token);
             token.MouseEntered += () => Looked?.Invoke(s.Token);
-            _more.With(Ui.Space(), token);
+            if (_tokenAbove) _token.AddChild(token); else _more.With(Ui.Space(), token);
         }
         _more.Visible = _more.GetChildCount() > 0;
     }
@@ -131,9 +139,9 @@ partial class Plate : BoxContainer
         var l = Ui.Text(by > 0 ? "+" + by : by.ToString(), by > 0 ? Look.Green : Look.Red2, 14, 800);
         _rise = l;
         l.MouseFilter = MouseFilterEnum.Ignore;
-        // It hangs on the count and moves along when the panel does. Small plates have room before it, large ones over the cost.
+        // It hangs on the count and moves along when the panel does. There is room under it on an upright phone, after the cost on one held sideways, over the cost elsewhere.
         _pool.AddChild(l);
-        var at = _flat ? new Vector2(-52, 5) : new Vector2(_pool.Size.X + 4, -5);
+        var at = _tokenAbove ? new Vector2(_pool.Size.X + _cost.Size.X + 12, 5) : _flat ? new Vector2(-1, 23) : new Vector2(_pool.Size.X + 4, -5);
         l.Position = at + new Vector2(0, 6);
         var t = l.CreateTween();
         t.TweenProperty(l, "position", at, .18);
