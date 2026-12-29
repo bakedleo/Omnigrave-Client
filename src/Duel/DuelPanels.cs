@@ -168,7 +168,8 @@ public partial class DuelScreen
         var l = Ui.Text((n > 0 ? "+" : "") + n.ToString("N0"), n > 0 ? Look.Green : Look.Red2, 17, 800);
         l.AddThemeColorOverride("font_outline_color", new(0, 0, 0, .8f)); l.AddThemeConstantOverride("outline_size", 6);
         _windows.AddChild(l);
-        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, 14 + 21 * row);
+        // Upright the buttons stand in the opponent's plate: there it rises below them.
+        l.GlobalPosition = box.GlobalPosition + new Vector2(box.Size.X - 64, (_form == "tall" && seat != Me ? box.Size.Y + 28 : 14) + 21 * row);
         var t = l.CreateTween().SetParallel();
         t.TweenProperty(l, "position:y", l.Position.Y - 26, 1.3 / Settings.Speed).SetEase(Tween.EaseType.Out);
         t.TweenProperty(l, "modulate:a", 0f, .4).SetDelay(.9 / Settings.Speed);
