@@ -242,7 +242,7 @@ public partial class DuelScreen
     {
         var shell = App.It.Shell;
         shell.Tools.Clear();
-        if (Full) return;
+        if (Full || Kept && App.Phone) return;
         Button b = null!;
         b = Ui.Button("Arena", () => ArenaMenu(b), kind: "Glass");
         b.Icon = Look.Icon("chev", 14); b.IconAlignment = HorizontalAlignment.Right;

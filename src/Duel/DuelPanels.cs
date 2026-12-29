@@ -58,7 +58,7 @@ public partial class DuelScreen
     }
 
     // A window or tablet: the plates lie on the table, the rail stands at the right.
-    void Wide()
+    private protected virtual void Wide()
     {
         var wide = RailWide(App.It.Size.X);
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
@@ -101,7 +101,7 @@ public partial class DuelScreen
     static PanelContainer Head(HBoxContainer row) => Boxed(LookTheme.Pad(Side(0, 0, 0, 1, Look.Head), 11, 0), row).High(34);
 
     // A phone held upright: a strip for each player, the table between them, the phases and End Turn at the foot.
-    void Tall()
+    private protected virtual void Tall()
     {
         var col = Ui.Col(0).Fill();
         var line = Ui.Row(0);
@@ -114,7 +114,7 @@ public partial class DuelScreen
     }
 
     // Held sideways: the table fills the height, a narrow rail has both players, the phases and the question.
-    void Low()
+    private protected virtual void Low()
     {
         const float wide = 212;
         _field.AnchorRight = _field.AnchorBottom = 1; _field.OffsetRight = -wide;
@@ -145,7 +145,7 @@ public partial class DuelScreen
     }
 
     // ---- what fills them ----
-    void Paint()
+    private protected virtual void Paint()
     {
         if (Rules is null || _field is null) return;
         for (var i = 0; i < 2; i++) PaintPlate(i);

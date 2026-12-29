@@ -40,7 +40,7 @@ public static class Route
         ["*/deck"] = () => new Screens.DeckBuilder(),
         ["*/cards"] = () => new Screens.Cards(),
         ["*/duel"] = () => new Duel.DuelScreen(),
-        ["*/replay"] = () => new Screens.ReplayView(),
+        ["*/replay"] = () => new Duel.DuelScreen.Replay(),
         ["/arena"] = () => new Screens.ArenaTry(),
     };
 

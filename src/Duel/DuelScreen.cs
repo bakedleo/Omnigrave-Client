@@ -76,22 +76,32 @@ public partial class DuelScreen : Screen
     async void Start()
     {
         if (Rules is not { } rules) { App.Say("This game has no table yet."); return; }
-        Omnigrave.Play.Got += Got;
-        Omnigrave.Play.Online += Online;
         Settings.Changed += Changed;
-        Rooms.Changed += RoomChanged;
-        Report.About = new(Game, Room, () => _state["seats"].Any(s => s["bot"].Str != "" || s["isBot"].Bool), () => Task.FromResult<(string?, Image?)>((_lookName, GetViewport().GetTexture().GetImage())));
+        if (Kept) _opened = true;
+        else
+        {
+            Omnigrave.Play.Got += Got;
+            Omnigrave.Play.Online += Online;
+            Rooms.Changed += RoomChanged;
+        }
+        if (!Kept) Report.About = new(Game, Room, () => _state["seats"].Any(s => s["bot"].Str != "" || s["isBot"].Bool), () => Task.FromResult<(string?, Image?)>((_lookName, GetViewport().GetTexture().GetImage())));
         if (Rooms.Get(Room) is { None: false } known) _state = known;
         try
         {
             await Task.WhenAll(rules.Load(), OpenArena());
             if (!IsInstanceValid(this)) return;
             _ready = true;
-            if (Omnigrave.Play.Open) await Join();
+            if (Kept) await Opened();
+            else if (Omnigrave.Play.Open) await Join();
         }
         catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
     }
     bool _ready;
+    /// <summary>A duel that is over and only looked at: nothing goes to the server.</summary>
+    private protected virtual bool Kept => false;
+    private protected virtual Task Opened() => Task.CompletedTask;
+    /// <summary>How much sooner than the table needs the next board may come.</summary>
+    private protected virtual float Hurry => 1;
     string? _lookName;
 
     async Task Join()
@@ -387,7 +397,7 @@ public partial class DuelScreen : Screen
             {
                 var (act, hold) = _queue.Dequeue();
                 act();
-                if (hold is not null && hold() is var ms and > 0) _held = now + ms;
+                if (hold is not null && hold() is var ms and > 0) _held = now + ms / Hurry;
             }
         }
         Tick();
