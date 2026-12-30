@@ -63,7 +63,7 @@ public partial class CardNode : Node3D
     readonly MeshInstance3D _glow;
     readonly ShaderMaterial _look;
     Label3D? _title, _note, _marks, _steps, _name;
-    Label3D? _hurt;
+    Label3D? _hurt, _guard;
     bool _cut;
     string _shown = "?", _backed = "?";
 
@@ -218,11 +218,39 @@ public partial class CardNode : Node3D
         if (cut != _cut) { _cut = cut; _title?.QueueFree(); _title = null; }
         Say(ref _title, p.Zone == "hand" ? "" : p.Title.Replace(" / ", "/"), () => _table.Words(this, cut));
         Say(ref _hurt, p.Zone == "hand" ? "" : p.Hurt, () => { var l = _table.Words(this, cut); l.Modulate = Look.Felt("red2").Lightened(.15f); return l; });
+        Say(ref _guard, p.Guard == 0 || p.Zone == "hand" ? "" : p.Guard.ToString(), Shield);
         Say(ref _marks, p.Down && p.Marks.Count == 0 ? "" : string.Join("   ", p.Marks), () => _table.Words(this, false, .14f));
         Say(ref _steps, p.Steps.Count == 0 ? "" : string.Join(" ", p.Steps), () => Word(.27f, Look.Far("cinzel", 700), Look.Felt("gold-hi"), .34f));
         Say(ref _note, p.Note, () => Word(.15f, Look.Far("inter", 700), Colors.White, .34f));
         if (_note is not null) _note.Modulate = p.NoteTone > 0 ? Look.Felt("green").Lightened(.3f) : p.NoteTone < 0 ? Look.Felt("red2").Lightened(.2f) : Colors.White;
     }
+
+    /// <summary>A number on a small shield. The shield hangs on the number and goes with it.</summary>
+    Label3D Shield()
+    {
+        var l = Word(.15f, Look.Far("inter", 800), new Color("16202c"), 0);
+        l.SortingOffset = .5f;
+        foreach (var (tone, grow, z) in new[] { (new Color("0c1118"), .028f, -.004f), (new Color("c8d6e6"), 0f, -.002f) })
+        {
+            var m = new ImmediateMesh();
+            m.SurfaceBegin(Mesh.PrimitiveType.Triangles);
+            // Half a shield, from the middle of its upper edge down to the point.
+            Vector2[] half = [new(0, .135f), new(.055f, .118f), new(.115f, .105f), new(.112f, -.01f), new(.085f, -.075f), new(.045f, -.118f), new(0, -.145f)];
+            Vector3 At(Vector2 p, int side) { var o = p + (p with { Y = p.Y + .01f }).Normalized() * grow; return new(o.X * side, o.Y, 0); }
+            for (var i = 1; i < half.Length; i++)
+                foreach (var side in new[] { 1, -1 })
+                    foreach (var p in new[] { default, At(half[i - 1], side), At(half[i], side) }) m.SurfaceAddVertex(p);
+            m.SurfaceEnd();
+            l.AddChild(new MeshInstance3D
+            {
+                Mesh = m, Position = new(0, 0, z), CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, SortingOffset = z < -.003f ? .4f : .45f,
+                MaterialOverride = new StandardMaterial3D { ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded, AlbedoColor = tone, CullMode = BaseMaterial3D.CullModeEnum.Disabled },
+            });
+        }
+        return l;
+    }
+    /// <summary>The room a shield takes after the words.</summary>
+    const float ShieldWide = .31f;
 
     static void Say(ref Label3D? l, string text, Func<Label3D> make)
     {
@@ -239,26 +267,32 @@ public partial class CardNode : Node3D
         var turn = Now.Turn;
         if (Push != default && !Hand) turn = new Quaternion(Vector3.Back, Math.Clamp(-Push.X * .09f, -.35f, .35f)) * turn;
         Transform = new Transform3D(new Basis(turn).Scaled(Vector3.One * Now.Size), at);
-        if (Berth is not { } b) { Hide(_title); Hide(_hurt); Upright(_steps, default, .02f); Hide(_note); if (_marks is not null) _marks.Visible = false; return; }
+        if (Berth is not { } b) { Hide(_title); Hide(_hurt); Hide(_guard); Upright(_steps, default, .02f); Hide(_note); if (_marks is not null) _marks.Visible = false; return; }
         var still = !Flying;
         if (_title is not null && Piece.Title != "")
         {
             _title.Visible = still;
             if (_hurt is not null) _hurt.Visible = still && Piece.Hurt != "";
+            if (_guard is not null) _guard.Visible = still && Piece.Guard > 0;
             if (still)
             {
                 var tall = _cut ? 0 : .02f;
-                var y = Line(b);
+                float x = Middle(b), y = Line(b);
                 float first = Wide(_title), last = _hurt is { Visible: true } ? Wide(_hurt) : 0;
                 // Numbers of cards that lie close together stay apart.
                 var fit = Fit;
                 (first, last) = (first * fit, last * fit);
+                if (_guard is { Visible: true })
+                {
+                    x -= ShieldWide * fit / 2;
+                    Flat(_guard, new(x + (first + last) / 2 + ShieldWide * .56f * fit, y, .012f + tall), fit);
+                }
                 if (_hurt is { Visible: true })
                 {
-                    Flat(_title, new(b.X - last / 2, y, .006f + tall), fit);
-                    Flat(_hurt, new(b.X + first / 2, y, .006f + tall), fit);
+                    Flat(_title, new(x - last / 2, y, .006f + tall), fit);
+                    Flat(_hurt, new(x + first / 2, y, .006f + tall), fit);
                 }
-                else Flat(_title, new(b.X, y, .006f + tall), fit);
+                else Flat(_title, new(x, y, .006f + tall), fit);
             }
         }
         var top = Thick * Now.Size + .02f;
@@ -271,6 +305,8 @@ public partial class CardNode : Node3D
         }
     }
 
+    /// <summary>Where the words beside it have their middle: under the card, unless the screen would cut them off there.</summary>
+    float Middle(Berth b) => _table.Inside(b.X, Breadth * Fit / 2);
     /// <summary>How far up the table the words beside it stand.</summary>
     float Line(Berth b)
     {
@@ -286,7 +322,7 @@ public partial class CardNode : Node3D
         get
         {
             if (Berth is not { } b) yield break;
-            if (Piece.Title != "") yield return new(b.X, Line(b), Breadth * Fit / 2);
+            if (Piece.Title != "") yield return new(Middle(b), Line(b), Breadth * Fit / 2);
             if (Piece.Marks.Count > 0 && _marks is not null) { var y = Counted(b); yield return new(b.X, y, Wide(_marks) * _markFit / 2); }
         }
     }
@@ -296,8 +332,10 @@ public partial class CardNode : Node3D
     void Flat(Label3D l, Vector3 at, float size = 1) => l.Transform = Transform.AffineInverse() * new Transform3D(Basis.Identity.Scaled(Vector3.One * size), at);
     /// <summary>How large the words beside it are, where others stand close.</summary>
     public float Fit = 1;
+    /// <summary>Its words name a place, as those of every pile do.</summary>
+    public bool Cut => _cut;
     /// <summary>How wide they are at their full size.</summary>
-    public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt));
+    public float Breadth => (_title is null ? 0 : Wide(_title)) + (_hurt is null || Piece.Hurt == "" ? 0 : Wide(_hurt)) + (Piece.Guard > 0 ? ShieldWide : 0);
     /// <summary>Smaller when the words on the card would run over its edge or into those on the next one.</summary>
     float Within(Label3D l, Berth b)
     {

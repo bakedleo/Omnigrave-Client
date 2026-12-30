@@ -42,7 +42,7 @@ public sealed partial class FowRules : DuelGame
     void Mirror(List<int> picks) { if (Duel.Picks.SequenceEqual(picks)) return; var all = picks.ToList(); Duel.Picks.Clear(); Duel.Picks.AddRange(all); }
 
     public override string Back => FowFaces.Back;
-    public override float AskRoom => 88;
+    public override float AskRoom => 96;
 
     // ---- boards ----
     static List<(string Kind, J Payload)> Told(List<J> news) => [.. news.Select(e => (e["kind"].Str, e["payload"]))];
@@ -175,7 +175,7 @@ public sealed partial class FowRules : DuelGame
     }
 
     public override bool Quiet => D.Passing || D.MyMain && D.Pay is null && D.Loose.Count == 0;
-    public override void Question(VBoxContainer box) { foreach (var c in FowPanels.Question(D, End, Duel.Form is "tall" or "low")) box.AddChild(c); }
+    public override void Question(VBoxContainer box) { foreach (var c in FowPanels.Question(D, End, Duel.Form is "tall" or "low", Duel.Form == "tall")) box.AddChild(c); }
     public override Control? Passing(bool small) => D?.Board is null ? null : small ? FowPanels.PassingSmall(D) : FowPanels.Passing(D);
 
     void Confirmed(string text, string yes, FowOption o) => Duel.Confirmed(Settings.ConfirmPhase, text, yes, null!, _ => D.Choose(o));

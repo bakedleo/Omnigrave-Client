@@ -35,6 +35,8 @@ public sealed partial class FowMat : TableLayout
             foreach (var (name, p) in from["piles"].Pairs) _piles[name] = new(p["x"].F, p["y"].F, p["size"].F, name is "Runes" or "Life break" or "SUB-RULER", p["turns"].Bool);
             foreach (var (name, r) in from["rest"].Pairs) _rest[name] = new(r["x"].F + (form == "" && name == "left" ? Aside : 0), r["y"].F, r["step"].F, r["size"].F, r["room"].F);
         }
+        // As wide as a rested ruler, so that it covers nothing beside it.
+        if (form == "" && _piles.TryGetValue("RULER", out var ruler)) _piles["RULER"] = ruler with { X = -6.4f, Size = 1.34f, Turns = true };
         // A rested ruler reaches over to the removed cards.
         if (form == "" && _piles.TryGetValue("Removed", out var out_)) _piles["Removed"] = out_ with { X = out_.X + .09f };
         // The table asks here which zones are piles.

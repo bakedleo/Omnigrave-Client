@@ -304,7 +304,7 @@ public partial class DuelScreen
             {
                 var tilt = Table.Tilt;
                 Button View(string name, float t, bool on) => Ui.Button(name, () => { Table.Home(t); Settings.Save(); Callable.From(Fill).CallDeferred(); }).Do(b => { b.Grow(); if (on) b.AddThemeColorOverride("font_color", Look.Gold2); });
-                col.AddChild(Ui.Row(6, View("Seated", 1, tilt > .99f), View("Default", Tables.Seat.Home, Math.Abs(tilt - Tables.Seat.Home) < .01f), View("Overhead", 0, tilt <= .01f)));
+                col.AddChild(Ui.Row(6, View("Seated", 1, tilt > .99f), View("Arena", Tables.Seat.Scenic, Math.Abs(tilt - Tables.Seat.Scenic) < .01f), View("Default", Tables.Seat.Home, Math.Abs(tilt - Tables.Seat.Home) < .01f), View("Overhead", 0, tilt <= .01f)));
             }
             var zoom = Ui.Text($"{Mathf.RoundToInt(Table.Zoom * 100)}%", null, 12, 600).Do(l => { l.HorizontalAlignment = HorizontalAlignment.Center; l.Grow(); });
             col.AddChild(Ui.Row(6, Ui.IconButton("min", "Zoom Out", () => Table.ZoomBy(.89f)), zoom, Ui.IconButton("plus", "Zoom In", () => Table.ZoomBy(1.12f)), Ui.IconButton("undo", "Reset Camera", () => { Table.Home(); Callable.From(Fill).CallDeferred(); })));

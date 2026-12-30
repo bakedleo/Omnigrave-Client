@@ -139,13 +139,16 @@ public partial class DuelScreen
         _foot = Ui.Col(0);
         _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
         Edges(0);
-        // The question's room is always the same, or the table would change its size with every question. A longer one rises over the phases.
+        // The question's room is always the same, or the table would change its size with every question. A longer one takes the phases up with it.
         var room = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(0, Rules.AskRoom) };
-        room.AddChild(_question);
         _question.CustomMinimumSize = new(0, Rules.AskRoom);
-        _question.SetAnchorsPreset(LayoutPreset.BottomWide);
-        _question.GrowVertical = GrowDirection.Begin;
-        AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], _foot, room));
+        var (foot, below) = (_foot, Ui.Col(0, _foot, _question));
+        void Room() => room.CustomMinimumSize = new(0, Rules.AskRoom + foot.GetCombinedMinimumSize().Y);
+        foot.MinimumSizeChanged += Room;
+        room.AddChild(below);
+        below.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
+        below.GrowVertical = GrowDirection.Begin;
+        AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], room));
     }
 
     // Held sideways: the table fills the height, a narrow rail has both players, the phases and the question.
@@ -174,7 +177,7 @@ public partial class DuelScreen
         var r = _field.GetGlobalRect();
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
-        Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * Rules.PlateWide(r.Size.X) - 160) / r.Size.Y * .92f) : r.Size.X / r.Size.Y * .97f;
+        Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * (Math.Max(Rules.PlateWide(r.Size.X), QuestionWide) + 20)) / r.Size.Y) : r.Size.X / r.Size.Y * .97f;
         Table.HandScale = Form == "tall" ? Kept || App.Clear.Size.X >= 600 ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
@@ -328,7 +331,7 @@ public partial class DuelScreen
             col.AddChild(say);
             if (writes) { say.Ready += () => { say.GrabFocus(); say.CaretColumn = _saying.Length; }; }
         }
-        else if (Rules.Busy) hide = true;
+        else if (Rules.Busy && _form is not ("tall" or "low")) hide = true;
         else col.AddChild(Said("Waiting").Do(l => l.Modulate = new(1, 1, 1, .75f)));
         var phone = _form is "tall" or "low";
         if (phone && !Watching && Over is null && Rules.Passing(true) is { } pass) { col.AddChild(pass); hide = false; }
@@ -481,14 +484,14 @@ public partial class DuelScreen
         if (steps.Count > 0)
         {
             var row = Ui.Row(0);
-            if (_form != "low") row.AddChild(Ui.Pad(Ui.Text($"T{Rules.Turn}", Look.Text, 11, 700), 8, 0, 6, 0));
+            row.AddChild(Ui.Pad(Ui.Text($"T{Rules.Turn}", Look.Text, 11, 700), _form == "low" ? 5 : 8, 0, _form == "low" ? 3 : 6, 0));
             List<(Button Button, Control Inside)> names = [];
             foreach (var p in steps)
             {
                 var ink = p.On ? Look.Gold2 : p.Go is not null ? Look.Text : Look.Dim;
                 var b = new Button { ThemeTypeVariation = "Item", CustomMinimumSize = new(0, low ? 38 : 54), Disabled = p.Go is null, TooltipText = "" }.Grow();
                 b.MouseDefaultCursorShape = p.Go is null ? CursorShape.Arrow : CursorShape.PointingHand;
-                var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, low ? 12 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
+                var inside = Ui.Col(4, low ? null : Ui.Icon(p.Icon, 16, ink), Ui.Text(p.Name, ink, _form == "tall" ? 12 : _form == "low" ? 11 : 10, 700).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
                 inside.Alignment = BoxContainer.AlignmentMode.Center;
                 Ui.Quiet(inside);
                 b.AddChild(inside.Fill());
@@ -501,10 +504,10 @@ public partial class DuelScreen
             // Room for the whole name: a long one takes it from the short ones. Too long together, they all give some.
             row.Ready += () =>
             {
-                float room = _form switch { "low" => 211, "tall" => App.It.Size.X - 32, _ => RailWide - 42 }, all = names.Sum(n => n.Inside.GetCombinedMinimumSize().X), air = Math.Clamp((room - all) / names.Count, 0, 8);
+                float room = _form switch { "low" => 211 - row.GetChild<Control>(0).GetCombinedMinimumSize().X, "tall" => App.It.Size.X - 32, _ => RailWide - 10 - row.GetChild<Control>(0).GetCombinedMinimumSize().X }, all = names.Sum(n => n.Inside.GetCombinedMinimumSize().X), air = Math.Clamp((room - all) / names.Count, 0, 8);
                 foreach (var (b, inside) in names) { b.Tight(1); b.CustomMinimumSize = new(MathF.Floor(inside.GetCombinedMinimumSize().X * Math.Min(1, room / all) + air), b.CustomMinimumSize.Y); }
             };
-            foot.AddChild(Boxed(Side(0, 1, 0, 0), row));
+            foot.AddChild(Boxed(Side(0, 1, 0, 0), low ? row : Ui.Pad(row, 0, 0, 8, 0)));
         }
         if (!low && !Watching)
         {

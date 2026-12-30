@@ -76,7 +76,7 @@ public static class FowPieces
             Pile("Stone deck", s.StoneDeck, null, own && b.StonesLeft is not null);
             Pile("Grave", s.Grave.Count, s.Grave.LastOrDefault(), s.Grave.Count > 0);
             Pile("Deck", s.Deck, s.DeckTop, own && b.DeckLeft is not null);
-            if (s.Removed.Count > 0) Pile("Removed", s.Removed.Count, s.Removed[^1], true);
+            Pile("Removed", s.Removed.Count, s.Removed.LastOrDefault(), s.Removed.Count > 0);
             if (s.Runes > 0) Pile("Runes", s.Runes, s.RuneCards.FirstOrDefault(c => s.RunesUp.Contains(c.Key)), s.RuneCards.Count > 0);
             if (s.LifeBreak > 0) Pile("Life break", s.LifeBreak);
             // Cards in standby lie over one another, so the nearest carries one label for them all.

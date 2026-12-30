@@ -14,7 +14,7 @@ public partial class ArenaView : Node3D
     public double Time { get; private set; }
     public Godot.Environment Air { get; private set; } = null!;
     /// <summary>Colours of what is drawn on the table.</summary>
-    public Color Line, Soft, Accent, Number;
+    public Color Line, Soft, Accent, Number, Lit;
     Node3D _scenery = null!;
     Place? _place;
 
@@ -69,6 +69,8 @@ public partial class ArenaView : Node3D
         var ink = Data.Info["ink"];
         Color C(string n, string other) => Color.FromHtml(ink[n].Or(ink[other].Str));
         (Line, Soft, Accent, Number) = (C("line", "line"), C("soft", "line"), C("accent", "line"), C("number", "line"));
+        // A place that may be chosen glows in the accent, or in its own colour where that is too close to the cloth.
+        Lit = C("lit", ink.Has("accent") ? "accent" : "line");
         Air = new Godot.Environment { BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Lin(Data.Info["background"]), AmbientLightSource = Godot.Environment.AmbientSource.Disabled, ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled, TonemapMode = Godot.Environment.ToneMapper.Linear };
         AddChild(new WorldEnvironment { Environment = Air });
         await Scenery();

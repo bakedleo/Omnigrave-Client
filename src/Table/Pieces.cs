@@ -28,6 +28,8 @@ public sealed record Piece(string Key, string Zone, int Side)
     public string Title { get; init; } = "";
     /// <summary>The end of the words, in red: a stat that damage has lowered.</summary>
     public string Hurt { get; init; } = "";
+    /// <summary>Armor: a number on a small shield after the words.</summary>
+    public int Guard { get; init; }
     /// <summary>The words name its place and are cut into the table, as those of a pile are.</summary>
     public bool Engraved { get; init; }
     /// <summary>A pile's cards. It gets as high as that.</summary>

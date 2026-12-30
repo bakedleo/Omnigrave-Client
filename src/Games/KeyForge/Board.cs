@@ -52,8 +52,8 @@ sealed class TableCard
         if (Enraged) yield return "◮";
         foreach (var (name, n) in Collected) yield return $"{n}{char.ToUpperInvariant(name[0])}";
     }
-    /// <summary>Power / what damage has left of it, + armor left this turn.</summary>
-    public string Stats => Power is not { } p || Type != "" && !Creature ? "" : $"{p} / {Math.Max(0, p - Damage)}{(Armor > 0 ? $"+{Armor}" : "")}";
+    /// <summary>Power / what damage has left of it. The armor left this turn has a sign of its own.</summary>
+    public string Stats => Power is not { } p || Type != "" && !Creature ? "" : $"{p} / {Math.Max(0, p - Damage)}";
 }
 
 sealed class Side

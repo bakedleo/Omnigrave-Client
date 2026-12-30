@@ -289,7 +289,7 @@ static class Devtools
                     var pauses = $"made {Mb(GC.GetTotalAllocatedBytes())}, {GC.CollectionCount(0)} rounds, {GC.CollectionCount(2)} full, {GC.GetTotalPauseDuration().TotalMilliseconds:0} ms stopped, last {GC.GetGCMemoryInfo().PauseDurations[0].TotalMilliseconds:0.0}"; var whole = Device.Memory(); var net = GC.GetGCMemoryInfo().TotalCommittedBytes;
                     GD.Print($"stat {string.Join(' ', w.Skip(1))}: {Mb(whole)} MB, engine {Mb(OS.GetStaticMemoryUsage())}, .NET {Mb(net)} / {Mb(GC.GetTotalMemory(true))} ({pauses}), textures {Mb(Of(RenderingServer.RenderingInfo.TextureMemUsed))}, buffers {Mb(Of(RenderingServer.RenderingInfo.BufferMemUsed))}, held {Mb(Of(RenderingServer.RenderingInfo.VideoMemUsed))}, nodes {(int)Performance.GetMonitor(Performance.Monitor.ObjectNodeCount)}, orphans {(int)Performance.GetMonitor(Performance.Monitor.ObjectOrphanNodeCount)}, objects {(int)Performance.GetMonitor(Performance.Monitor.ObjectCount)}");
                     break;
-                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); break; // set quality 0
+                case "set": if (!Settings.Put(w[1], w[2])) GD.PrintErr($"no setting {w[1]}"); else if (w[1] is "theme" or "textSize") app.Rebuild(); else if (w[1] == "tilt") foreach (var t in app.FindChildren("*", "", true, false).OfType<Tables.TableView>()) t.Tilt = N(2); break; // set quality 0
                 case "fps": // fps SECONDS: draws and tells the speed and the memory
                     await Draw(1);
                     Engine.MaxFps = 0;

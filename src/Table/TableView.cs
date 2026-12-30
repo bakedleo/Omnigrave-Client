@@ -78,7 +78,7 @@ public partial class TableView : Node3D
     {
         _frameLook.SetShaderParameter("soft", Arena.Soft.A(.62f));
         _frameLook.SetShaderParameter("ink", Arena.Line);
-        _frameLook.SetShaderParameter("lit", Arena.Accent);
+        _frameLook.SetShaderParameter("lit", Arena.Lit);
     }
 
     /// <summary>A phone's form of the table for this shape of the window, or none.</summary>
@@ -239,6 +239,7 @@ public partial class TableView : Node3D
         Names(next);
         // Numbers keep off everything else that is written in their line.
         foreach (var c in _cards.Values) c.Fit = 1;
+        Letter();
         var said = _cards.Values.Where(c => c.Piece.Zone != "hand").SelectMany(c => c.Said.Take(1).Select(w => ((CardNode? Card, Vector3 At, bool Number))(c, w, c.Piece.Title.Contains(" / ")))).Concat(_names.Where(l => l.Visible).Select(l => ((CardNode? Card, Vector3 At, bool Number))(null, Said(l), false))).ToList();
         foreach (var n in said.Where(n => n.Number))
             // A number gives way to a name all by itself, two numbers share the room.
@@ -357,8 +358,7 @@ public partial class TableView : Node3D
     // ---- names, places, pictures on the cloth ----
     internal Label3D Words(CardNode c, bool pile, float tall = .185f)
     {
-        // Words beside a single card stay smaller than those of the piles.
-        var l = Ink3D(c.Piece.Engraved ? .115f : pile ? .135f : tall, pile);
+        var l = Ink3D(c.Piece.Engraved || pile ? Pen : tall, pile);
         c.AddChild(l);
         return l;
     }
@@ -377,27 +377,53 @@ public partial class TableView : Node3D
     /// <summary>The room a zone's name takes: its middle and half its width.</summary>
     static Vector3 Said(Label3D l) => new(l.Position.X, l.Position.Y, l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize * l.Scale.X / 2);
 
+    /// <summary>How tall the names of all places are, and how much larger a small screen needs them.</summary>
+    const float Pen = .122f;
+    float Penned => Eye.Box is { } box ? Math.Clamp(7 / (Eye.Open.Size.X * GetViewport().GetVisibleRect().Size.X / (2 * box.X)) / Pen, 1, 1.4f) : 1;
+
+    /// <summary>The nearest place across the table where words of this half width show whole on a phone.</summary>
+    internal float Inside(float x, float half) => Eye.Box is { } box && box.X - half - .06f is > 0 and var most ? Math.Clamp(x, -most, most) : x;
+
+    /// <summary>One size for every name: where two stand too close, or one runs into the next place, all are a little smaller.</summary>
+    void Letter()
+    {
+        var cards = _cards.Values.Where(c => c.Cut && c.Piece.Title != "").ToList();
+        foreach (var c in cards) c.Fit = Penned;
+        var names = _names.Where(l => l.Visible).ToList();
+        var all = cards.SelectMany(c => c.Said.Take(1)).Concat(names.Select(Said)).ToList();
+        float fit = 1;
+        for (var i = 0; i < all.Count; i++)
+        {
+            for (var j = i + 1; j < all.Count; j++)
+                if (Math.Abs(all[i].Y - all[j].Y) < .16f) fit = Math.Min(fit, (Math.Abs(all[i].X - all[j].X) - .14f) / (all[i].Z + all[j].Z + .001f));
+            foreach (var s in Layout.Slots)
+                if (!s.Row && Math.Abs(s.Y - all[i].Y) < s.H / 2 + .02f && Math.Abs(s.X - all[i].X) > s.W / 2) fit = Math.Min(fit, (Math.Abs(s.X - all[i].X) - s.W / 2 - .07f) / (all[i].Z + .001f));
+        }
+        fit = Math.Clamp(fit, .7f, 1);
+        if (fit == 1) return;
+        foreach (var c in cards) c.Fit *= fit;
+        foreach (var l in names) l.Scale *= fit;
+    }
+
     void Names(Laid next)
     {
         var words = Labels ? next.Names : [];
-        while (_names.Count < words.Count) { var l = Ink3D(.132f, true); l.Modulate = Arena.Number.A(.8f); AddChild(l); _names.Add(l); }
+        while (_names.Count < words.Count) { var l = Ink3D(Pen, true); l.Modulate = Arena.Number.A(.8f); AddChild(l); _names.Add(l); }
         for (var i = 0; i < _names.Count; i++)
         {
             var l = _names[i];
             l.Visible = i < words.Count && Spot(words[i]) is not null;
             if (!l.Visible) continue;
             l.Text = words[i].Text;
-            // Longer than its place is wide: smaller, so that it keeps off its neighbour.
-            var place = Layout.Slots.FirstOrDefault(s => s.Zone == words[i].Zone && !s.Row);
-            var wide = l.Font.GetStringSize(l.Text.ToUpperInvariant(), fontSize: l.FontSize).X * l.PixelSize;
-            l.Scale = Vector3.One * (place is null || wide <= 0 ? 1 : Math.Min(1, (place.W + .08f) / wide));
+            l.Scale = Vector3.One * Penned;
             l.Position = Spot(words[i])!.Value;
+            l.Position = l.Position with { X = Inside(l.Position.X, Said(l).Z) };
         }
         Vector3? Spot(ZoneName n)
         {
             var s = Layout.Slots.FirstOrDefault(s => s.Zone == n.Zone && (s.Row ? s.Side == n.Side : s.Index == n.Index && (s.Side == n.Side || s.Side == 0)));
             if (s is null) return null;
-            if (s.Row) return new(s.X + n.Side * (n.Text.Length * .068f + .12f - s.W / 2), s.Y + n.Side * (s.H / 2 - .17f), .004f);
+            if (s.Row) return new(s.X + n.Side * (n.Text.Length * .062f * Penned + .12f - s.W / 2), s.Y + n.Side * (s.H / 2 - .17f), .004f);
             return new(s.X, s.Y + (s.Above ? n.Side : -n.Side) * (s.H / 2 + .16f), .004f);
         }
     }

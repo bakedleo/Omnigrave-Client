@@ -42,7 +42,7 @@ sealed class OnTable
                 for (var i = 0; i < row.Count; i++)
                 {
                     var c = row[i];
-                    Put(c, Make(c, zone) with { Slot = i, Turned = c.Exhausted, Title = !numbers ? "" : c.Damage > 0 && c.Stats.Split(" / ") is [var full, _] ? full + " / " : c.Stats, Hurt = numbers && c.Damage > 0 && c.Stats.Split(" / ") is [_, var rest] ? rest : "", Marks = [.. c.States(), .. c.Collected.Select(x => $"{x.Count} {Names.Capital(x.Name)}")] });
+                    Put(c, Make(c, zone) with { Slot = i, Turned = c.Exhausted, Guard = numbers && c.Stats != "" ? Math.Max(0, c.Armor ?? 0) : 0, Title = !numbers ? "" : c.Damage > 0 && c.Stats.Split(" / ") is [var full, _] ? full + " / " : c.Stats, Hurt = numbers && c.Damage > 0 && c.Stats.Split(" / ") is [_, var rest] ? rest : "", Marks = [.. c.States(), .. c.Collected.Select(x => $"{x.Count} {Names.Capital(x.Name)}")] });
                     var whole = cards.Find(c.Id)?.Gigantic == true;
                     foreach (var on in c.Under.Where(u => !(whole && c.Half(u))).Concat(c.Upgrades)) Put(on, Make(on, zone) with { Slot = i, Turned = c.Exhausted, Host = c.Key });
                 }

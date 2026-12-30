@@ -7,6 +7,8 @@ public partial class Seat : Camera3D
 {
     /// <summary>The tilt a duel starts with.</summary>
     public const float Home = .62f;
+    /// <summary>Lower, for more of the room behind the table while every zone still shows whole.</summary>
+    public const float Scenic = .9f;
     const float Near_ = .65f;
     /// <summary>From the usual seat and from above, the eye is over the room's beams or in them: what hangs higher than this over the table is not drawn.</summary>
     const float Ceiling = 14;

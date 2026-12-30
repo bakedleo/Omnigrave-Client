@@ -30,12 +30,26 @@ public static class FowPanels
         return b.Grow();
     }
 
+    /// <summary>The buttons out of their flow, each as wide as its words, to stand in one line beside others.</summary>
+    static List<Control> Loosened(Control from)
+    {
+        var all = from.GetChildren().OfType<Control>().ToList();
+        foreach (var c in all)
+        {
+            from.RemoveChild(c);
+            c.SizeFlagsHorizontal = Control.SizeFlags.Fill;
+            if (c is Button { Text: not "" } b) { b.AutowrapMode = TextServer.AutowrapMode.Off; b.CustomMinimumSize = new(0, b.CustomMinimumSize.Y); }
+        }
+        return all;
+    }
+
     /// <summary>The open question: what it asks, what is paid, and its buttons.</summary>
     /// <param name="endTurn">Asks first when the player wants that.</param>
-    public static List<Control> Question(FowDuel d, Action<FowOption> endTurn, bool phone = false)
+    public static List<Control> Question(FowDuel d, Action<FowOption> endTurn, bool phone = false, bool tall = false)
     {
         List<Control> all = [];
         if (d.Board is not { } b || !d.Asked && d.Pay is null) return all;
+        var said = false;
         var quiet = d.Goes == FowDuel.Auto.Quiet;
         if (d.Pay is { } pay)
         {
@@ -46,7 +60,9 @@ public static class FowPanels
         {
             var title = d.Title;
             var line = title.Contains('{') ? (Control)FowSymbols.Text(title, 15, Look.Gold, 700) : Ui.Title(title, 15, Look.Gold).Do(l => { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.Grow(); });
-            all.Add(d.Many ? Ui.Row(8, line, Ui.Text($"{d.Picks.Count} / {d.Max}", null, 14, 700)) : line);
+            // Upright the buttons say it already, and there is little room.
+            said = tall && d.MyMain && !d.Many && b.Chase.Count == 0 && d.Loose.Any();
+            if (said) line.Free(); else all.Add(d.Many ? Ui.Row(8, line, Ui.Text($"{d.Picks.Count} / {d.Max}", null, 14, 700)) : line);
             var fighter = d.At.Phase == "battle" && b.Chase.Count == 0 && d.Kind == "main" ? b.Field.Find(c => c.Key == (b.Battle?.Attacker ?? d.AttackWith)) : null;
             if (b.Asking is { } asking) all.Add(Ui.Text(asking.Name, Look.Muted, 12, 500, true));
             else if (fighter is not null) all.Add(Ui.Text(fighter.Name + (b.Battle is { Blocker: null, Attacked: ['p', ..] } ? " · Direct Attack" : ""), Look.Muted, 12, 500, true));
@@ -66,7 +82,21 @@ public static class FowPanels
         foreach (var o in d.Loose) buttons.AddChild(Worded(d.NameOf(o), () => { if (d.MyMain && o.Kind == "pass") endTurn(o); else d.Choose(o); }, o.Kind == "pass" && skip is null && !(phone && d.Shortcut is not null) || d.Picks.Contains(o.Id)));
         if (d.CanDecline) buttons.AddChild(Worded("Decline", d.Decline));
         if (d.Many) buttons.AddChild(Worded(d.Title == "Mulligan" ? d.Picks.Count > 0 ? "Mulligan" : "Keep" : "OK", d.Confirm, true).Do(x => x.Disabled = d.Picks.Count < d.Min));
-        if (buttons.GetChildCount() > 0) all.Add(buttons); else buttons.Free();
+        if (buttons.GetChildCount() == 0) buttons.Free();
+        // Upright they stand beside the cost.
+        else if (tall && d.Pay is not null && all.Count > 0)
+        {
+            var words = Ui.Col(6, [.. all]).Grow();
+            buttons.SizeFlagsHorizontal = Control.SizeFlags.Fill; buttons.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
+            return [Ui.Row(10, words, Ui.Row(6, [.. Loosened(buttons)]).Do(r => { r.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd; buttons.Free(); }))];
+        }
+        // Room for the passing below it, without the own life going under.
+        else if (tall && !said && !d.Many && all.Count == 1 && buttons.GetChildCount() <= 2)
+        {
+            buttons.SizeFlagsHorizontal = Control.SizeFlags.Fill; all[0].SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
+            return [Ui.Row(10, all[0].Grow(), Ui.Row(6, [.. Loosened(buttons)]).Do(_ => buttons.Free()))];
+        }
+        else all.Add(buttons);
         return all;
     }
 

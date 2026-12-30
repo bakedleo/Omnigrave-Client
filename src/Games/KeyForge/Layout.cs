@@ -5,7 +5,16 @@ static class Layout
 {
     static readonly Dictionary<(string, int, int), J> Made = [];
 
-    public static async Task<J> Load() => await Content.Json(Catalog.Game, "client/skin.json");
+    public static async Task<J> Load() => Clear(await Content.Json(Catalog.Game, "client/skin.json"));
+
+    /// <summary>On an upright phone the hand would cover the names under the lowest piles: there they stand over them.</summary>
+    static J Clear(J skin)
+    {
+        if (skin["touch"]["tall"] is not { None: false } tall) return skin;
+        var zones = tall["zones"];
+        (string, object)[] up = [.. new[] { "deck", "discard", "purged", "archives" }.Where(zones.Has).Select(id => (id, (object)Copy(zones[id], ("above", true))))];
+        return J.Of(Copy(skin, ("touch", Copy(skin["touch"], ("tall", Copy(tall, ("zones", Copy(zones, up))))))));
+    }
 
     public static J For(J skin, Board b)
     {
