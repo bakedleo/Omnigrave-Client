@@ -10,6 +10,9 @@ static class Backstage
 {
     static readonly HashSet<ulong> Seen = [];
     static bool _table;
+    /// <summary>An arena is being drawn for the first time.</summary>
+    public static bool Busy => _busy > 0;
+    static int _busy;
 
     public static async Task Rehearse(ArenaView v)
     {
@@ -20,20 +23,32 @@ static class Backstage
         // So far up that the whole room lies before it.
         stage.AddChild(new Camera3D { Projection = Camera3D.ProjectionType.Orthogonal, Size = 900, Near = 1, Far = 4000, Position = new(0, 1500, 0), RotationDegrees = new(-90, 0, 0), Current = true });
         var things = Things(v).Where(t => t.Visible).OrderBy(t => Look(t)?.GetInstanceId() ?? 0).ToList();
+        var drawn = things.ToDictionary(t => t, Look);
         foreach (var t in things) t.Visible = false;
+        // The device begins on the drawing programs of everything that has a shape, seen or not: so each gets its shape back with its turn.
+        Dictionary<GeometryInstance3D, Resource> shapes = [];
+        foreach (var t in things)
+            if (t is MeshInstance3D { Mesh: { } m } i) { shapes[t] = m; i.Mesh = null; }
+            else if (t is MultiMeshInstance3D { Multimesh: { } all } many) { shapes[t] = all; many.Multimesh = null; }
+        void Enter(GeometryInstance3D t)
+        {
+            if (!shapes.Remove(t, out var shape)) return;
+            if (t is MeshInstance3D i) i.Mesh = (Mesh)shape; else ((MultiMeshInstance3D)t).Multimesh = (MultiMesh)shape;
+        }
         v.ProcessMode = Node.ProcessModeEnum.Disabled;
         v.Unseen = true;
         stage.AddChild(v);
         app.AddChild(stage);
+        _busy++;
         try
         {
             var (room, began) = (0, Engine.GetProcessFrames());
-            Stages.Tell("arena", $"{things.Count} parts, {things.Select(Look).Distinct().Count()} looks");
+            Stages.Tell("arena", $"{things.Count} parts, {drawn.Values.Distinct().Count()} looks");
             // As many at once as the device takes without a slower frame.
             var (many, looks, first, quick, at) = (6, 1, 0, double.MaxValue, System.Diagnostics.Stopwatch.GetTimestamp());
             foreach (var t in things)
             {
-                var news = Look(t) is { } look && Seen.Add(look.GetInstanceId());
+                var news = drawn[t] is { } look && Seen.Add(look.GetInstanceId());
                 if (news) first++;
                 if (first > looks || ++room > many)
                 {
@@ -44,6 +59,7 @@ static class Backstage
                     (many, looks) = took < quick * 1.5 + 4 ? (Math.Min(many * 2, 48), Math.Min(looks + 1, 4)) : (6, 1);
                     (room, first) = (1, news ? 1 : 0);
                 }
+                Enter(t);
                 t.Visible = true;
             }
             if (!_table)
@@ -56,10 +72,11 @@ static class Backstage
         }
         finally
         {
+            _busy--;
             if (GodotObject.IsInstanceValid(v))
             {
                 stage.RemoveChild(v);
-                foreach (var t in things) t.Visible = true;
+                foreach (var t in things) { Enter(t); t.Visible = true; }
                 v.ProcessMode = Node.ProcessModeEnum.Inherit;
                 v.Unseen = false;
             }

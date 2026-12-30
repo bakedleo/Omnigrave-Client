@@ -14,9 +14,13 @@ public sealed partial class Astral
         await Task.WhenAll(_late.Select(async x =>
         {
             var picture = await Task.Run(x.Read);
-            if (!GodotObject.IsInstanceValid(x.Node)) return;
-            ((ShaderMaterial)x.Node.MaterialOverride).SetShaderParameter(x.Name, picture);
-            x.Node.Visible = true;
+            // The arena may be made beside the game; what is seen changes only within it.
+            Callable.From(() =>
+            {
+                if (!GodotObject.IsInstanceValid(x.Node)) return;
+                ((ShaderMaterial)x.Node.MaterialOverride).SetShaderParameter(x.Name, picture);
+                x.Node.Visible = true;
+            }).CallDeferred();
         }));
         _late.Clear();
     }

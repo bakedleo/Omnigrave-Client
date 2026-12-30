@@ -98,7 +98,9 @@ public partial class ArenaView : Node3D
         Air.GlowEnabled = q == 3;
         if (q == 3) { Air.GlowIntensity = .5f; Air.GlowStrength = .9f; Air.GlowHdrThreshold = .85f; Air.GlowBlendMode = Godot.Environment.GlowBlendModeEnum.Softlight; }
         _place = Place.Of(Data.Id);
-        _place?.Build(this);
+        // What a place adds is no small thing. Before the arena is seen it is made beside the game, as the rest is.
+        if (_place is { } place) { if (IsInsideTree()) place.Build(this); else { _building++; try { await Task.Run(() => place.Build(this)); } finally { _building--; } } }
+        if (!IsInstanceValid(this) || IsQueuedForDeletion()) return;
         Data.LetGo();
         Breathe(0);
         Spare.Soon();

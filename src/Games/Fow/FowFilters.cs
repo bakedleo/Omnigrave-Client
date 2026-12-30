@@ -46,10 +46,22 @@ public sealed class FowFilters
     static SearchIndex<FowCard>? _index;
     static FowCatalog? _indexed;
 
+    static readonly object Making = new();
+    /// <summary>Takes in the words of all cards. That takes a while, so it is done beside the game as soon as they are read.</summary>
+    public static void Ready(FowCatalog cards)
+    {
+        lock (Making)
+        {
+            if (_indexed == cards) return;
+            _index = new(cards.ByName, c => (c.Name, $"{c.Type} {c.Text} {c.Race} {c.Id}"));
+            _indexed = cards;
+        }
+    }
+
     /// <summary>What the filters let through. One entry for each card, or each printing; the best match first when there are words.</summary>
     public List<FowCard> Find(FowCatalog cards, string sort)
     {
-        if (_indexed != cards) { _index = new(cards.ByName, c => (c.Name, $"{c.Type} {c.Text} {c.Race} {c.Id}")); _indexed = cards; }
+        Ready(cards);
         var hits = _index!.Find(Words);
         IEnumerable<FowCard> found;
         if (Printings || Set != "")

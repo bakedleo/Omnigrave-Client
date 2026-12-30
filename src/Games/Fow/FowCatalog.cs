@@ -53,12 +53,19 @@ public sealed class FowCatalog
         var looks = default(J);
         try { looks = await quality; } catch (ApiError) { }
         J c = await cards, f = await formats, b = await bans, s = await scripted;
-        return await Task.Run(() => new FowCatalog
+        return await Task.Run(() =>
+        {
+            var made = new FowCatalog
         {
             Cards = [.. c["cards"].Select(FowCard.Read)],
             Formats = [.. f["formats"].Select(x => new FowFormat(x["id"].Str, x["name"].Str, x["isDefault"].Bool, List(x["clusters"]), List(x["notClusters"]), List(x["sets"]), x["banLists"].Strings))],
             Scripted = [.. (s.IsList ? s : s["cards"]).Strings], ById = [], _quality = looks
-        }.Sort(b["lists"]));
+        }.Sort(b["lists"]);
+            FowFilters.Ready(made);
+            // The first list anyone sees; what it works out stays.
+            new FowFilters().Find(made, "match");
+            return made;
+        });
     }
     static List<string>? List(J j) => j.IsList ? j.Strings : null;
 
@@ -87,7 +94,10 @@ public sealed class FowCatalog
     static void Add(Dictionary<string, List<FowCard>> to, string key, FowCard c) { if (!to.TryGetValue(key, out var l)) to[key] = l = []; l.Add(c); }
 
     /// <summary>The printing that stands for a card: the clearly best picture, then the newest. Promotional doubles only when there is nothing else.</summary>
-    public FowCard NewestOf(List<FowCard> printings)
+    public FowCard NewestOf(List<FowCard> printings) => _newest.GetOrAdd(printings, Best);
+    /// <summary>Asked for thousands of cards with every search.</summary>
+    readonly System.Collections.Concurrent.ConcurrentDictionary<List<FowCard>, FowCard> _newest = new(ReferenceEqualityComparer.Instance);
+    FowCard Best(List<FowCard> printings)
     {
         var faces = printings.Where(c => !c.Back).ToList();
         if (faces.Count == 0) faces = printings;
