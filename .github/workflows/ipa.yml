@@ -3,7 +3,7 @@ name: IPA
 on:
   workflow_dispatch:
   push:
-    branches: ["claude/project-thread-c40f85"]
+    branches: ["claude/project-thread-c40f85", "claude/project-thread-pmbi6s"]
     paths: [".github/build-request"]
 
 permissions: { contents: read }

@@ -365,16 +365,16 @@ public partial class DuelScreen
         {
             var grid = new GridContainer { Columns = 3 };
             if (_form == "tall" && App.It.Size.X >= 600) { grid.Wide(340); grid.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; } else grid.Grow();
-            grid.AddThemeConstantOverride("h_separation", 12); grid.AddThemeConstantOverride("v_separation", 3);
+            grid.AddThemeConstantOverride("h_separation", narrow ? 7 : 12); grid.AddThemeConstantOverride("v_separation", 3);
             static Label Right(Label l) { l.HorizontalAlignment = HorizontalAlignment.Right; l.SizeFlagsHorizontal = SizeFlags.Fill; return l; }
             var played = TimeSpan.FromSeconds(over["stats"]["seconds"].Num);
             var time = played.TotalSeconds < 1 ? "" : " · " + played.ToString(played.TotalHours >= 1 ? @"h\:mm\:ss" : @"m\:ss");
-            grid.With(Ui.Text($"Turn {over["stats"]["turns"].Int}{time}", Look.Muted, 12).Do(l => l.Grow()), Right(Ui.Text(Watching ? SeatName(Me) : "You", Look.Gold, 12, 600)), Right(Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Gold, 12, 600)));
+            grid.With(Ui.Text($"Turn {over["stats"]["turns"].Int}{time}", Look.Muted, 12).Do(l => l.Grow()), Right(Ui.Text(Watching ? SeatName(Me) : "You", Look.Gold, 12, 600)), Right(Ui.Text(Watching ? SeatName(1 - Me) : "Opponent", Look.Gold, narrow ? 11 : 12, 600)));
             foreach (var s in stats)
             {
                 var (mine, theirs) = (s["seats"][Me].Int, s["seats"][1 - Me].Int);
                 Label Count(int n, int other) => Right(Ui.Text(n.ToString("N0"), n > other ? Look.Gold2 : null, 12, n > other ? 700 : 500));
-                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, 12), Count(mine, theirs), Count(theirs, mine));
+                grid.With(Ui.Text(TitleCase(s["label"].Str), Look.Muted, narrow ? 11 : 12).Do(l => { if (!narrow) return; l.Grow(); l.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis; }), Count(mine, theirs), Count(theirs, mine));
             }
             col.AddChild(grid);
         }
@@ -542,6 +542,8 @@ public partial class DuelScreen
     {
         var row = Ui.Row(4);
         if (active is not null) return row.With(Ui.Text(active, Look.Gold2, 12, 600, true), Ui.Button(stop, end, size: Step.Small));
+        // Large letters need the whole width for the points.
+        slim |= Look.Px(100) > 108;
         var words = Ui.Text("Pass Until", Look.Muted, 11, 500);
         if (!slim) row.AddChild(words.Do(l => l.Grow()));
         row.AddThemeConstantOverride("separation", 5);

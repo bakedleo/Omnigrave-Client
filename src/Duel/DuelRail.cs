@@ -24,7 +24,7 @@ public partial class DuelScreen
         Settings.Save();
     }
 
-    private protected virtual float RailUsual(float w) => Rules?.RailWide(w) ?? Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324);
+    private protected virtual float RailUsual(float w) => (Rules?.RailWide(w) ?? Math.Clamp(w * .165f, App.Touch ? 266 : 238, 324)) * Math.Max(1, Look.Type);
     /// <summary>How wide the rail of a window or tablet stands now. The table stays wide enough for the question to lie clear of the piles.</summary>
     public float RailWide
     {
