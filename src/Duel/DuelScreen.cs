@@ -343,6 +343,7 @@ public partial class DuelScreen : Screen
     {
         if (_prompt is not { } p || !p.Options.Contains(o)) return;
         Focus = null;
+        Rules?.Chosen(o);
         if (p.Many && o.Target != "")
         {
             if (!Picks.Remove(o.Id) && Picks.Count < p.Max) Picks.Add(o.Id);

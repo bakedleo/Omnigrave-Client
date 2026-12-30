@@ -59,7 +59,7 @@ public partial class DuelScreen
         return scroll;
     }
 
-    Control ChoiceCard(string image, Func<Control>? face, string name, string place, float tall, int number, bool on, bool ready, Action press, Action? look)
+    Control ChoiceCard(string image, Func<Control>? face, string name, string place, float tall, string badge, bool on, bool ready, Action press, Action? look)
     {
         var art = face?.Invoke() ?? (image == "" ? Boxed(LookTheme.Flat(Look.Bg2, Look.Line2), Ui.Lines(name, null, 11, 600).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center)) : new CardArt(image) { Says = name });
         art.CustomMinimumSize = new(tall * .7f, tall);
@@ -69,9 +69,9 @@ public partial class DuelScreen
         b.AddThemeStyleboxOverride("panel", LookTheme.Pad(new StyleBoxFlat { BgColor = on ? Look.Pn2 : Colors.Transparent, BorderColor = on ? Look.Gold : ready ? Look.Gold.A(.55f) : Colors.Transparent, BorderWidthLeft = 2, BorderWidthRight = 2, BorderWidthTop = 2, BorderWidthBottom = 2 }, 4));
         Ui.Quiet(col);
         b.AddChild(col);
-        if (number > 0)
+        if (badge != "")
         {
-            var n = Boxed(LookTheme.Flat(Look.Gold, Look.Gold), Ui.Text(number.ToString(), Look.OnGold, 11, 800).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
+            var n = Boxed(LookTheme.Flat(Look.Gold, Look.Gold), Ui.Text(badge, Look.OnGold, 11, 800).Do(l => l.HorizontalAlignment = HorizontalAlignment.Center));
             n.CustomMinimumSize = new(20, 20); n.SizeFlagsHorizontal = SizeFlags.ShrinkEnd; n.SizeFlagsVertical = SizeFlags.ShrinkBegin; n.MouseFilter = MouseFilterEnum.Ignore;
             b.AddChild(n);
         }
@@ -108,8 +108,14 @@ public partial class DuelScreen
         if (_form == "low") tall = Math.Min(tall, Math.Max(80, Area().Size.Y * .5f - 72));
         Control body = Cards(cards.Select(c =>
         {
-            var n = Picks.IndexOf(c.Option.Id);
-            return ChoiceCard(c.Image, c.Face, c.Name, c.Place, tall, p.Many && n >= 0 ? n + 1 : 0, n >= 0, false, () => Choose(c.Option), c.Look is null ? null : () => { if (Rules.LookAt(c.Look) is { } l) Show(l); });
+            // Of several copies a press takes the next, and once all are taken gives them back.
+            var copies = c.Copies ?? [c.Option];
+            var taken = copies.Where(o => Picks.Contains(o.Id)).ToList();
+            void Press()
+            {
+                if (taken.Count == 0 || copies.Count > taken.Count && Picks.Count < p.Max) Choose(copies.First(o => !taken.Contains(o))); else foreach (var o in taken) Choose(o);
+            }
+            return ChoiceCard(c.Image, c.Face, c.Name, c.Place, tall, !p.Many || taken.Count == 0 ? "" : taken.Count > 1 ? taken.Count + "×" : (Picks.IndexOf(taken[0].Id) + 1).ToString(), taken.Count > 0, false, Press, c.Look is null ? null : () => { if (Rules.LookAt(c.Look) is { } l) Show(l); });
         }), tall);
         if (more is not null) body = Ui.Col(0, Ui.Pad(more, 12, 10, 12, 0), body.Grow(true));
         var foot = Ui.Row(6, Ui.Space());
@@ -128,7 +134,7 @@ public partial class DuelScreen
     public Control PileWindow(string title, IReadOnlyList<(string Key, string Image, string Name, bool Ready, bool Picked, Func<Control>? Face)> cards, IReadOnlyList<(string Id, string Name)> sorts, string sort, Action<string> resort, Action<string, Vector2> pick, Action<int> look, Control? foot = null)
     {
         var tall = _form is "tall" or "low" ? 118f : 142f;
-        var body = Cards(cards.Select((c, i) => ChoiceCard(c.Image, c.Face, c.Name, "", tall, 0, c.Picked, c.Ready, () => pick(c.Key, GetGlobalMousePosition()), () => look(i))), tall);
+        var body = Cards(cards.Select((c, i) => ChoiceCard(c.Image, c.Face, c.Name, "", tall, "", c.Picked, c.Ready, () => pick(c.Key, GetGlobalMousePosition()), () => look(i))), tall);
         return Floating(title, body, foot, 340, Ui.Text(cards.Count.ToString(), Look.Gold, 13, 700), sorts.Count == 0 ? null : Ui.Select(sorts.Select(s => (s.Id, s.Name)), sort, resort).Do(s => { s.SizeFlagsHorizontal = SizeFlags.Fill; s.CustomMinimumSize = new(104, 28); }),
             Ui.IconButton("x", "Close", () => { Pile = null; Change(); }, Step.Small, "Ghost"));
     }

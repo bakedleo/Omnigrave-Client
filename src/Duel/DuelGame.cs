@@ -23,7 +23,7 @@ public sealed record Phase(string Name, string Icon, bool On, Action? Go = null)
 /// <summary>A line of the duel log. `Seq` is the event it tells of.</summary>
 public sealed record LogLine(long Seq, string Text, bool Turn = false);
 /// <summary>A card in a choice window: its option, picture (or a control of the game's own), name, and where it is.</summary>
-public sealed record Choice(Option Option, string Image, string Name, string Place, Func<Control>? Face = null, string? Look = null);
+public sealed record Choice(Option Option, string Image, string Name, string Place, Func<Control>? Face = null, string? Look = null, IReadOnlyList<Option>? Copies = null);
 /// <summary>A pile that is open in a window.</summary>
 public sealed record OpenPile(int Seat, string Pile);
 
@@ -82,6 +82,8 @@ public abstract class DuelGame
     public virtual void Place(Spot spot) { }
     /// <summary>Where each card of the own hand may go now.</summary>
     public virtual Dictionary<string, List<Spot>>? Drops() => null;
+    /// <summary>The player has just chosen this answer.</summary>
+    public virtual void Chosen(Option o) { }
     /// <summary>How high the questions of this game usually are on a phone held upright.</summary>
     public virtual float AskRoom => 88;
     /// <summary>A hand card was let go on one of them. True: it lies there until the game follows.</summary>
