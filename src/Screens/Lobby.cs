@@ -17,8 +17,8 @@ public partial class Lobby : Screen
     bool _busy, _settings, _built, _seated;
     string _error = "", _botDeck = "", _friend = "";
 
-    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Look_; Play.Online += Line_; FriendsLine.Changed += People; }
-    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Look_; Play.Online -= Line_; FriendsLine.Changed -= People; }
+    public override void _EnterTree() { CoinFlip.Landed += Foot; Rooms.Changed += Saw; Rooms.Stale += Look_; Play.Online += Line_; FriendsLine.Changed += People; }
+    public override void _ExitTree() { CoinFlip.Landed -= Foot; Rooms.Changed -= Saw; Rooms.Stale -= Look_; Play.Online -= Line_; FriendsLine.Changed -= People; }
     public override void _Ready() => Resized += () => { if (_built && Now_ != _shape) Callable.From(() => { this.Clear(); Build(); }).CallDeferred(); };
 
     Shape Now_ => Size.Y < 440 && Size.X >= 600 ? Shape.Low : Size.X <= 850 ? Shape.Tall : Size.X <= 1100 ? Shape.Middle : Shape.Wide;
@@ -289,7 +289,8 @@ public partial class Lobby : Screen
         if (!_seated && FindChild("Versus", true, false) is { } old && old.GetParent() is PanelContainer was) { was.Clear(); var next = Watching(); var inside = next.GetChild(0); next.RemoveChild(inside); was.AddChild(inside); next.Free(); }
         _foot.Clear();
         var (seat, chooser) = (Seat, _room["chooser"]);
-        var winner = chooser.None ? default : _room["seats"].FirstOrDefault(s => s["seat"].Int == chooser.Int);
+        // Not before the coin has said it itself.
+        var winner = chooser.None || CoinFlip.Hides(Id) ? default : _room["seats"].FirstOrDefault(s => s["seat"].Int == chooser.Int);
         var ready = _room["seats"].Count(s => s["ready"].Bool || s["bot"].Bool && BotReady);
         var deck = _decks?.Selected;
         string first, second = "";
@@ -331,6 +332,8 @@ public partial class Lobby : Screen
             ["expectedFormat"] = _room["formatId"].Str, ["expectedGames"] = Rooms.Games(_room), ["lobbyRevision"] = _room["lobbyRevision"].Int
         };
         if (BotReady) { var bot = BotPool[Random.Shared.Next(BotPool.Count)]; body["botDeck"] = bot.Played; body["botDeckName"] = bot.Name; }
+        // Home shows the deck that was played last.
+        Settings.More[_room["gameId"].Str + ".home.deck"] = deck.Id; Settings.Save();
         Act(() => Play.Ask("room.ready", body));
     }
 }

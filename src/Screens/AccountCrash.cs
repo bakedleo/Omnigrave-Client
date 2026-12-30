@@ -57,8 +57,27 @@ static partial class AccountCrash
             Waiting.Enqueue(new Body { ["where"] = "core", ["app"] = had["app"].Str, ["platform"] = had["platform"].Str, ["os"] = had["os"].Str, ["game"] = had["game"].None ? null : had["game"].Str, ["type"] = had["type"].Str, ["message"] = had["message"].Str, ["stack"] = had["stack"].Str });
         }
         Send();
-        if (_asked || Settings.More.ContainsKey("crash")) return;
-        _asked = true;
+        if (_asks) return;
+        _asks = true;
+        Route.Moved += Ask;
+        Ask();
+    }
+
+    static bool _asks;
+    /// <summary>The first time the player is on a game's Home for a moment, with nothing open over it: never over a duel, a lobby or something that is being chosen.</summary>
+    static void Ask()
+    {
+        if (_asked || Settings.More.ContainsKey("crash") || Route.Now is not Home) return;
+        App.It.GetTree().CreateTimer(1.5).Timeout += () =>
+        {
+            if (_asked || Settings.More.ContainsKey("crash") || Route.Now is not Home) return;
+            if (App.Covered || !Session.In) { Ask(); return; }
+            _asked = true;
+            Question();
+        };
+    }
+    static void Question()
+    {
         Action close = () => { };
         close = App.Dialog("Send Crash Reports?", Ui.Pad(Ui.Col(14, Ui.Lines("No decks, chat or personal details."),
             Ui.Row(Ui.Space(), Ui.Button("No", () => { On = false; close(); }), Ui.Button("Send", () => { On = true; close(); }, primary: true))), 16, 14, 16, 16), 360);

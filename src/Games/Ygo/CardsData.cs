@@ -130,6 +130,8 @@ public sealed class Catalog
 
     sealed class Half { public Catalog All = null!; public Dictionary<string, uint> pools = []; public Format[] Formats = []; }
 
+    static string Single(string text) => text.Contains("\"\"") ? text.Replace("\"\"", "\"") : text;
+
     static Half Make(J cards, J skills, HashSet<string> speed, HashSet<string> scripted)
     {
         Dictionary<string, string> same = [];
@@ -159,7 +161,8 @@ public sealed class Catalog
             card.Scripted = scripted.Contains(card.Id);
             foreach (var p in c["formats"]) card.Pools |= Pool(p.Str);
             card.Pools = speed.Contains(name) || card.Frame == Frame.Skill ? card.Pools | speedBit : card.Pools & ~speedBit;
-            var text = c["text"].Str;
+            // A few hundred texts came with every quotation mark doubled.
+            var text = Single(c["text"].Str);
             var twin = others.Find(o => o.Length > 0);
             if (twin is not null && Encoding.UTF8.GetByteCount(text) == twin.Length && Encoding.UTF8.GetString(texts.GetBuffer(), twin.From, twin.Length) == text) (card.From, card.Length) = (twin.From, twin.Length);
             else { var bytes = Encoding.UTF8.GetBytes(text); (card.From, card.Length) = ((int)texts.Length, bytes.Length); texts.Write(bytes); }

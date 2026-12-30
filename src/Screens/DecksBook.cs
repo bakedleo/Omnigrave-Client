@@ -45,6 +45,8 @@ public static class DeckBook
 
     /// <summary>A deck, an order or a card back changed, here or on another device. Take the handler away when your control leaves the tree.</summary>
     public static event Action? Changed;
+    /// <summary>The server names a card the game does not have by its number only.</summary>
+    public static bool Missing(string problem) => problem.StartsWith("Unknown card ");
     /// <summary>False until the decks were read once.</summary>
     public static bool Known => _seq >= 0 && _who == Session.Me["id"].Str;
 

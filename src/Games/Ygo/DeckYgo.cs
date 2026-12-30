@@ -266,6 +266,7 @@ partial class DeckPicture : Control
         _over.Draw += () =>
         {
             _mark?.Invoke(_over, Size);
+            if (_card is null) _over.DrawRect(new Rect2(Vector2.Zero, Size).Grow(-.5f), Look.Red2, false, 1);
             if (_card is { Scripted: false }) _over.DrawRect(new(Size.X - 10, 2, 8, 8), Look.Red);
             if (_on || HasFocus(true)) _over.DrawRect(new Rect2(Vector2.Zero, Size).Grow(.5f), HasFocus(true) ? Look.Bright : Look.Gold, false, 2);
         };
@@ -287,7 +288,7 @@ partial class DeckPicture : Control
     public override void _Draw()
     {
         DrawStyleBox(LookTheme.Flat(Look.Pn2, Look.Line), new(Vector2.Zero, Size));
-        if (_card is not { Image: not "" }) DrawMultilineString(Look.Sans(700), new(3, 12), _card?.Name ?? _id, HorizontalAlignment.Center, Size.X - 6, 9, 6, Look.Text);
+        if (_card is not { Image: not "" }) DrawMultilineString(Look.Sans(700), new(3, 12), _card?.Name ?? "Not Found", HorizontalAlignment.Center, Size.X - 6, 9, 6, _card is null ? Look.Red2 : Look.Text);
     }
 
     public override void _GuiInput(InputEvent e)

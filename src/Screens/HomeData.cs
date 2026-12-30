@@ -40,7 +40,7 @@ public sealed class DuelWeek
         var from = DateTime.Today.AddDays(-6);
         Duels = all.Where(r => r.At >= from).ToList();
         All = new(Duels); Bots = new(Duels.Where(r => r.Bot)); Players = new(Duels.Where(r => !r.Bot)); First = new(Duels.Where(r => r.First)); Second = new(Duels.Where(r => !r.First));
-        Best = Duels.GroupBy(r => r.Deck).Select(g => (g.Key, T: new Tally(g))).OrderByDescending(x => x.T.Wins).ThenBy(x => x.T.Losses).Select(x => x.Key).FirstOrDefault();
+        Best = Duels.GroupBy(r => r.Deck).Select(g => (g.Key, T: new Tally(g))).Where(x => x.T.Wins > 0).OrderByDescending(x => x.T.Wins).ThenBy(x => x.T.Losses).Select(x => x.Key).FirstOrDefault();
         if (Duels.Count > 0) Minutes = Math.Max(1, (int)Math.Round(Duels.Average(r => r.Seconds) / 60));
         for (var i = 0; i < 7; i++)
         {

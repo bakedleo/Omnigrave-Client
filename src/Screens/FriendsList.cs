@@ -28,7 +28,7 @@ public partial class FriendsList : PanelContainer
         _hidden = Ui.Button("Hidden", () => { Friends.Close(); Route.Go("/account/privacy"); }, "hide", size: Step.Small).Do(b => b.TooltipText = "Friends See You as Offline");
         _name = Ui.Input("Username");
         _name.TextSubmitted += _ => Ask();
-        _add = Ui.Pad(Ui.Row(8, _name, Ui.Button("Ask", Ask, primary: true)), 12, 8);
+        _add = Ui.Pad(Ui.Row(8, _name, Ui.Button("Send", Ask, primary: true)), 12, 8);
         _add.Visible = false;
         _list = Ui.Col(0);
         var bar = new PanelContainer { CustomMinimumSize = new(0, 46) };
@@ -43,7 +43,7 @@ public partial class FriendsList : PanelContainer
     void Ask()
     {
         var name = _name.Text.Trim();
-        if (name != "") App.Try(async () => { await FriendsLine.Friendship("ask", name); App.Say("Asked " + name); if (!IsInstanceValid(this)) return; _name.Text = ""; _add.Visible = false; });
+        if (name != "") App.Try(async () => { await FriendsLine.Friendship("ask", name); App.Say("Request Sent to " + name); if (!IsInstanceValid(this)) return; _name.Text = ""; _add.Visible = false; });
     }
 
     static void Act(string what, string name) => App.Try(() => FriendsLine.Friendship(what, name));
@@ -72,7 +72,7 @@ public partial class FriendsList : PanelContainer
             if (f.Unread > 0) chat.TooltipText = "Chat with " + f.Name;
             Row(Rooms.Face(f.Name, 36, f.Picture), f.Name, Ui.Row(6, new Dot { Color = dot }, Ui.Text(words, Look.Muted, 12, 500, true)), () => { Friends.Close(); Route.Go("/profile/" + Api.Part(f.Name)); }, invite, chat);
         }
-        foreach (var name in FriendsLine.Outgoing) Row(Rooms.Face(name, 36), name, Ui.Muted("Asked", 12), null, Ui.Button("Cancel", () => Act("decline", name), size: Step.Small));
+        foreach (var name in FriendsLine.Outgoing) Row(Rooms.Face(name, 36), name, Ui.Muted("Request Sent", 12), null, Ui.Button("Cancel", () => Act("decline", name), size: Step.Small));
         foreach (var name in FriendsLine.Blocked) Row(Rooms.Face(name, 36), name, Ui.Muted("Blocked", 12), null, Ui.Button("Unblock", () => Act("unblock", name), size: Step.Small));
         if (_list.GetChildCount() == 0) _list.AddChild(Ui.Pad(Ui.Muted(FriendsLine.Connected ? "No friends yet" : "Connecting"), 16, 14));
         if (FriendsLine.Open != (_with == "" ? null : _with)) Chat();

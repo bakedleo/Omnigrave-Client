@@ -69,7 +69,7 @@ sealed class LibraryPart : ILibraryPart
             Card();
         }
 
-        void Card() { if (_picked is not null) CardParts.Show(frame.Pane, _picked, _by.Set, only => { frame.CloseCard(); Set(only); }); }
+        void Card() { if (_found.Count == 0) frame.Pane.Show(null); else if (_picked is not null) CardParts.Show(frame.Pane, _picked, _by.Set, only => { frame.CloseCard(); Set(only); }); }
 
         Control More()
         {

@@ -287,7 +287,7 @@ public partial class DuelScreen
             foreach (var l in _lines!)
             {
                 var row = new Line_(l) { Go = () => ToLine(l.Seq) };
-                if (_why.TryGetValue(l.Seq, out var why)) row.Words.AddChild(Why(why, l.Seq));
+                if (_why.TryGetValue(l.Seq, out var why)) row.Ask(at => Why(why, l.Seq, at));
                 _log.AddChild(row);
             }
         }
@@ -301,7 +301,7 @@ public partial class DuelScreen
                 col.Clear();
                 var open = _told.Contains(seq);
                 aside?.Clear();
-                (aside ?? col).AddChild(Ui.Button("Why?", () => { if (!_told.Remove(seq)) _told.Add(seq); Callable.From(Fill).CallDeferred(); }, size: Omnigrave.Step.Small).Do(b => { b.SizeFlagsHorizontal = SizeFlags.ShrinkBegin; if (aside is not null) b.CustomMinimumSize = new(64, 44); b.AddThemeFontSizeOverride("font_size", Look.Px(11)); if (open) b.AddThemeColorOverride("font_color", Look.Gold2); }));
+                (aside ?? col).AddChild(Ui.IconButton("why", "Why?", () => { if (!_told.Remove(seq)) _told.Add(seq); Callable.From(Fill).CallDeferred(); }, Omnigrave.Step.Small, "Ghost").Do(b => { b.SizeFlagsVertical = SizeFlags.ShrinkBegin; if (aside == _ask) b.CustomMinimumSize = new(44, 44); if (open) b.AddThemeColorOverride("icon_normal_color", Look.Gold2); }));
                 if (!open) return;
                 var others = r["others"].IsList ? string.Join(", ", r["others"].Strings) : "";
                 col.AddChild(Boxed(LookTheme.Pad(new StyleBoxFlat { BgColor = Look.Wash, BorderColor = Look.Gold, BorderWidthLeft = 2 }, 8, 5), Ui.Col(2, Ui.Lines(r["text"].Str, null, 12), others == "" ? null : Ui.Lines("Or: " + others, Look.Muted, 12))));
@@ -330,6 +330,14 @@ public partial class DuelScreen
                 Words.MouseFilter = MouseFilterEnum.Pass;
                 AddThemeStyleboxOverride("panel", Box(false));
                 AddChild(l.Turn ? Ui.Pad(Words, 0, 5, 0, 0).Do(p => p.MouseFilter = MouseFilterEnum.Pass) : Words);
+            }
+            /// <summary>Puts a button at the end of its words, and what it opens under them.</summary>
+            public void Ask(Func<HBoxContainer, Control> make)
+            {
+                var text = (Control)Words.GetChild(0);
+                Words.RemoveChild(text);
+                var end = Ui.Row(0);
+                Words.With(Ui.Row(4, text.Grow(), end).Do(r => r.MouseFilter = MouseFilterEnum.Pass), make(end));
             }
             static StyleBox Box(bool on) => LookTheme.Pad(new StyleBoxFlat { BgColor = on ? Look.Wash : Colors.Transparent, BorderColor = on ? Look.Gold : Colors.Transparent, BorderWidthLeft = 2 }, 10, 3);
             /// <summary>True when this has just become the line of the shown step.</summary>

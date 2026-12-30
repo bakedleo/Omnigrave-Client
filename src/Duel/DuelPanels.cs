@@ -379,7 +379,7 @@ public partial class DuelScreen
         void Leave()
         {
             if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
-            else col.AddChild(Ui.Button("Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true));
+            else { var over_ = _state["phase"].Str == "over"; col.AddChild(Ui.Button(over_ ? "Play" : "Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true)); }
         }
     }
 

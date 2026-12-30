@@ -56,6 +56,10 @@ public partial class CoinFlip : ColorRect
     public static bool Open => _now is not null && IsInstanceValid(_now) && !_now.IsQueuedForDeletion();
     /// <summary>The coin is in the air at this moment.</summary>
     public static bool Turning => Open && _now!._thrown && !_now._landed;
+    /// <summary>The result of this lobby's coin is not known yet: it waits or is in the air.</summary>
+    public static bool Hides(string room) => Open && !_now!._landed && _now._flip["roomId"].Str == room;
+    /// <summary>The coin has come down.</summary>
+    public static event Action? Landed;
     /// <summary>A coin is up or came down in the last seconds.</summary>
     public static bool Flying => Environment.TickCount64 < _until;
     static long _until;
@@ -137,6 +141,7 @@ public partial class CoinFlip : ColorRect
         _coin.Turn();
         if (_landed || _time < Air) return;
         _landed = true;
+        Landed?.Invoke();
         var (winner, you, picks) = (_flip["winner"].Int, !_flip["you"].None && _flip["you"].Int == _flip["winner"].Int, _flip["picks"].Bool);
         var name = _flip["names"][winner].Str;
         _said.Text = picks ? $"{(you ? "You" : name)} won the coin flip" : you ? "You go first" : $"{name} goes first";

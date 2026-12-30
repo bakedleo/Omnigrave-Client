@@ -130,6 +130,7 @@ sealed class Library : ILibraryPart
         Card();
     }
 
-    Card? Shown => _picked ?? _found.FirstOrDefault();
+    /// <summary>Nothing found shows no card either.</summary>
+    Card? Shown => _found.Count == 0 ? null : _picked ?? _found[0];
     void Card() => View.Show(_frame!.Pane, _all, Shown, _f.Format, c => { _picked = c; Card(); _frame.Grid.Again(); });
 }

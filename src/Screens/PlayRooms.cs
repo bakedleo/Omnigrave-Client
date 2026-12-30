@@ -33,7 +33,7 @@ public partial class PlayRooms : Screen
         AddChild(timer);
         (_lobbies, _live, _invites) = (Ui.Col(0), Ui.Col(0), Ui.Col(0));
         (_liveCount, _inviteCount) = (Ui.Text("", null, 14, 700), Ui.Text("", null, 14, 700));
-        var formats = Ui.Select([("", "Any Format"), .. Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str))], _only, f => { _only = f; _shown = ""; Fill(); }).Do(o => { o.SizeFlagsHorizontal = SizeFlags.Fill; o.CustomMinimumSize = new(_shape == Shape.Tall ? 116 : 150, App.Touch ? 40 : 32); o.SizeFlagsVertical = SizeFlags.ShrinkCenter; });
+        var formats = Ui.Select([("", "Any Format"), .. Session.Game(Game)["formats"].Select(f => (f["id"].Str, f["name"].Str))], _only, f => { _only = f; _shown = ""; Fill(); }).Do(o => { o.SizeFlagsHorizontal = SizeFlags.Fill; o.CustomMinimumSize = new(_shape == Shape.Tall ? Math.Max(116, Look.Px(116)) : 150, App.Touch ? 40 : 32); o.SizeFlagsVertical = SizeFlags.ShrinkCenter; });
         var which = Ui.Choice([(false, "All"), (true, "Open")], _open, o => { _open = o; _shown = ""; Fill(); });
         var phone = _shape != Shape.Wide;
         // A phone held sideways: the panels beside each other, and the page scrolls.
@@ -180,8 +180,8 @@ public partial class PlayRooms : Screen
         {
             float actions = live.Any(r => r["locked"].Bool) ? 224 : 100;
             var room = (_shape == Shape.Wide ? (Size.X - 56) * (_row is null ? .4f : 1 - _lobbyPart) : Size.X - 40) - actions;
-            var (format, watching) = (room > 360, room > 440);
-            var cols = new List<(string, float)> { ("Players", 2.2f) };
+            var (format, watching) = (room > 400, room > 520 || room > 400 && live.Any(r => r["watching"].Int > 0));
+            var cols = new List<(string, float)> { ("Players", 3.4f) };
             if (format) cols.Add(("Format", .9f)); cols.Add(("Match", 1)); if (watching) cols.Add(("Watching", 1.15f));
             _live.AddChild(Heads(cols, actions));
             foreach (var r in live)
@@ -224,7 +224,9 @@ public partial class PlayRooms : Screen
     static Control Versus(J r)
     {
         var names = r["seats"].Select(s => s["name"].Str).ToList();
-        return Ui.Row(9, Rooms.Face(names.FirstOrDefault() ?? "", 26), Ui.Text(names.FirstOrDefault() ?? "", null, 13, 700, true), Ui.Text("vs", Look.Dim), Ui.Text(string.Join(", ", names.Skip(1)), null, 13, 700, true));
+        return Ui.Row(9, Rooms.Face(names.FirstOrDefault() ?? "", 26), Shared(names.FirstOrDefault() ?? ""), Ui.Text("vs", Look.Dim), Shared(string.Join(", ", names.Skip(1))));
+        // Each gets room by its length.
+        static Label Shared(string name) => Ui.Text(name, null, 13, 700, true).Do(l => l.Grow(false, Math.Clamp(name.Length, 3, 18)));
     }
 
     static Control Heads(List<(string Name, float Part)> cols, float actions)

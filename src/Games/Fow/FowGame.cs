@@ -88,6 +88,7 @@ public abstract class FowShelf(CardLook look)
     void Pane()
     {
         if (Frame is null || Picked is null) return;
+        if (Found.Count == 0 && Frame is CardLibrary) { Frame.Pane.Show(null); return; }
         Frame.Pane.Show(Picked.Image == "" ? null : Picked.Image, [.. FowPreview.Lines(Cards, Picked, Pick, ShowSet, Actions(Picked))]);
     }
     void ShowSet(string set) { var format = Filters.Format; Filters.Clear(); Filters.Set = set; Filters.Format = format; if (_bar is not null) _bar.Search.Text = ""; Frame?.CloseCard(); Changed(); }
@@ -100,6 +101,7 @@ public abstract class FowShelf(CardLook look)
         Search();
     }
 
+    bool _none;
     protected void Search(bool stay = false)
     {
         if (Frame is null || !GodotObject.IsInstanceValid(Frame)) return;
@@ -108,6 +110,8 @@ public abstract class FowShelf(CardLook look)
         var all = Filters.Printings ? Cards.Fronts : Cards.Entries;
         Frame.Tally = Frame is CardLibrary ? $"{Found.Count} of {all}" : Found.Count.ToString();
         if (_bar is not null) _bar.Count = Filters.Count;
+        var none = Found.Count == 0;
+        if (none != _none) { _none = none; Pane(); }
         Frame.Grid.Show(Found.Count, (i, t) =>
         {
             if (i >= Found.Count) return;

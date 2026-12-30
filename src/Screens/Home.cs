@@ -131,7 +131,9 @@ public partial class Home : Screen
     }
 
     // ---- the chosen deck ----
-    J Chosen => _decks.Find(d => d["id"].Str == _deck) is { None: false } d ? d : _decks.FirstOrDefault();
+    J Chosen => _decks.Find(d => d["id"].Str == _deck) is { None: false } d ? d : Last is { None: false } last ? last : _decks.FirstOrDefault();
+    /// <summary>The deck of the newest duel that is still there.</summary>
+    J Last => HomeData.Duels(Game)?.Select(r => _decks.Find(d => d["id"].Str == r.DeckId)).FirstOrDefault(d => !d.None) ?? default;
 
     void Choose(J deck)
     {

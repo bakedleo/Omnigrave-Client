@@ -25,6 +25,16 @@ public sealed class DeckEditor
     public Deck Deck { get; private set; }
     /// <summary>What the game's rules say: problems [{code, text, zoneId, cardId}] and unscripted [ids]. Empty until they answered.</summary>
     public J Check { get; private set; }
+    /// <summary>The same in words. Cards the game doesn't have are counted instead of listed by their numbers.</summary>
+    public IEnumerable<string> Wrongs
+    {
+        get
+        {
+            var all = Check["problems"].Select(p => p["text"].Str).ToList();
+            if (all.Count(DeckBook.Missing) is > 0 and var n) yield return n == 1 ? "1 Card Not Found" : $"{n} Cards Not Found";
+            foreach (var text in all.Where(t => !DeckBook.Missing(t))) yield return text;
+        }
+    }
     public Kept Status { get; private set; } = Kept.Saved;
     /// <summary>Why the last save was refused.</summary>
     public string Failure { get; private set; } = "";

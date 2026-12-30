@@ -34,7 +34,7 @@ public partial class DuelScreen
         var others = reason["others"].IsList ? string.Join(", ", reason["others"].Strings) : "";
         var told = Boxed(LookTheme.Pad(new StyleBoxFlat { BgColor = Look.Wash, BorderColor = Look.Gold, BorderWidthLeft = 2 }, 8, 5), Ui.Col(2, Ui.Lines(reason["text"].Str, null, 12), others == "" ? null : Ui.Lines("Or: " + others, Look.Muted, 12)));
         told.Visible = _whyOpen.Contains(seq);
-        var ask = Ui.Button("Why?", () => { told.Visible = !told.Visible; if (!_whyOpen.Remove(seq)) _whyOpen.Add(seq); }, size: Step.Small).Do(b => b.SizeFlagsVertical = SizeFlags.ShrinkBegin);
+        var ask = Ui.IconButton("why", "Why?", () => { told.Visible = !told.Visible; if (!_whyOpen.Remove(seq)) _whyOpen.Add(seq); }, Step.Small, "Ghost").Do(b => b.SizeFlagsVertical = SizeFlags.ShrinkBegin);
         return Ui.Col(3, Ui.Row(6, text.Grow(), ask), told);
     }
 

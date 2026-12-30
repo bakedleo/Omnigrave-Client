@@ -218,7 +218,7 @@ public sealed class YgoDuel : DuelGame
         return false;
     }
     public override void Sent() { _acted = false; _hint.Clear(); }
-    public override void Lost() { _plan = null; _attacker = ""; _why = ""; }
+    public override void Lost() { _plan = null; _attacker = _moves = ""; _why = ""; }
 
     static readonly HashSet<string> Elsewhere = ["battle", "end", "main2", "shuffle", "name", "own", "seen"];
     static List<Option> Loose(Prompt p) => [.. p.Options.Where(o => At.Read(o.Target) is null && !Elsewhere.Contains(o.Kind))];
@@ -241,6 +241,8 @@ public sealed class YgoDuel : DuelGame
     {
         var p = Prompt!;
         var ask = Ui.Title(Title(p), 15, Look.Gold).Do(l => { l.AutowrapMode = TextServer.AutowrapMode.WordSmart; l.Grow(); });
+        // Which card the zone is for.
+        if (p.Kind == "zone" && (B.About != "" && B.Find(B.About) is { Id: not "" } put ? _cards.Get(put.Id)?.Name ?? "" : _moves) is { Length: > 0 } card && !ask.Text.Contains(card)) box.AddChild(Ui.Lines(card, Look.Text, 13, 700));
         box.AddChild(p.Many ? Ui.Row(8, ask, Ui.Text($"{Duel.Picks.Count} / {p.Max}", null, 14, 700).Do(l => l.SizeFlagsVertical = Control.SizeFlags.ShrinkBegin)) : ask);
         if (p.Kind == "chain" && B.Chain.Count > 0 && B.Title is { Length: > 0 } about && !about.StartsWith("chain", StringComparison.OrdinalIgnoreCase)) box.AddChild(Ui.Text(about, Look.Muted, 12, 500, true));
         var loose = Loose(p);
@@ -292,13 +294,16 @@ public sealed class YgoDuel : DuelGame
             first.Toggled += v => { Settings.More["ygo.nameDecks"] = v ? "on" : "off"; Settings.Save(); Duel.Change(); };
             return Duel.Choose(title, "", [.. found.Select(o => new Choice(o, Art(_cards.Get(o.Target)!.Image), o.Label, !near ? "" : o.Kind switch { "seen" => "Seen", "own" => "Your Deck", _ => "" }, Look: "id:" + o.Target))], [], none, Ui.Row(10, search, first));
         }
-        return Duel.Choose(title, "", [.. p.Options.Where(o => At.Read(o.Target) is not null).Select(o =>
+        // Copies of one card in the Deck are the same choice: where one is chosen, they stand as one with their number.
+        var all = p.Options.Where(o => At.Read(o.Target) is not null).GroupBy(o => p.Max == 1 && At.Read(o.Target) is { Zone: 'D', Under: < 0 } ? "D" + o.Label : o.Id.ToString()).ToList();
+        return Duel.Choose(title, "", [.. all.Select(g =>
         {
+            var o = g.First();
             var at = At.Read(o.Target)!.Value;
             var name = o.Label.Split(": ")[0];
             // A card of the Deck is only named; the board does not hold it.
             var card = B.Find(o.Target) is { Id: not "" } c ? _cards.Get(c.Id) : _cards.Printings.GetValueOrDefault(name)?.FirstOrDefault(x => x.Image != "");
-            return new Choice(o, Art(card?.Image ?? ""), card?.Name ?? name, at.Under >= 0 ? "Material" : Where.GetValueOrDefault(at.Zone, ""), Look: card is null ? null : "id:" + card.Id);
+            return new Choice(o, Art(card?.Image ?? ""), card?.Name ?? name, at.Under >= 0 ? "Material" : Where.GetValueOrDefault(at.Zone, "") + (g.Count() > 1 ? $" ×{g.Count()}" : ""), Look: card is null ? null : "id:" + card.Id);
         })], loose, none);
     }
 
@@ -391,8 +396,11 @@ public sealed class YgoDuel : DuelGame
     void Do(Option o)
     {
         if (o.Kind == "attackwith" && Prompt?.Of("battle") is { } battle) { _attacker = o.Target; o = battle; }
+        _moves = B.Find(o.Target) is { Id: not "" } c ? _cards.Get(c.Id)?.Name ?? "" : "";
         Duel.Choose(o);
     }
+    /// <summary>The card the player did something with last.</summary>
+    string _moves = "";
 
     // Playing the card comes first, Setting it last.
     static readonly List<string> First = ["activate", "summon", "spsummon", "attack", "attackwith", "attack_direct", "repos"];

@@ -46,7 +46,7 @@ public sealed class TableFit(string game, Action told)
             try
             {
                 var got = await Api.Post($"/games/{game}/table-decks", new Body { ["format"] = format, ["decks"] = part.Select(d => new Body { ["format"] = d.Format, ["zones"] = d.Played }).ToList() });
-                for (var n = 0; n < part.Count; n++) _answers[keys[i + n]] = got[n].Str;
+                for (var n = 0; n < part.Count; n++) _answers[keys[i + n]] = DeckBook.Missing(got[n].Str) ? "Cards Not Found" : got[n].Str;
             }
             // Without an answer decks of the table's format stay open: the table checks again at Ready.
             catch (ApiError) { foreach (var k in keys.Skip(i)) _asked.Failed(k); break; }
