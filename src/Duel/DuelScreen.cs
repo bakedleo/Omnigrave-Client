@@ -280,13 +280,17 @@ public partial class DuelScreen : Screen
     /// <summary>What the duel waits for, for the tools.</summary>
     public string Waits => $"{_queue.Count} steps wait, {_held - Time.GetTicksMsec():0} ms held, table {(_ready ? Table is null ? "missing" : "there" : "not ready")}, coin {Screens.CoinFlip.Open}";
 
+    /// <summary>The games of the match that had a winner when this one began; -1 when it was over already.</summary>
+    int _counted = -1;
+    int Counted => _state["wins"][0].Int + _state["wins"][1].Int;
+
     /// <summary>This board is on the table now. Its question follows.</summary>
     void Take(J v, object board)
     {
         var again = View.None || View["game"].Int != v["game"].Int || View["rewinds"].Int != v["rewinds"].Int;
         if (!View.None && View["game"].Int != v["game"].Int) { Log = []; Over = null; _next = false; if (Table is not null) Table.Over = false; }
         else if (!View.None && View["rewinds"].Int != v["rewinds"].Int) Log = [.. Log.Where(l => l["seq"].Long <= v["lastSeq"].Long)];
-        if (again) Rules.Lost();
+        if (again) { Rules.Lost(); _counted = _state["phase"].Str == "playing" ? Counted : -1; }
         Forget();
         Offline = Restoring = _undoRefused = false;
         var before = again ? null : Board;

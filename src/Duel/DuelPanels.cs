@@ -360,7 +360,9 @@ public partial class DuelScreen
         int? winner = over["winner"].None || over["winner"].Raw == "null" ? null : over["winner"].Int;
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
-        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        // The server does not count the game of someone who leaves, and a match given up early has no score that fits its winner.
+        int Won(int seat) => _state["wins"][seat].Int + (winner == seat && _counted == Counted ? 1 : 0);
+        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && winner is { } w && Won(w) > Won(1 - w)) col.AddChild(Ui.Text($"Match {Won(Me)}-{Won(1 - Me)}", Look.Muted, 12));
         // Held sideways the numbers may need scrolling: the way out stands before them.
         var narrow = _form == "low";
         if (narrow) Leave();
