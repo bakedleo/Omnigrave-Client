@@ -18,7 +18,7 @@ public static class Api
     /// <summary>The live server. For development OMNIGRAVE_SERVER names another one.</summary>
     public static readonly string Server = (OS.GetEnvironment("OMNIGRAVE_SERVER") is { Length: > 0 } other ? other : "https://omnigrave.com").TrimEnd('/');
     static System.Net.Http.HttpClient Http = Client();
-    static System.Net.Http.HttpClient Client() => new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), UseCookies = false }) { Timeout = TimeSpan.FromSeconds(60) };
+    static System.Net.Http.HttpClient Client() => new(new SocketsHttpHandler { AutomaticDecompression = DecompressionMethods.All, PooledConnectionLifetime = TimeSpan.FromMinutes(5), UseCookies = false, ConnectTimeout = LocalDuels.Can ? TimeSpan.FromSeconds(8) : Timeout.InfiniteTimeSpan }) { Timeout = TimeSpan.FromSeconds(60) };
     static CancellationTokenSource _awake = new();
     static DateTime _back;
     /// <summary>After a sleep: kept connections are dead and what was asked over them gets no answer any more. Asks that change nothing are sent again.</summary>
@@ -33,7 +33,8 @@ public static class Api
 
     public static async Task<J> Send(string method, string path, object? body = null, CancellationToken stop = default)
     {
-        var (bytes, _) = await Raw(method, "/api/v1" + path, body, stop);
+        // "~/content/…" is not under /api/v1.
+        var (bytes, _) = await Raw(method, path.StartsWith("~/") ? path[1..] : "/api/v1" + path, body, stop);
         return J.Parse(bytes);
     }
 
@@ -43,8 +44,12 @@ public static class Api
         // Signing in is always a person's own doing.
         if (path.Contains("/auth/")) return await Ask(method, path, body, stop);
         var key = $"{method} {path} {(body is null or HttpContent ? "" : J.Text(body).GetHashCode())}";
+        // Without the server: what it said last, and what this PC knows itself.
+        if (Outage.On && await Here() is { } here) return here;
+        async Task<(byte[], HttpContentHeaders)?> Here() => Outage.Kept(method, path) is { } kept ? (kept, new ByteArrayContent(kept).Headers) : LocalDuels.Serves(path) ? await LocalDuels.Bytes(method, path, body, stop) : null;
         await Gate.Pass(key, path.StartsWith("/content/"));
-        try { var got = await Ask(method, path, body, stop); Gate.Worked(key); return got; }
+        try { var got = await Ask(method, path, body, stop); Gate.Worked(key); Outage.Keep(method, path, got.Bytes); return got; }
+        catch (ApiError e) when (Outage.Is(e) && Outage.Kept(method, path) is not null) { if (!Session.In) Outage.Begin(); return (await Here())!.Value; }
         catch (ApiError e) { if (e.Status != 401) Gate.Refused(key, e, method == "GET" || path.EndsWith("/preview") || path.EndsWith("/table-decks")); throw; }
     }
 
@@ -78,6 +83,41 @@ public static class Api
         }
     }
 
+    /// <summary>Whether the server answers at all.</summary>
+    public static async Task<bool> Reach()
+    {
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(7));
+        try { using var answer = await Http.GetAsync(Server + "/api/v1/info", stop.Token); return answer.IsSuccessStatusCode; }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException) { return false; }
+    }
+
+    /// <summary>A large file, written to the disk as it comes. A part that is there already is not asked for again.</summary>
+    public static async Task Download(string path, string file)
+    {
+        var part = file + ".part";
+        var had = File.Exists(part) ? new FileInfo(part).Length : 0;
+        using var ask = new HttpRequestMessage(HttpMethod.Get, Server + path);
+        ask.Headers.Authorization = new("Bearer", Token ?? "");
+        ask.Headers.UserAgent.ParseAdd("OmnigraveNext/" + App.Version);
+        if (had > 0) ask.Headers.Range = new(had, null);
+        try
+        {
+            using var answer = await Http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead);
+            // The whole file was there and only its name was missing.
+            if (answer.StatusCode != HttpStatusCode.RequestedRangeNotSatisfiable)
+            {
+                if (!answer.IsSuccessStatusCode) throw new ApiError("failed", $"The server answered {(int)answer.StatusCode}", (int)answer.StatusCode);
+                await using var from = await answer.Content.ReadAsStreamAsync();
+                await using var to = new FileStream(part, answer.StatusCode == HttpStatusCode.PartialContent ? FileMode.Append : FileMode.Create);
+                var buffer = new byte[128 * 1024];
+                // A connection that says nothing for a minute is dead.
+                while (await from.ReadAsync(buffer).AsTask().WaitAsync(TimeSpan.FromMinutes(1)) is > 0 and var n) await to.WriteAsync(buffer.AsMemory(0, n));
+            }
+            File.Move(part, file, true);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or TimeoutException or IOException) { throw new ApiError("offline", "The server can't be reached", 0); }
+    }
+
     /// <summary>A line in the app's log, to find a fault later: never what was sent, and only the start of the path.</summary>
     static void Noted(string method, string path, string what) => GD.Print($"{DateTime.UtcNow:HH:mm:ss} {method} {string.Join('/', path.Split('?')[0].Split('/').Take(5))}: {what}");
 
@@ -89,7 +129,7 @@ public static class Api
     public static void Keep(string? token)
     {
         Token = token; Gate.Open();
-        if (token is null) { DirAccess.RemoveAbsolute(TokenFile); return; }
+        if (token is null) { Outage.Forget(); LocalDuels.Stop(); DirAccess.RemoveAbsolute(TokenFile); return; }
         using var f = FileAccess.Open(TokenFile, FileAccess.ModeFlags.Write);
         f?.StoreString(J.Text(new Body { ["server"] = Server, ["token"] = token }));
     }
@@ -124,9 +164,23 @@ public static class Session
             Me = who["user"].IsObject ? who["user"] : who;
             var list = await games;
             Games = (list.IsList ? list : list["games"]).ToList();
+            if (Outage.On) Fit(LocalDuels.VersionOf);
         }
         catch (ApiError e) when (e.Status == 401) { Api.Keep(null); Me = default; Games = []; }
         Changed?.Invoke();
+    }
+
+    /// <summary>Takes the games as they are on this PC: duels here need the files of the version that runs here.</summary>
+    internal static void Fit(Func<string, string?> version)
+    {
+        for (var i = 0; i < Games.Count; i++)
+        {
+            var g = Games[i];
+            if (version(g["id"].Str) is not { } here || here == g["version"].Str) continue;
+            var own = new Body();
+            foreach (var (name, v) in g.Pairs) own[name] = name == "version" ? here : v;
+            Games[i] = J.Of(own);
+        }
     }
 
     public static async Task SignIn(string login, string password, string? code)

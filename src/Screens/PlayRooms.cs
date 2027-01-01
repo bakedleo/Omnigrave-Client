@@ -8,6 +8,7 @@ public partial class PlayRooms : Screen
     enum Shape { Tall, Narrow, Wide }
 
     List<J>? _rooms;
+    List<J> _near = [];
     string _failed = "", _only = "";
     bool _open, _building;
     float _wide;
@@ -18,8 +19,11 @@ public partial class PlayRooms : Screen
     string _shown = "";
     Shape _shape;
 
-    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Load; FriendsInbox.Changed += Fill; FriendsLine.Changed += Fill; }
-    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Load; FriendsInbox.Changed -= Fill; FriendsLine.Changed -= Fill; }
+    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Load; FriendsInbox.Changed += Fill; FriendsLine.Changed += Fill; LocalDuels.Changed += Again; _ = LocalDuels.Want(); }
+    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Load; FriendsInbox.Changed -= Fill; FriendsLine.Changed -= Fill; LocalDuels.Changed -= Again; }
+    bool _lan;
+    /// <summary>Duels on this PC came or went.</summary>
+    void Again() { if (_lan != LocalDuels.Installed) { _ = LocalDuels.Want(); this.Clear(); Build(); } else Load(); }
     public override void _Ready() => Resized += () => { if (Mathf.Abs(Size.X - _wide) > 2) { _wide = Size.X; _shown = ""; if (_lobbies is not null) Fill(); } if (Now_ != _shape && !_building) { _building = true; Callable.From(() => { _building = false; this.Clear(); Build(); }).CallDeferred(); } };
 
     Shape Now_ => Size.X < 600 ? Shape.Tall : Size.X < 800 ? Shape.Narrow : Shape.Wide;
@@ -28,6 +32,7 @@ public partial class PlayRooms : Screen
     {
         _shape = Now_;
         _shown = "";
+        _lan = LocalDuels.Installed;
         var timer = new Timer { WaitTime = 3, Autostart = true };
         timer.Timeout += Load;
         AddChild(timer);
@@ -38,7 +43,7 @@ public partial class PlayRooms : Screen
         var phone = _shape != Shape.Wide;
         // A phone held sideways: the panels beside each other, and the page scrolls.
         var low = !phone && App.It.Size.Y < 500;
-        var lobbies = Ui.Panel("Lobbies", phone ? _lobbies : Ui.Scroll(_lobbies), _shape == Shape.Wide ? Ui.IconButton("grid", "Reset Layout", Reset) : null, which, formats);
+        var lobbies = Ui.Panel("Lobbies", phone ? _lobbies : Ui.Scroll(_lobbies), _lan ? Ui.Button("Join LAN Lobby", AskAddress, size: Step.Small) : null, _shape == Shape.Wide ? Ui.IconButton("grid", "Reset Layout", Reset) : null, which, formats);
         var live = Ui.Panel("Live Duels", phone ? _live : Ui.Scroll(_live), _liveCount);
         var invites = Ui.Panel("Invites", phone ? _invites : Ui.Scroll(_invites), _inviteCount);
         var create = new CreateLobby(Game, false);
@@ -111,11 +116,14 @@ public partial class PlayRooms : Screen
     bool _loading;
     async void Load()
     {
-        if (_loading || !Play.Open) { if (!Play.Open && _rooms is null) { _failed = ""; Fill(); } return; }
+        var open = Play.Open || Play.Pc.Open;
+        if (_loading || !open) { if (!open && _rooms is null) { _failed = ""; Fill(); } return; }
         _loading = true;
         try
         {
+            try { await Task.WhenAll(HomeNetwork.Look(), HomeNetwork.Listen()); } catch (ApiError) { }
             var list = await Rooms.List(Game);
+            _near = HomeNetwork.Rows(Game, list);
             _failed = "";
             _rooms = list;
             if (!Here) return;
@@ -142,14 +150,14 @@ public partial class PlayRooms : Screen
     {
         if (!IsInstanceValid(_lobbies)) return;
         // Built again only when something changed, so that a password being typed stays.
-        var state = string.Join("|", (_rooms ?? []).Select(r => r.Raw)) + _failed + (_rooms is null) + string.Join(",", FriendsLine.Friends.Select(f => f.Name));
+        var state = string.Join("|", (_rooms ?? []).Concat(_near).Select(r => r.Raw)) + _failed + (_rooms is null) + string.Join(",", FriendsLine.Friends.Select(f => f.Name));
         if (state == _shown) return;
         _shown = state;
         var focus = GetViewport().GuiGetFocusOwner() is LineEdit e && _typed.ContainsKey(e.Name) && IsAncestorOf(e) ? (Name: (string)e.Name, Caret: e.CaretColumn) : default;
 
         var rooms = _rooms ?? [];
         bool Free(J r) => !r["locked"].Bool && !Rooms.Full(r);
-        var lobbies = rooms.Where(r => Rooms.Host(r) != "" && !Rooms.AsksMe(r) && r["phase"].Str == "waiting" && (_only == "" || r["formatId"].Str == _only) && (!_open || Free(r))).ToList();
+        var lobbies = rooms.Concat(_near).Where(r => Rooms.Host(r) != "" && !Rooms.AsksMe(r) && r["phase"].Str == "waiting" && (_only == "" || r["formatId"].Str == _only) && (!_open || Free(r))).ToList();
         _lobbies.Clear();
         var wait = _rooms is null ? _failed != "" ? _failed : "Loading" : "No lobbies";
         if (_shape == Shape.Tall) foreach (var r in lobbies) _lobbies.AddChild(Slip(r, LobbyActions(r), Words(r)));
@@ -220,7 +228,7 @@ public partial class PlayRooms : Screen
     static Label Cell(string text) => Ui.Text(text, null, 13, 500, true);
     static Control Eyes(J r) => r["watching"].Int > 0 ? Ui.Row(5, Ui.Icon("eye", 14, Look.Muted), Ui.Muted(r["watching"].Int.ToString())) : new Control();
     static Control Who(string name, float size) => Ui.Row(10, Rooms.Face(name, size), Ui.Text(name, null, 13, 700, true));
-    static Control Name(J r) => Ui.Row(6, Ui.Text(Rooms.Title(r), cut: true), r["locked"].Bool ? Ui.Icon("lock", 13, Look.Muted) : null);
+    static Control Name(J r) => Ui.Row(6, Ui.Text(Rooms.Title(r), cut: true), r["locked"].Bool ? Ui.Icon("lock", 13, Look.Muted) : null, r.Has("lan") ? Ui.Chip("LAN").Do(c => { c.TooltipText = r["lan"].Str; c.MouseFilter = MouseFilterEnum.Stop; }) : null);
     static Control Versus(J r)
     {
         var names = r["seats"].Select(s => s["name"].Str).ToList();
@@ -271,13 +279,70 @@ public partial class PlayRooms : Screen
 
     HBoxContainer LobbyActions(J r)
     {
+        if (r.Has("lan") && !r["same"].Bool) return Actions(Ui.Chip("Other Version"));
         var (full, watch) = (Rooms.Full(r), Rooms.Watchable(r));
         return Actions(r["locked"].Bool ? Secret(r, full && watch) : null, watch ? Ui.Button("Watch", () => Enter(r, true), size: Step.Small) : null, Ui.Button("Join", () => Enter(r, false), primary: true, size: Step.Small).Do(b => b.Disabled = full));
     }
 
     HBoxContainer LiveActions(J r) => Rooms.Watchable(r) ? Actions(r["locked"].Bool ? Secret(r, true) : null, Ui.Button("Watch", () => Enter(r, true), "eye", size: Step.Small)) : Actions();
 
-    void Enter(J r, bool watch) => Do(async () =>
+    /// <summary>A lobby of the home network that is not in the list: the address of its host. A single open one is joined at once.</summary>
+    void AskAddress()
+    {
+        Action close = () => { };
+        Button go = null!;
+        var bad = Ui.Lines("", Look.Red2).Do(l => l.Visible = false);
+        var at = Ui.Input("192.168.1.17", "", s => go.Disabled = s.Trim() == "");
+        at.MaxLength = 21; at.CustomMinimumSize = new(0, 36);
+        async void Find()
+        {
+            if (go.Disabled) return;
+            go.Disabled = true; bad.Visible = false;
+            try
+            {
+                if (!await LocalDuels.Want()) throw new ApiError("offline", "Not connected", 0);
+                var host = await HomeNetwork.Find(at.Text.Trim());
+                if (!IsInstanceValid(at)) return;
+                _near = HomeNetwork.Rows(Game, _rooms ?? []);
+                var open = host["lobbies"].Where(l => l["gameId"].Str == Game).ToList();
+                if (open.Count == 0) throw new ApiError("no_lobby", host["name"].Str + ": no open lobby", 404);
+                close();
+                Fill();
+                if (open is not [var one] || one["locked"].Bool || one["taken"].Int >= one["seats"].Int) return;
+                // One that is on the server too is joined there.
+                var row = _near.Concat(_rooms ?? []).FirstOrDefault(r => r["roomId"].Str == one["roomId"].Str || r["roomId"].Str == one["online"].Str && one["online"].Str != "");
+                if (!row.None && (!row.Has("lan") || row["same"].Bool)) Enter(row, false);
+            }
+            catch (ApiError e) { if (IsInstanceValid(bad)) { bad.Text = e.Message; bad.Visible = true; go.Disabled = false; } }
+        }
+        at.TextSubmitted += _ => Find();
+        go = Ui.Button("Join", Find, primary: true).Do(b => b.Disabled = true);
+        close = App.Dialog("Join LAN Lobby", Ui.Pad(Ui.Col(16, Ui.Field("Host's IP Address", at), bad, Ui.Row(Ui.Space(), Ui.Button("Cancel", () => close()), go)), 16, 16), 360);
+        at.CallDeferred(Control.MethodName.GrabFocus);
+    }
+
+    /// <summary>The host's own PC runs a duel of the home network, unlike one on the server. Asked once for each host.</summary>
+    void EnterNear(J r, bool watch)
+    {
+        var known = Settings.More.GetValueOrDefault("lan.hosts", "").Split('\n', StringSplitOptions.RemoveEmptyEntries).ToList();
+        var pc = $"{r["lan"].Str.Split(':')[0]} {r["pc"].Str}";
+        void Go() => Do(async () =>
+        {
+            var room = await Rooms.JoinHost(r, watch, _typed.GetValueOrDefault(r["roomId"].Str, ""));
+            _typed.Remove(r["roomId"].Str);
+            if (Here) Route.Go(Rooms.At(room));
+        }, "Not joined");
+        if (watch || known.Contains(pc)) { Go(); return; }
+        App.Ask($"This duel runs on the PC of {r["pc"].Str}. A changed app there could show your hidden cards. Join?", "Join", () =>
+        {
+            Settings.More["lan.hosts"] = string.Join('\n', known.Append(pc).TakeLast(50));
+            Settings.Save();
+            Go();
+        });
+    }
+
+    void Enter(J r, bool watch) { if (r.Has("lan")) EnterNear(r, watch); else EnterRoom(r, watch); }
+    void EnterRoom(J r, bool watch) => Do(async () =>
     {
         var id = r["roomId"].Str;
         var room = await Rooms.Join(id, watch, _typed.GetValueOrDefault(id, ""));

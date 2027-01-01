@@ -98,7 +98,7 @@ public partial class DuelScreen : Screen
             _ready = true;
             Stages.Tell("duel", "backs here");
             if (Kept) await Opened();
-            else if (Omnigrave.Play.Open) await Back();
+            else if (Omnigrave.Play.OpenFor(Room)) await Back();
         }
         catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
     }
@@ -121,6 +121,7 @@ public partial class DuelScreen : Screen
 
     async void Online(bool on)
     {
+        if (!Omnigrave.Play.Its(Room)) return;
         if (!on) { ClaimAt = SideUntil = null; (_begins, _phase) = (false, ""); _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
         if (_ready) await Back();
     }
@@ -135,7 +136,7 @@ public partial class DuelScreen : Screen
             try { await Join(); return; }
             catch (ApiError e)
             {
-                if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.Open) return;
+                if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.OpenFor(Room)) return;
                 if (e.Code is not ("offline" or "room_busy"))
                 {
                     _goes = true;
@@ -145,7 +146,7 @@ public partial class DuelScreen : Screen
                 }
             }
             await ToSignal(GetTree().CreateTimer(3), SceneTreeTimer.SignalName.Timeout);
-            if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.Open) return;
+            if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.OpenFor(Room)) return;
         }
     }
 

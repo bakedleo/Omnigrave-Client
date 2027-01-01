@@ -47,6 +47,9 @@ public partial class App : Control
         GetViewport().SizeChanged += Fit;
         Session.Changed += SignedIn;
         Api.Recall();
+        LocalDuels.Start();
+        Outage.Changed += Shell.Refresh;
+        Play.Online += _ => { if (Play.From == Play.Server && LocalDuels.Can) Shell.Refresh(); };
         Devtools.Start(this);
         await Enter();
     }
@@ -69,7 +72,7 @@ public partial class App : Control
         Shell.Refresh();
     }
 
-    public override void _Process(double delta) { Play.Pump(); Device(delta); }
+    public override void _Process(double delta) { Play.Pump(); LocalDuels.Pump(delta); Outage.Pump(delta); Screens.LobbyTwin.Pump(delta); Device(delta); }
 
     // ---- window ----
     void FitScreen()
