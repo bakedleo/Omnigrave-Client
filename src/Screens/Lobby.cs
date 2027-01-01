@@ -290,7 +290,7 @@ public partial class Lobby : Screen
 
     // ---- the line at the foot ----
     List<MyDeck> BotPool => _decks is null ? [] : _botDeck == "" ? _decks.Playable : [.. _decks.Playable.Where(d => d.Id == _botDeck)];
-    bool BotReady => !Bot.None && Host && BotPool.Count > 0;
+    bool BotReady => !Bot.None && (!Host || BotPool.Count > 0);
 
     void Foot()
     {

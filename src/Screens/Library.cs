@@ -17,8 +17,21 @@ public partial class Library : Screen
     static bool Narrow => App.It.Size.X < 800;
     float Side => Narrow ? 12 : 20;
 
-    public override void _EnterTree() => App.It.Resized += Fit;
-    public override void _ExitTree() => App.It.Resized -= Fit;
+    public override void _EnterTree() { App.It.Resized += Fit; Rooms.Stale += Seek; Seek(); }
+    public override void _ExitTree() { App.It.Resized -= Fit; Rooms.Stale -= Seek; }
+
+    J _mine;
+    /// <summary>A duel this player is still in, in whatever game: the large button leads back to it, as after the app was closed.</summary>
+    async void Seek()
+    {
+        if (Rooms.Welcome.None) return;
+        J mine;
+        try { mine = await Rooms.Own(""); } catch (ApiError) { return; }
+        if (mine["phase"].Str is not ("playing" or "siding") || !Rooms.Seated(mine)) mine = default;
+        if (!IsInstanceValid(this) || !IsInsideTree() || mine["roomId"].Str == _mine["roomId"].Str) return;
+        _mine = mine;
+        if (_of != "") Lay();
+    }
     void Fit() { if (_soon || _page is null) return; _soon = true; GetTree().CreateTimer(.08).Timeout += () => { if (!IsInstanceValid(this)) return; _soon = false; Lay(); }; }
 
     public override void Build()
@@ -86,7 +99,7 @@ public partial class Library : Screen
         // A wide logo takes the width it needs.
         var mark = (CardArt)Shell.GameMark(_of, App.Upright ? 74 : 92);
         mark.ExpandMode = TextureRect.ExpandModeEnum.FitWidthProportional;
-        var open = HomeParts.Open("Open", "play", () => Route.Go($"/{_of}/home"));
+        var open = HomeParts.Open(_mine.None ? "Open" : "Return to Duel", "play", () => Route.Go(_mine.None ? $"/{_of}/home" : Rooms.At(_mine)));
         if (App.Upright) open.Grow(); else open.Wide(190).SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
 
         // Four in a row; with larger text on a phone two over two.

@@ -147,12 +147,15 @@ public sealed class Pearlwater : Place
         new Reach().Light($"c += {Reach.C(0x256a72)} * ripples(p) * (VIEWPORT_SIZE.x < VIEWPORT_SIZE.y * .62 ? .22 : 1.);").Motes(12, Reach.Up(3), .09f, 0x3f8f9a, 0x9fe0e4, 1.5f, Reach.Shape.Ring).Show(v);
         Tide.Soften(home.GetParent(), q);
         Tick(v.Time);
+        _built = true;
     }
+    // While it is built, aside from the main thread, the screen can't be asked for its size.
+    bool _built;
 
     public override void Tick(double time)
     {
         var t = (float)time;
-        if (App.It is not null && _upright != App.Upright) _cloth?.SetShaderParameter("quiet", (_upright = App.Upright) ? 1f : 0f);
+        if (_built && App.It is not null && _upright != App.Upright) _cloth?.SetShaderParameter("quiet", (_upright = App.Upright) ? 1f : 0f);
         foreach (var g in _giants)
         {
             Vector3 at = g.Way(t), f = (g.Way(t + .4f) - at).Normalized(), later = g.Way(t + 3) - at, e = new Vector3(-f.Y, f.X, 0).Normalized();

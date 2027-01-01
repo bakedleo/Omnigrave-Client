@@ -60,6 +60,12 @@ public static class Rooms
     static async Task Again(string id)
     {
         try { Put(await Play.Ask("room.join", new Body { ["roomId"] = id, ["watch"] = Watching.Contains(id), ["password"] = Passwords.GetValueOrDefault(id) })); }
+        catch (ApiError e) when (e.Code == "room_busy")
+        {
+            // Its duel works on something long: the place is still there.
+            await Task.Delay(3000);
+            if (Play.OpenFor(id) && !Get(id).None && Route.Now is not Duel.DuelScreen) await Again(id);
+        }
         // The one here for the home network is opened on the server again (LobbyTwin).
         catch (ApiError e) when (e.Code != "offline" && HomeNetwork.Lobbies.ContainsValue(id)) { Drop(id); LobbyTwin.Soon(); }
         catch (ApiError e) when (e.Code != "offline" && Get(id) is { None: false } had && Alone(had)) { await Anew(id, had); }
