@@ -171,7 +171,21 @@ static class Devtools
                     {
                         await Wait(.12);
                         if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
-                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked, ": ", duel.Waits, ", frames ", Engine.GetProcessFrames()); await Shot("hang"); break; }
+                        if (Time.GetTicksMsec() - quiet > (Arg("patience") is { } calm ? ulong.Parse(calm) * 1000 : 40000)) { GD.Print("hang: no question for long after ", asked, ": ", duel.Waits, ", frames ", Engine.GetProcessFrames()); await Shot("hang"); break; }
+                        // Between two games of a match: on to the next one with the same deck, and a wait until the other side is there too.
+                        if (duel.Over is { } half && half["more"].Bool)
+                        {
+                            BaseButton? Says(params string[] texts) => duel.FindChildren("*", "BaseButton", true, false).OfType<Button>().LastOrDefault(x => x.IsVisibleInTree() && !x.Disabled && (texts.Contains(x.Text) || x.Text.StartsWith("Ready for")));
+                            GD.Print($"game over: winner {half["winner"].Int}, {half["reason"].Str}, {asked} questions so far");
+                            await Wait(1.5); await Shot("over");
+                            Says("Next Game")?.EmitSignal(BaseButton.SignalName.Pressed);
+                            await Wait(1.5); await Shot("side");
+                            if (Says("Ready") is { } set) set.EmitSignal(BaseButton.SignalName.Pressed); else GD.Print("no way on");
+                            for (var i = 0; i < 600 && duel.Over is not null && GodotObject.IsInstanceValid(duel); i++) await Wait(.1);
+                            quiet = Time.GetTicksMsec();
+                            if (!GodotObject.IsInstanceValid(duel) || duel.Over is not null) { GD.Print("hang: the next game did not start"); await Shot("hang"); break; }
+                            continue;
+                        }
                         if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
@@ -190,6 +204,8 @@ static class Devtools
                         if (can.Count == 0) can = p.Options;
                         // --prefer=fight,reap: these kinds of answers before all others.
                         if (Arg("prefer")?.Split(',') is { } first && can.Any(o => first.Contains(o.Kind))) can.RemoveAll(o => !first.Contains(o.Kind));
+                        // --avoid=takeback,activate: these only now and then while there are others.
+                        if (Arg("avoid")?.Split(',') is { } rare && pick.Next(12) > 0 && can.Any(o => !rare.Contains(o.Kind))) can.RemoveAll(o => rare.Contains(o.Kind));
                         if (!p.Many) duel.Choose(can[pick.Next(can.Count)]);
                         else { foreach (var o in can.OrderBy(_ => pick.Next()).Take(Math.Max(1, p.Min))) duel.Choose(o); await Wait(.1); duel.Send(); }
                     }

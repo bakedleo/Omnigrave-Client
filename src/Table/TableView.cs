@@ -605,6 +605,7 @@ public partial class TableView : Node3D
         var open = new Rect2(Eye.Open.Position * view, Eye.Open.Size * view);
         // In parts of the table's height on the screen: a card's height, the distance to the next, its middle over the lower edge.
         float tilt = Eye.Tilt, scale = Math.Clamp(HandRoom / .38f, .001f, 1) * (Eye.Box is not null ? HandScale : 1), tall = (.128f + tilt * .028f) * scale;
+        if (HandClear) tall = Math.Min(tall, Math.Max(tall * .76f, Below(open)));
         var j = c.FanAt - (c.FanOf - 1) / 2;
         var step = Math.Min(.117f * scale, Math.Max(.02f, HandRoom - tall * 1.14f) / Math.Max(1, c.FanOf - 1));
         var high = tall * (1 + .205f * c.Lift);
@@ -625,6 +626,17 @@ public partial class TableView : Node3D
         var turn = (into.Basis * Eye.GlobalTransform.Basis).GetRotationQuaternion() * new Quaternion(Vector3.Back, roll);
         if (c.Piece.Down) turn *= new Quaternion(Vector3.Up, MathF.PI);
         return new(into * at, turn, size);
+    }
+    /// <summary>The hand gets smaller where it would cover the lowest zones and their names.</summary>
+    public bool HandClear;
+    float _below = 1;
+    // The room under them, in parts of the table's height. Closer in or moved, the hand stays as it was.
+    float Below(Rect2 open)
+    {
+        if (_zoom > 1.02f || _pan != default || open.Size.Y < 1) return _below;
+        var low = 0f;
+        foreach (var s in Layout.Slots) low = Math.Min(low, s.Y - s.H / 2);
+        return _below = (open.End.Y - Eye.OnScreen(new(0, low - .34f, 0)).Y) / open.Size.Y / 1.06f;
     }
     /// <summary>On a phone: how large the hand is, and how far over the lower edge.</summary>
     public float HandScale = 1.25f, HandUp;

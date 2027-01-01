@@ -246,12 +246,15 @@ public partial class DuelScreen : Screen
         return b["reason"].Str switch { "declined" => mine ? "Undo declined" : null, "timeout" => mine ? "No answer to your undo" : null, "nothing" => "Nothing to undo", _ => null };
     }
 
+    /// <summary>The duel is over and its lobby is open again.</summary>
+    bool _lobby;
     void RoomChanged(J room)
     {
         if (room["roomId"].Str != Room) return;
         Gone(room);
         // A lobby that waits for a rematch is not this duel any more: the finished table keeps its names and its score.
-        if (room["phase"].Str == "waiting" && !View.None) return;
+        if (room["phase"].Str == "waiting" && !View.None) { _lobby = true; Change(); return; }
+        _lobby = false;
         if (room["phase"].Str == "siding") _queue.Enqueue((() => { _state = room; Change(); }, null)); else { _state = room; Change(); }
     }
 

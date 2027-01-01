@@ -181,8 +181,8 @@ public partial class PlayRooms : Screen
             float actions = live.Any(r => r["locked"].Bool) ? 224 : 100;
             var room = (_shape == Shape.Wide ? (Size.X - 56) * (_row is null ? .4f : 1 - _lobbyPart) : Size.X - 40) - actions;
             var (format, watching) = (room > 400, room > 520 || room > 400 && live.Any(r => r["watching"].Int > 0));
-            var cols = new List<(string, float)> { ("Players", 3.4f) };
-            if (format) cols.Add(("Format", .9f)); cols.Add(("Match", 1)); if (watching) cols.Add(("Watching", 1.15f));
+            var cols = new List<(string, float)> { ("Players", 3.1f) };
+            if (format) cols.Add(("Format", .9f)); cols.Add(("Match", 1.25f)); if (watching) cols.Add(("Watching", 1.15f));
             _live.AddChild(Heads(cols, actions));
             foreach (var r in live)
             {
