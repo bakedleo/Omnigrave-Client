@@ -28,10 +28,13 @@ public partial class DuelAway : HBoxContainer
         _shown = text;
         this.Clear();
         Visible = text != "|";
-        if (side is { } left) AddChild(Ui.Chip("Next Game " + Minutes(left), left < 30 ? Ui.Tone.Bad : Ui.Tone.Plain));
-        if (claim > 0) AddChild(Ui.Chip("Away " + Minutes(claim.Value)));
+        if (side is { } left) AddChild(Solid(Ui.Chip("Next Game " + Minutes(left), left < 30 ? Ui.Tone.Bad : Ui.Tone.Plain)));
+        if (claim > 0) AddChild(Solid(Ui.Chip("Away " + Minutes(claim.Value))));
         else if (claim is not null) AddChild(Ui.Button("Claim Win", Claim, primary: true));
     }
+
+    /// <summary>Over the table its ground lets nothing through.</summary>
+    Control Solid(PanelContainer chip) { if (!_duel!.Full) return chip; var ground = new PanelContainer { SizeFlagsVertical = SizeFlags.ShrinkCenter }; ground.AddThemeStyleboxOverride("panel", LookTheme.Flat(Look.Pn, Look.Pn, 0, 0)); return ground.With(chip); }
 
     async void Claim()
     {
