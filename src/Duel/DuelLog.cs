@@ -9,6 +9,7 @@ public partial class DuelScreen
     VBoxContainer? _logLines;
     ScrollContainer? _logScroll;
     int _logged;
+    bool _follows = true;
     J _loggedOver;
     readonly HashSet<long> _whyOpen = [];
 
@@ -43,22 +44,19 @@ public partial class DuelScreen
         if (_logLines is not { } box || _logScroll is not { } scroll || !IsInstanceValid(box)) return;
         var over = Over ?? default;
         if (_logged == Log.Count && _loggedOver.None == over.None) return;
-        var bar = scroll.GetVScrollBar();
-        var end = _logged == 0 || bar.Value >= bar.MaxValue - bar.Page - 12;
+        if (_logged == 0) _follows = true;
         if (Log.Count < _logged || _loggedOver.None != over.None) { box.Clear(); _logged = 0; }
         AddLines(box, _logged);
         (_logged, _loggedOver) = (Log.Count, over);
-        if (end) ToEnd(scroll);
+        if (_follows) scroll.ScrollVertical = 1 << 20;
     }
 
-    // Lines that wrap know their height a moment later.
-    static async void ToEnd(ScrollContainer scroll)
+    /// <summary>The log stays at its end until the player scrolls up. Lines that wrap know their height only later, and more may come meanwhile.</summary>
+    ScrollContainer Following(ScrollContainer scroll)
     {
-        for (var i = 0; i < 3; i++)
-        {
-            if (!IsInstanceValid(scroll) || !scroll.IsInsideTree()) return;
-            await scroll.ToSignal(scroll.GetTree(), SceneTree.SignalName.ProcessFrame);
-            if (IsInstanceValid(scroll)) scroll.ScrollVertical = 1 << 20;
-        }
+        var bar = scroll.GetVScrollBar();
+        bar.Changed += () => { if (_follows && bar.Value < bar.MaxValue - bar.Page) bar.Value = bar.MaxValue; };
+        bar.ValueChanged += at => _follows = at >= bar.MaxValue - bar.Page - 12;
+        return scroll;
     }
 }
