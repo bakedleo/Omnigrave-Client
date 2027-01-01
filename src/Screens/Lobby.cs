@@ -303,11 +303,12 @@ public partial class Lobby : Screen
         var winner = chooser.None || CoinFlip.Hides(Id) ? default : _room["seats"].FirstOrDefault(s => s["seat"].Int == chooser.Int);
         var ready = _room["seats"].Count(s => s["ready"].Bool || s["bot"].Bool && BotReady);
         var deck = _decks?.Selected;
+        var won = App.Upright ? " won the flip" : " won the coin flip";
         string first, second = "";
-        if (seat.None) first = !winner.None ? winner["name"].Str + " won the coin flip" : $"Watching · {ready} of {_room["seats"].Count} players ready";
+        if (seat.None) first = !winner.None ? winner["name"].Str + won : $"Watching · {ready} of {_room["seats"].Count} players ready";
         else if (seat["ready"].Bool)
         {
-            first = !winner.None ? (winner["seat"].Int == seat["seat"].Int ? "You" : winner["name"].Str) + " won the coin flip" : "Ready" + (deck is null ? "" : " · " + deck.Name);
+            first = !winner.None ? (winner["seat"].Int == seat["seat"].Int ? "You" : winner["name"].Str) + won : "Ready" + (deck is null ? "" : " · " + deck.Name);
             if (winner.None) second = "Waiting for your opponent";
         }
         else
