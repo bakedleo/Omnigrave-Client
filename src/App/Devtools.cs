@@ -298,6 +298,9 @@ static class Devtools
                     GD.Print($"away {w[1]}: {frames} pictures drawn meanwhile, {(Play.Open ? "connected" : "NOT connected")} after {Time.GetTicksMsec() - was} ms");
                     break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
+                case "duel": // duel WORD: what the duel shows now, to compare two players, or the same one before and after a break
+                    GD.Print($"duel {(w.Length > 1 ? w[1] : "")}: {Route.Path} {(Route.Now is Duel.DuelScreen desk ? $"{desk.Waits} | offline {desk.Offline} watching {desk.Watching} over {desk.Over is not null} asks {desk.Prompt?.Kind ?? "nothing"} turn {desk.TurnSeat} | {desk.Table?.Told() ?? "no table"}" : Route.Now?.GetType().Name)}");
+                    break;
                 case "stat": // memory: of the app, of the engine, of .NET (taken from the system / in use), of textures and of all else for drawing
                     if (DisplayServer.GetName() != "headless") { var flat = app.GetViewport().Disable3D; await Draw(1); app.GetViewport().Disable3D = flat; await Draw(1); }
                     static long Mb(double b) => (long)(b / (1 << 20));

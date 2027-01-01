@@ -330,7 +330,7 @@ public partial class LobbyDecks : Control
         var counts = zones.Where(z => _zone == "" || z.Key == _zone).SelectMany(z => z.Cards).GroupBy(id => id).Select(g => (Id: g.Key, N: g.Count()))
             .Where(c => $"{c.Id} {Info(c.Id)["name"].Str}".Contains(_filter, StringComparison.OrdinalIgnoreCase)).ToList();
         if (counts.All(c => c.Id != _focus)) { _focus = counts.FirstOrDefault().Id ?? ""; _face = ""; }
-        var pictures = App.It.Size.X > 640;
+        var pictures = App.It.Size is { X: > 640, Y: >= 500 };
         if (counts.Count == 0) _cards.Show([(40f, () => Ui.Pad(Ui.Muted("No cards"), 0, 8))]);
         else _cards.Show(counts.Select(c => (44f, (Func<Control>)(() =>
         {
