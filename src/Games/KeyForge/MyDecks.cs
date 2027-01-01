@@ -5,62 +5,135 @@ using Omnigrave.Screens;
 
 namespace Omnigrave.Games.KeyForge;
 
-/// <summary>The player's own decks on Decks of KeyForge, with their own key. The key stays on this device and goes to that website alone, which is asked only when the player presses a button.</summary>
-static class MyDecks
+/// <summary>A website that knows which decks a player has. Their key or sign-in stays on this device and goes to that website alone, which is asked only when the player presses a button.</summary>
+abstract class DeckSite(string id, string name, string host)
 {
-    const string Site = "https://decksofkeyforge.com", KeyFile = "user://keyforge-dok.key";
-    public const string Name = "Decks of KeyForge";
-    readonly record struct Listed(string Source, string Name, string Line);
-    // Refusals that would meet every deck after this one too.
-    static readonly string[] Ends = ["offline", "signed_out", "import_no_key", "import_site", "no_import"];
+    public readonly record struct Listed(string Source, string Name, string Line);
 
+    public string Name => name;
+    /// <summary>The website's own page to sign in on. Without one the player pastes a key.</summary>
+    public virtual SiteWindow.Ask? SignIn => null;
+    /// <summary>Where a player finds their key.</summary>
+    public virtual string KeyPage => "";
+    protected abstract (string Header, string Value) Say(string secret);
+    /// <summary>One page of the list, from 1, and whether there are more.</summary>
+    public abstract Task<(List<Listed> Decks, bool More)> Page(string secret, int page);
+
+    /// <summary>The ones this device can ask.</summary>
+    public static IEnumerable<DeckSite> All => new DeckSite[] { new DokSite(), new VaultSite() }.Where(s => s.SignIn is null || SiteWindow.Can);
+
+    // ---- what is kept ----
     static string Lock => OS.GetUniqueId() + "keyforge";
-    static string Key { get { if (!Godot.FileAccess.FileExists(KeyFile)) return ""; using var f = Godot.FileAccess.OpenEncryptedWithPass(KeyFile, Godot.FileAccess.ModeFlags.Read, Lock); return f?.GetAsText() ?? ""; } }
-    static void Keep(string key)
+    string FileName => $"user://keyforge-{id}-{string.Concat(Session.Me["id"].Str.Where(char.IsAsciiLetterOrDigit))}.key";
+    /// <summary>The key or sign-in of whoever is signed in to Omnigrave. Empty when there is none.</summary>
+    public string Secret
     {
-        if (key == "") { DirAccess.RemoveAbsolute(KeyFile); return; }
-        using var f = Godot.FileAccess.OpenEncryptedWithPass(KeyFile, Godot.FileAccess.ModeFlags.Write, Lock);
-        f?.StoreString(key);
+        get
+        {
+            // Up to 0.2-20 there was one for everybody on the device.
+            var old = $"user://keyforge-{id}.key";
+            if (Godot.FileAccess.FileExists(old)) { if (Godot.FileAccess.FileExists(FileName)) DirAccess.RemoveAbsolute(old); else DirAccess.RenameAbsolute(old, FileName); }
+            if (!Godot.FileAccess.FileExists(FileName)) return "";
+            using var f = Godot.FileAccess.OpenEncryptedWithPass(FileName, Godot.FileAccess.ModeFlags.Read, Lock);
+            return f?.GetAsText() ?? "";
+        }
+        set
+        {
+            if (value == "") { DirAccess.RemoveAbsolute(FileName); return; }
+            using var f = Godot.FileAccess.OpenEncryptedWithPass(FileName, Godot.FileAccess.ModeFlags.Write, Lock);
+            f?.StoreString(value);
+        }
     }
 
-    static async Task<List<Listed>> Ask(string key)
+    // ---- asking ----
+    /// <summary>For trying: OMNIGRAVE_SITES=http://127.0.0.1:5090 stands in for the websites. Each is then a folder there, named after its host.</summary>
+    static readonly string Stand = OS.GetEnvironment("OMNIGRAVE_SITES").TrimEnd('/');
+    static readonly System.Net.Http.HttpClient Http = new(new SocketsHttpHandler { AutomaticDecompression = System.Net.DecompressionMethods.All, UseCookies = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(40) };
+
+    protected async Task<J> Get(string secret, string path)
     {
-        using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(40) };
-        using var ask = new HttpRequestMessage(HttpMethod.Get, Site + "/public-api/v1/my-decks");
-        if (!ask.Headers.TryAddWithoutValidation("Api-Key", key)) throw new ApiError("site_signed_out", $"Your {Name} key: it holds signs a key can't have. Copy it again.", 0);
+        using var ask = new HttpRequestMessage(HttpMethod.Get, (Stand == "" ? "https://" + host : $"{Stand}/{host}") + path);
+        ask.Headers.UserAgent.ParseAdd("Omnigrave-deck-import/1.0");
+        ask.Headers.Accept.ParseAdd("application/json");
+        var (header, value) = Say(secret);
+        if (!ask.Headers.TryAddWithoutValidation(header, value)) throw new ApiError("site_signed_out", $"Your {Name} key: it holds signs a key can't have. Copy it again.", 0);
         try
         {
-            using var got = await http.SendAsync(ask);
-            if ((int)got.StatusCode is 401 or 403) throw new ApiError("site_signed_out", $"Your {Name} key: the website doesn't know it. Copy it again.", 401);
+            using var got = await Http.SendAsync(ask);
+            if ((int)got.StatusCode is 401 or 403) throw new ApiError("site_signed_out", SignIn is null ? $"Your {Name} key: the website doesn't know it. Copy it again." : $"{Name}: your sign-in has ended. Sign in again.", 401);
             if ((int)got.StatusCode == 429) throw new ApiError("import_busy", $"{Name} wants a pause. Try again in a minute.", 429);
             if (!got.IsSuccessStatusCode) throw new ApiError("import_site", $"{Name} did not answer. Try again later.", (int)got.StatusCode);
-            return Read(J.Parse(await got.Content.ReadAsByteArrayAsync()));
+            return J.Parse(await got.Content.ReadAsByteArrayAsync());
         }
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException) { throw new ApiError("offline", $"{Name} can't be reached.", 0); }
-        catch (JsonException) { throw new ApiError("import_bad", $"{Name} sent something this app can't read. Try again later.", 0); }
+        catch (JsonException) { throw Unread; }
     }
+    protected ApiError Unread => new("import_bad", $"{Name} sent something this app can't read. Try again later.", 0);
 
-    /// <summary>A wish isn't a deck the player has.</summary>
-    static List<Listed> Read(J all) => [.. all.Where(r => !r["wishlist"].Bool || r["ownedByMe"].Bool).Select(r => r["deck"].IsObject ? r["deck"] : r).Where(d => Guid.TryParse(d["keyforgeId"].Str, out _))
-        .Select(d => new Listed(d["keyforgeId"].Str, d["name"].Or("Deck " + d["keyforgeId"].Str[..8]), string.Join(" · ", new[] { d["expansion"].Str is { Length: > 0 } set ? Names.Set(set) : "" }.Concat(d["housesAndCards"].Select(h => Names.House(h["house"].Str))).Where(s => s != ""))))
-        .DistinctBy(d => d.Source)];
+    protected static Listed One(J d, string source, IEnumerable<string> line) => new(source, d["name"].Or("Deck " + source[..8]), string.Join(" · ", line.Where(s => s != "")));
+}
+
+/// <summary>Decks of KeyForge, with the player's own key. It sends everything at once.</summary>
+sealed class DokSite() : DeckSite("dok", "Decks of KeyForge", "decksofkeyforge.com")
+{
+    public override string KeyPage => "https://decksofkeyforge.com/about/sellers-and-devs";
+    protected override (string, string) Say(string secret) => ("Api-Key", secret);
+
+    public override async Task<(List<Listed>, bool)> Page(string secret, int page)
+    {
+        var all = await Get(secret, "/public-api/v1/my-decks");
+        if (!all.IsList) throw Unread;
+        // A wish isn't a deck the player has.
+        return ([.. all.Where(r => !r["wishlist"].Bool || r["ownedByMe"].Bool).Select(r => r["deck"].IsObject ? r["deck"] : r).Where(d => Guid.TryParse(d["keyforgeId"].Str, out _))
+            .Select(d => One(d, d["keyforgeId"].Str, new[] { d["expansion"].Str is { Length: > 0 } set ? Names.Set(set) : "" }.Concat(d["housesAndCards"].Select(h => Names.House(h["house"].Str)))))], false);
+    }
+}
+
+/// <summary>The Master Vault, signed in on its own page.</summary>
+sealed class VaultSite() : DeckSite("vault", "Master Vault", Host)
+{
+    const string Host = "www.keyforgegame.com";
+    const int Size = 10;
+    string _player = "";
+
+    public override SiteWindow.Ask SignIn => new(Name, $"https://{Host}/my-decks", Host, "Authorization", "Token ");
+    protected override (string, string) Say(string secret) => ("Authorization", "Token " + secret);
+
+    public override async Task<(List<Listed>, bool)> Page(string secret, int page)
+    {
+        // The list lies under the player's own ID, which their profile gives.
+        if (page == 1 || _player == "") _player = Guid.TryParse((await Get(secret, "/api/users/self/"))["data"]["id"].Str, out var id) ? id.ToString() : throw Unread;
+        var got = await Get(secret, $"/api/users/v2/{_player}/decks/?page={page}&page_size={Size}&search=&ordering=-date");
+        var rows = got["data"];
+        if (!rows.IsList) throw Unread;
+        List<Listed> decks = [.. rows.Where(d => Guid.TryParse(d["id"].Str, out _)).Select(d => One(d, d["id"].Str, d["_links"]["houses"].Select(h => Names.House(h.Str))))];
+        if (rows.Count > 0 && decks.Count == 0) throw Unread;
+        return (decks, rows.Count > 0 && page * Size < got["count"].Int);
+    }
+}
+
+/// <summary>The window in which a player lists their decks on a website and brings them in.</summary>
+static class MyDecks
+{
+    // Refusals that would meet every deck after this one too.
+    static readonly string[] Ends = ["offline", "signed_out", "sign_in", "import_no_key", "import_site", "no_import"];
 
     /// <summary>Decks that are here already, by name, cost no request. Saved names are cut to 60 letters.</summary>
-    static HashSet<string> Here(List<Listed> of)
+    static HashSet<string> Here(List<DeckSite.Listed> of)
     {
         var names = DeckBook.Of(Catalog.Game).Select(d => d["name"].Str.ToLowerInvariant()).ToHashSet();
         return [.. of.Where(d => names.Contains(DeckBook.Cut(d.Name, 60).ToLowerInvariant())).Select(d => d.Source)];
     }
 
     /// <summary>`kept` runs when decks were added and the window is closed.</summary>
-    public static void Open(Action kept)
+    public static void Open(DeckSite site, Action kept)
     {
-        var (key, busy, stop, listed, added) = (Key, false, false, false, 0);
-        List<Listed> decks = [];
+        var (secret, busy, stop, listed, added) = (site.Secret, false, false, false, 0);
+        List<DeckSite.Listed> decks = [];
         HashSet<string> here = [], picked = [];
         var (said, bad, typed) = ("", "", "");
         var body = new MarginContainer();
-        App.Dialog(Name, Ui.Pad(body, 16, 12, 16, 16), 700, () => { stop = true; if (added > 0) kept(); });
+        App.Dialog(site.Name, Ui.Pad(body, 16, 12, 16, 16), 700, () => { stop = true; if (added > 0) kept(); });
 
         bool There() => GodotObject.IsInstanceValid(body) && body.IsInsideTree();
         async void Work(Func<Task> job)
@@ -69,21 +142,31 @@ static class MyDecks
             (busy, stop, bad) = (true, false, "");
             Show();
             try { await job(); }
-            catch (ApiError e) { bad = e.Message; if (e.Code == "site_signed_out") { Keep(""); key = ""; } }
+            catch (ApiError e) { bad = e.Message; if (e.Code == "site_signed_out") { site.Secret = secret = ""; (decks, listed, said) = ([], false, ""); } }
             busy = false;
             if (There()) Show();
         }
 
-        async Task List()
+        // Page after page until the website has no more, or Stop.
+        async Task List(string with)
         {
-            (decks, picked, said) = ([], [], "");
+            (decks, picked, here, said, listed) = ([], [], [], "", false);
             await DeckBook.Load();
-            decks = await Ask(key);
-            here = Here(decks);
+            for (var page = 1; !stop; page++)
+            {
+                if (page > 1) { await Task.Delay(500); if (stop) break; }
+                var (got, more) = await site.Page(with, page);
+                if (secret != with) site.Secret = secret = with;
+                var fresh = got.Where(d => decks.All(h => h.Source != d.Source)).DistinctBy(d => d.Source).ToList();
+                decks.AddRange(fresh);
+                here = Here(decks);
+                if (There()) Show();
+                if (!more || fresh.Count == 0) break;
+            }
             listed = true;
         }
 
-        async Task Bring(List<Listed> chosen)
+        async Task Bring(List<DeckSite.Listed> chosen)
         {
             int done = 0, had = 0, failed = 0;
             var more = 0;
@@ -114,7 +197,7 @@ static class MyDecks
                 Tell("Importing");
             }
             picked = [];
-            Tell("Done");
+            Tell(stop ? "Stopped" : "Done");
         }
 
         ScrollContainer? scroll = null;
@@ -125,16 +208,24 @@ static class MyDecks
             body.Clear();
             var col = Ui.Col(8);
             body.AddChild(col);
-            if (key == "")
+            if (secret == "" && site.SignIn is { } page)
+            {
+                // The website is asked with what its page gave, and only when that works is it kept.
+                async Task Enter() { if (await SiteWindow.SignIn(page) is { } got && There()) await List(got); }
+                if (bad != "") col.AddChild(Ui.Lines(bad, Look.Red2));
+                col.AddChild(Ui.Row(8, DeckPage.Credit(page.Host, page.Page), Ui.Space(), Ui.Button("Sign In", () => Work(Enter), primary: true).Do(b => b.Disabled = busy)));
+                return;
+            }
+            if (secret == "")
             {
                 Button save = null!;
                 LineEdit input = null!;
-                void Go() => Work(async () => { decks = await Ask(typed.Trim()); Keep(key = typed.Trim()); typed = ""; await DeckBook.Load(); here = Here(decks); listed = true; });
+                void Go() => Work(async () => { await List(typed.Trim()); typed = ""; });
                 input = Ui.Input("", typed, t => { typed = t; save.Disabled = t.Trim() == ""; }, true);
                 input.TextSubmitted += _ => { if (!save.Disabled) Go(); };
                 save = Ui.Button("Save", Go, primary: true).Do(b => b.Disabled = busy || typed.Trim() == "");
                 input.Editable = !busy;
-                col.With(Ui.Field($"Your {Name} Key", input), bad == "" ? null : Ui.Lines(bad, Look.Red2), Ui.Row(8, DeckPage.Credit("Get Your Key", Site + "/about/sellers-and-devs"), Ui.Space(), save));
+                col.With(Ui.Field($"Your {site.Name} Key", input), bad == "" ? null : Ui.Lines(bad, Look.Red2), Ui.Row(8, DeckPage.Credit("Get Your Key", site.KeyPage), Ui.Space(), save));
                 if (!busy && !App.Touch) Callable.From(() => { if (GodotObject.IsInstanceValid(input)) input.GrabFocus(); }).CallDeferred();
                 return;
             }
@@ -160,15 +251,16 @@ static class MyDecks
             if (said != "") col.AddChild(Ui.Text(said, null, 13, 600));
             if (bad != "") col.AddChild(Ui.Lines(bad, Look.Red2));
             var fresh = decks.Where(d => !here.Contains(d.Source)).ToList();
-            var foot = Ui.Flow(8, Ui.Button("Remove Key", () => { Keep(""); (key, decks, listed, said) = ("", [], false, ""); Show(); }, kind: "Ghost").Do(b => b.Disabled = busy), DeckPage.Credit("Deck data from Decks of KeyForge"));
-            foot.Alignment = FlowContainer.AlignmentMode.End;
+            Control[] about = [Ui.Button(site.SignIn is null ? "Remove Key" : "Sign Out", () => { site.Secret = secret = ""; (decks, listed, said, bad) = ([], false, "", ""); Show(); }, kind: "Ghost").Do(b => b.Disabled = busy), DeckPage.Credit("Deck data from Decks of KeyForge")];
+            // Upright there is no room for all of it side by side.
+            Container foot = App.Upright ? Ui.Flow(8, about).Do(f => f.Alignment = FlowContainer.AlignmentMode.End) : Ui.Row(8, [.. about, Ui.Space()]);
             if (busy) foot.AddChild(Ui.Button("Stop", () => stop = true));
-            else if (!listed) foot.AddChild(Ui.Button("List Decks", () => Work(List), primary: true));
+            else if (!listed) foot.AddChild(Ui.Button("List Decks", () => Work(() => List(secret)), primary: true));
             else foot.With(Ui.Button("Import Selected", () => Work(() => Bring([.. decks.Where(d => picked.Contains(d.Source))]))).Do(b => b.Disabled = picked.Count == 0),
                 Ui.Button("Import All", () => Work(() => Bring(decks)), primary: true).Do(b => b.Disabled = fresh.Count == 0));
             col.AddChild(foot);
         }
 
-        if (key != "") Work(List); else Show();
+        if (secret != "") Work(() => List(secret)); else Show();
     }
 }
