@@ -274,7 +274,7 @@ public partial class DuelScreen : Screen
         if (_phase == "siding" && room["phase"].Str == "playing") _begins = true;
         _phase = room["phase"].Str;
         // A lobby that waits for a rematch is not this duel any more: the finished table keeps its names and its score.
-        if (room["phase"].Str == "waiting" && !View.None) return;
+        if (room["phase"].Str == "waiting" && !View.None) { Change(); return; }
         if (room["phase"].Str == "siding") _queue.Enqueue((() => { _state = room; Change(); }, null)); else { _state = room; Change(); }
     }
 
