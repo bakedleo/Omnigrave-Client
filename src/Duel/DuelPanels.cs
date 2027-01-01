@@ -95,7 +95,11 @@ public partial class DuelScreen
         _foot = Ui.Col(0);
         var waits = Ui.Scroll(_order);
         waits.SizeFlagsVertical = SizeFlags.Fill;
-        _order.Resized += () => waits.CustomMinimumSize = new(0, Math.Min(_order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f));
+        var order = _order;
+        void Stand() { if (IsInstanceValid(order) && IsInstanceValid(waits)) waits.CustomMinimumSize = new(0, Math.Min(order.GetCombinedMinimumSize().Y, App.It.Size.Y * .24f)); }
+        order.Resized += Stand;
+        // Words that wrap know their height only once they have their width.
+        order.MinimumSizeChanged += () => Callable.From(Stand).CallDeferred();
         // The bar always has its room, taken from the margin: if it came and went, the picture would make room for it and it would go again, for ever.
         var card = Ui.Scroll(Ui.Pad(_card, 12, 10, App.Touch ? 12 : 6, 10)).Grow(true);
         if (card.VerticalScrollMode == ScrollContainer.ScrollMode.Auto) card.VerticalScrollMode = ScrollContainer.ScrollMode.Reserve;

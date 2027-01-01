@@ -69,8 +69,9 @@ public partial class DuelScreen
         // ---- steps ----
         void Go(int to)
         {
+            if (_frames.Count == 0) return;
             to = Math.Clamp(to, 0, _frames.Count - 1);
-            if (_frames.Count == 0 || to == _at) return;
+            if (to == _at) return;
             var follows = to == _at + 1 && _at >= 0 && !Filming;
             var (before, now) = (_at < 0 ? -1 : _frames[_at]["lastSeq"].Long, _frames[to]);
             _at = to;

@@ -104,7 +104,7 @@ static class Devtools
                     break;
                 case "wait": await Wait(N(1)); break;
                 case "size": DisplayServer.WindowSetMinSize(default); app.GetTree().Root.MinSize = default; app.GetTree().Root.Mode = Window.ModeEnum.Windowed; app.GetTree().Root.Size = new((int)N(1), (int)N(2)); await Wait(.5); break;
-                case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(new InputEventKey { Pressed = true, Unicode = c }); break;
+                case "type": foreach (var c in line[5..].StartsWith("@") ? File.ReadAllText(line[6..]).Trim() : line[5..]) Input.ParseInputEvent(c == '\n' ? new InputEventKey { Pressed = true, Keycode = Key.Enter } : new InputEventKey { Pressed = true, Unicode = c }); break;
                 case "key": /* also ctrl+z */ if (w[1].StartsWith("ctrl+")) { foreach (var down in new[] { true, false }) Input.ParseInputEvent(new InputEventKey { Pressed = down, CtrlPressed = true, Keycode = OS.FindKeycodeFromString(w[1][5..]) }); break; } Input.ParseInputEvent(new InputEventKey { Pressed = true, Keycode = OS.FindKeycodeFromString(w[1]) }); Input.ParseInputEvent(new InputEventKey { Pressed = false, Keycode = OS.FindKeycodeFromString(w[1]) }); break;
                 case "tap":
                     var at = new Vector2(N(1), N(2)) * App.Scale;

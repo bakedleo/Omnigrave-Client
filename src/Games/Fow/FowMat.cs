@@ -12,6 +12,8 @@ public sealed partial class FowMat : TableLayout
 {
     sealed record Spot(float X, float Y, float Size, bool Rare, bool Turns);
     sealed record Rest(float X, float Y, float Step, float Size, float Room);
+    /// <summary>Cards in one row before there are two: on a phone the field is so low that a second row would make them tiny.</summary>
+    readonly int _line = 6;
     readonly float _top, _bottom, _high, _half, _stoneY, _stone, _stoneWide, _payY, _pay;
     readonly Dictionary<string, Spot> _piles = [];
     readonly Dictionary<string, Rest> _rest = [];
@@ -26,6 +28,7 @@ public sealed partial class FowMat : TableLayout
         var field = V("field");
         _wide = (4.8f, mat["field"]["top"].F, mat["field"]["bottom"].F);
         (_top, _bottom, _high, _half) = (field["top"].F, field["bottom"].F, field["size"].F, form == "" ? 4.55f : field["half"].FOr(4.85f));
+        if (form is "tall" or "low") _line = form == "low" ? 10 : 9;
         var stones = V("stones");
         (_stoneY, _stone, _stoneWide) = (stones["y"].F, stones["size"].F, stones["wide"].F);
         (_payY, _pay) = (V("payment").F, V("paySize").FOr(.86f));
@@ -176,7 +179,7 @@ public sealed partial class FowMat : TableLayout
         return c.Key;
     }
 
-    /// <summary>The cards in play, in one row up to six, then in more, as large as they fit. A card the player moved lies where it was put, or at the nearest free place.</summary>
+    /// <summary>The cards in play, in one row up to `_line`, then in more, as large as they fit. A card the player moved lies where it was put, or at the nearest free place.</summary>
     List<Box> Field(List<Piece> field, int side)
     {
         var (saved, split) = side > 0 ? (Saved, Split) : (_theirs, _theirSplit);
@@ -193,7 +196,7 @@ public sealed partial class FowMat : TableLayout
         var roots = field.Where(p => under.ContainsKey(p.Key)).ToList();
         var n = roots.Count;
         if (n == 0) return _boxesOf[side > 0 ? 0 : 1] = [];
-        int rows = n <= 6 ? 1 : Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(n / 5f)), 2, 5), cols = (n + rows - 1) / rows;
+        int rows = n <= _line ? 1 : Math.Clamp((int)MathF.Ceiling(MathF.Sqrt(n / 5f)), 2, 5), cols = (n + rows - 1) / rows;
         float dx = 2 * _half / cols, dy = (_top - _bottom) / rows, step = roots.Any(c => c.Turned && under[c.Key].Count > 0) ? dx : Math.Min(dx, 2.45f);
         var boxes = roots.Select((card, i) =>
         {
@@ -218,6 +221,21 @@ public sealed partial class FowMat : TableLayout
             {
                 int row = i / cols, count = Math.Min(cols, n - row * cols);
                 boxes[i].HomeX = boxes[i].X = (i % cols - (count - 1) / 2f) * step + (row % 2 == 1 ? 1 : -1) * ((cols - count) % 2 != 0 ? -1 : 1) * shift;
+            }
+        }
+        // On a phone turned cards take the room they need from the upright ones, so that all keep one size.
+        if (_line > 6 && rows == 1 && boxes.Max(b => b.Size) > boxes.Min(b => b.Size) * 1.03f)
+        {
+            float Breadth(Box b) => b.Card.Turned ? 1 + 2 * b.Lip / b.Size * b.Under.Count : .717f;
+            float size = Math.Min(boxes.Max(b => b.Size), (2 * _half - .19f * n) / boxes.Sum(Breadth)), x = -(boxes.Sum(Breadth) * size + .19f * n) / 2;
+            foreach (var b in boxes)
+            {
+                float tall = b.Lip / b.Size * b.Under.Count, own = Math.Min(size, (dy - .42f) / (b.Card.Turned ? 1 : 1 + tall)), cell = Breadth(b) * size + .19f, half = own * (b.Card.Turned ? .717f : 1) / 2;
+                (b.Lip, b.Size) = (b.Lip / b.Size * own, own);
+                (b.W, b.Down, b.Up) = (cell / 2, half + .31f, half + .05f + (b.Card.Turned ? 0 : tall * own));
+                b.HomeX = b.X = x + cell / 2;
+                b.HomeY = b.Y = _top - dy / 2 + (b.Down - b.Up) / 2;
+                x += cell;
             }
         }
         bool Put(Box b) => saved.ContainsKey(b.Card.Key);
