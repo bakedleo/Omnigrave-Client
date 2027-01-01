@@ -96,12 +96,12 @@ sealed class SiteWindowWindows : SynchronizationContext
             if (RegisterClassExW(ref c) == 0) throw new InvalidOperationException("no window class");
             _known = true;
         }
-        // In the middle of the app, 680 x 860 at the screen's own scale, and never larger than the screen.
+        // In the middle of the app, 840 x 860 at the screen's own scale, and never larger than the screen.
         var screen = new Screen { Size = Marshal.SizeOf<Screen>() };
         GetMonitorInfoW(MonitorFromWindow(app, 1), ref screen);
         var by = app == 0 ? 1 : Math.Max(96, GetDpiForWindow(app)) / 96f;
         if (app == 0 || !GetWindowRect(app, out var over) || IsIconic(app)) over = screen.Work;
-        int w = Math.Min((int)(680 * by), screen.Work.R - screen.Work.L), h = Math.Min((int)(860 * by), screen.Work.B - screen.Work.T);
+        int w = Math.Min((int)(840 * by), screen.Work.R - screen.Work.L), h = Math.Min((int)(860 * by), screen.Work.B - screen.Work.T);
         int x = Math.Clamp((over.L + over.R - w) / 2, screen.Work.L, screen.Work.R - w), y = Math.Clamp((over.T + over.B - h) / 2, screen.Work.T, screen.Work.B - h);
         var window = CreateWindowExW(0, "OmnigraveSignIn", title, 0x00CF0000, x, y, w, h, 0, 0, module, 0);
         if (window == 0) throw new InvalidOperationException("error " + Marshal.GetLastWin32Error());
