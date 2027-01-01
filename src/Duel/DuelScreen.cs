@@ -122,7 +122,7 @@ public partial class DuelScreen : Screen
     async void Online(bool on)
     {
         if (!Omnigrave.Play.Its(Room)) return;
-        if (!on) { ClaimAt = SideUntil = null; _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
+        if (!on) { ClaimAt = SideUntil = null; (_begins, _phase) = (false, ""); _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
         if (_ready) await Back();
     }
 
@@ -268,20 +268,33 @@ public partial class DuelScreen : Screen
         return b["reason"].Str switch { "declined" => mine ? "Undo declined" : null, "timeout" => mine ? "No answer to your undo" : null, "nothing" => "Nothing to undo", _ => null };
     }
 
+    /// <summary>The duel is over and its lobby is open again.</summary>
+    bool _lobby;
     void RoomChanged(J room)
     {
         if (room["roomId"].Str != Room) return;
         Gone(room);
+        if (_phase == "siding" && room["phase"].Str == "playing") _begins = true;
+        _phase = room["phase"].Str;
         // A lobby that waits for a rematch is not this duel any more: the finished table keeps its names and its score.
-        if (room["phase"].Str == "waiting" && !View.None) return;
+        if (room["phase"].Str == "waiting" && !View.None) { _lobby = true; Change(); return; }
+        _lobby = false;
         if (room["phase"].Str == "siding") _queue.Enqueue((() => { _state = room; Change(); }, null)); else { _state = room; Change(); }
     }
+
+    /// <summary>A new game of the match has begun, and its first board is still to come.</summary>
+    bool _begins;
+    string _phase = "";
+    /// <summary>Is this the board of a later game? After an undo the server may send the end of a game again under the number of the next: then only its events tell, which start anew.</summary>
+    static bool Later(J was, J v) => was["game"].Int != v["game"].Int || v["lastSeq"].Long < was["lastSeq"].Long && v["rewinds"].Int <= was["rewinds"].Int;
 
     void Arrive(J v)
     {
         var board = Rules.Read(v["board"]);
         if (_latest.None) Stages.Tell("duel", "first board");
-        var fresh = _latest.None || _latest["game"].Int != v["game"].Int || _latest["rewinds"].Int != v["rewinds"].Int;
+        var next = !_latest.None && (_begins || Later(_latest, v));
+        _begins = false;
+        var fresh = _latest.None || next || _latest["rewinds"].Int != v["rewinds"].Int;
         if (fresh) while (_queue.Count > 0) _queue.Dequeue().Do();
         if (fresh) _held = 0;
         var (before, news) = (_latestBoard, _arrived.ToList());
@@ -290,7 +303,9 @@ public partial class DuelScreen : Screen
         foreach (var (step, own) in fresh || before is null ? [(board, news)] : Rules.Steps(before, news, board))
         {
             if (own.Count > 0) _queue.Enqueue((() => { Note(own); _coming.AddRange(own); Rules.News(own); }, null));
-            _queue.Enqueue((() => Take(v, step), () => _takes));
+            var first = next;
+            _queue.Enqueue((() => Take(v, step, first), () => _takes));
+            next = false;
         }
     }
     float _takes;
@@ -299,13 +314,18 @@ public partial class DuelScreen : Screen
     /// <summary>What the duel waits for, for the tools.</summary>
     public string Waits => $"{_queue.Count} steps wait, {_held - Time.GetTicksMsec():0} ms held, table {(_ready ? Table is null ? "missing" : "there" : "not ready")}, coin {Screens.CoinFlip.Open}";
 
+    /// <summary>The games of the match that had a winner when this one began; -1 when it was over already.</summary>
+    int _counted = -1;
+    int Counted => _state["wins"][0].Int + _state["wins"][1].Int;
+
     /// <summary>This board is on the table now. Its question follows.</summary>
-    void Take(J v, object board)
+    void Take(J v, object board, bool next)
     {
-        var again = View.None || View["game"].Int != v["game"].Int || View["rewinds"].Int != v["rewinds"].Int;
-        if (!View.None && View["game"].Int != v["game"].Int) { Log = []; Over = null; _next = false; if (Table is not null) Table.Over = false; }
+        next |= !View.None && Later(View, v);
+        var again = View.None || next || View["rewinds"].Int != v["rewinds"].Int;
+        if (next) { Log = []; Over = null; _next = false; if (Table is not null) Table.Over = false; }
         else if (!View.None && View["rewinds"].Int != v["rewinds"].Int) Log = [.. Log.Where(l => l["seq"].Long <= v["lastSeq"].Long)];
-        if (again) Rules.Lost();
+        if (again) { Rules.Lost(); _counted = _state["phase"].Str == "playing" ? Counted : -1; }
         Forget();
         Offline = Restoring = _undoRefused = false;
         var before = again ? null : Board;

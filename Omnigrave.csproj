@@ -19,4 +19,12 @@
     <TrimmerRootAssembly Include="GodotSharp" />
     <TrimmerRootAssembly Include="$(TargetName)" />
   </ItemGroup>
+  <!-- The system's own browser, for the window in which a player signs in on another website. Only its core: the rest is for other kinds of apps. -->
+  <ItemGroup Condition=" '$(GodotTargetPlatform)' == 'windows' ">
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4443.33" ExcludeAssets="build;buildTransitive;compile" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup Condition=" '$(GodotTargetPlatform)' == 'windows' and '$(PkgMicrosoft_Web_WebView2)' != '' ">
+    <Reference Include="$(PkgMicrosoft_Web_WebView2)/lib_manual/netcoreapp3.0/Microsoft.Web.WebView2.Core.dll" />
+    <Content Include="$(PkgMicrosoft_Web_WebView2)/LICENSE.txt" Link="WebView2-LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
