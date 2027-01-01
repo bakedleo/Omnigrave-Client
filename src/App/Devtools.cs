@@ -51,6 +51,22 @@ static class Devtools
         _gaps = false;
     }
 
+    static string Words(Control c) => (c is Label l ? l.Text : c is Button t ? t.Text : "").Replace('\n', ' ');
+
+    /// <summary>What can be read or tapped and reaches beyond this room.</summary>
+    static List<(Control What, Rect2 Part)> Beyond(App app, Rect2 room)
+    {
+        var all = new List<(Control, Rect2)>();
+        foreach (var c in app.FindChildren("*", "", true, false).OfType<Control>())
+        {
+            if (!c.IsVisibleInTree() || !(c is BaseButton or LineEdit or TextEdit || c is Label { Text.Length: > 0 })) continue;
+            var part = c.GetGlobalRect();
+            for (var p = c.GetParent(); p is not null; p = p.GetParent()) if (p is Control { ClipContents: true } or ScrollContainer) part = part.Intersection(((Control)p).GetGlobalRect());
+            if (part.Area >= 4 && !room.Encloses(part) && !c.GetPath().ToString().Contains("Keys")) all.Add((c, part));
+        }
+        return all;
+    }
+
     public static async void Start(App app)
     {
         var args = OS.GetCmdlineUserArgs();
@@ -197,6 +213,8 @@ static class Devtools
                         same = what == last_ ? same + 1 : 0; last_ = what;
                         if (same == 12) { GD.Print("stuck: ", what[..Math.Min(300, what.Length)]); await Shot("stuck"); }
                         if (w.Length > 5 && asked > 12 && p.Kind == w[5]) break; // auto … SEED KIND: stops at a later question of this kind
+                        // Words or buttons that run out of the window.
+                        if (Beyond(app, new Rect2(Vector2.Zero, App.It.Size).Grow(2)) is { Count: > 0 } out_ && windows.Add("cut " + p.Kind)) { foreach (var (c, part) in out_.Take(4)) GD.Print($"cut: {p.Kind} \"{Words(c)}\" {part.Position.X:0},{part.Position.Y:0} to {part.End.X:0},{part.End.Y:0}"); await Shot("cut"); }
                         if (windows.Add(p.Kind) || asked % (int)N(3) == 0) { await Shot(p.Kind); quiet = Time.GetTicksMsec(); } // a picture can take a minute without a graphics card
                         var can = p.Options.Where(o => o.Kind is not ("shuffle" or "surrender")).ToList();
                         if (can.Count == 0 || p.Many && p.Min == 0 && pick.Next(3) == 0) { duel.Send(); continue; }
@@ -276,16 +294,9 @@ static class Devtools
                 case "clear": // clear NAME: what can be read or tapped but lies under the notch, the island, the home bar or outside the window
                     var room = App.Clear.Grow(1);
                     if (App.Phone && !App.Upright) room.Size += new Vector2(0, 8);
-                    var under = 0;
-                    foreach (var c in app.FindChildren("*", "", true, false).OfType<Control>())
-                    {
-                        if (!c.IsVisibleInTree() || !(c is BaseButton or LineEdit or TextEdit || c is Label { Text.Length: > 0 })) continue;
-                        var part = c.GetGlobalRect();
-                        for (var p = c.GetParent(); p is not null; p = p.GetParent()) if (p is Control { ClipContents: true } or ScrollContainer) part = part.Intersection(((Control)p).GetGlobalRect());
-                        if (part.Area < 4 || room.Encloses(part) || c.GetPath().ToString().Contains("Keys")) continue;
-                        if (under++ < 12) GD.Print($"clear {w[1]}: {c.GetClass()} \"{(c is Label l ? l.Text : c is Button t ? t.Text : "").Replace('\n', ' ')}{(c.TooltipText)}\" {part.Position.X:0},{part.Position.Y:0} to {part.End.X:0},{part.End.Y:0} in {c.GetParent()?.GetParent()?.GetType().Name}");
-                    }
-                    GD.Print($"clear {w[1]}: {under} under an edge");
+                    var under = Beyond(app, room);
+                    foreach (var (c, part) in under.Take(12)) GD.Print($"clear {w[1]}: {c.GetClass()} \"{Words(c)}{(c.TooltipText)}\" {part.Position.X:0},{part.Position.Y:0} to {part.End.X:0},{part.End.Y:0} in {c.GetParent()?.GetParent()?.GetType().Name}");
+                    GD.Print($"clear {w[1]}: {under.Count} under an edge");
                     break;
                 case "away": // away SECONDS: as if another app was in front so long
                     var framesBefore = Engine.GetFramesDrawn();

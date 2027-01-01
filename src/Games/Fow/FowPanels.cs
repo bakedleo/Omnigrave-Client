@@ -43,6 +43,12 @@ public static class FowPanels
         return all;
     }
 
+    static float Long(Control c, string text) { c.Theme = Look.Sheet; var x = c.GetThemeFont("font").GetStringSize(text, fontSize: c.GetThemeFontSize("font_size")).X; c.Theme = null; return x; }
+
+    /// <summary>Whether these words and the buttons have room in one line of an upright phone. Words break for the whole width, so they must fit as they are.</summary>
+    static bool Fits(Label words, Control buttons) => Long(words, words.Text) + 10
+        + buttons.GetChildren().OfType<Control>().Sum(c => 6 + (c is Button { Text: not "" } b ? Long(b, b.Text) + 30 : c.CustomMinimumSize.X)) <= App.It.Size.X - 28;
+
     /// <summary>The open question: what it asks, what is paid, and its buttons.</summary>
     /// <param name="endTurn">Asks first when the player wants that.</param>
     public static List<Control> Question(FowDuel d, Action<FowOption> endTurn, bool phone = false, bool tall = false)
@@ -84,14 +90,14 @@ public static class FowPanels
         if (d.Many) buttons.AddChild(Worded(d.Title == "Mulligan" ? d.Picks.Count > 0 ? "Mulligan" : "Keep" : "OK", d.Confirm, true).Do(x => x.Disabled = d.Picks.Count < d.Min));
         if (buttons.GetChildCount() == 0) buttons.Free();
         // Upright they stand beside the cost.
-        else if (tall && d.Pay is not null && all.Count > 0)
+        else if (tall && d.Pay is not null && all.Count > 0 && Fits((Label)all[0], buttons))
         {
             var words = Ui.Col(6, [.. all]).Grow();
             buttons.SizeFlagsHorizontal = Control.SizeFlags.Fill; buttons.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd;
             return [Ui.Row(10, words, Ui.Row(6, [.. Loosened(buttons)]).Do(r => { r.SizeFlagsVertical = Control.SizeFlags.ShrinkEnd; buttons.Free(); }))];
         }
         // Room for the passing below it, without the own life going under.
-        else if (tall && !said && !d.Many && all.Count == 1 && buttons.GetChildCount() <= 2)
+        else if (tall && !said && !d.Many && all.Count == 1 && all[0] is Label one && Fits(one, buttons))
         {
             buttons.SizeFlagsHorizontal = Control.SizeFlags.Fill; all[0].SizeFlagsVertical = Control.SizeFlags.ShrinkCenter;
             return [Ui.Row(10, all[0].Grow(), Ui.Row(6, [.. Loosened(buttons)]).Do(_ => buttons.Free()))];
