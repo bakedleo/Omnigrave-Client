@@ -103,7 +103,7 @@ public partial class DuelScreen
         {
             _order = null; waits.Free();
             _logged = 0;
-            waits = _logScroll = Ui.Scroll(Ui.Pad(_logLines = Ui.Col(2), 12, 8)).Grow(true);
+            waits = _logScroll = Following(Ui.Scroll(Ui.Pad(_logLines = Ui.Col(2), 12, 8))).Grow(true);
             card.SizeFlagsStretchRatio = 2.3f;
         }
         var below = Ui.Col(0, Head(_orderHead), waits);
@@ -381,7 +381,7 @@ public partial class DuelScreen
         if (!narrow) Leave();
         void Leave()
         {
-            if (over["more"].Bool) { if (!Watching) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
+            if (over["more"].Bool) { if (!Watching && !_next) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
             else { var over_ = _state["phase"].Str == "over"; col.AddChild(Ui.Button(over_ ? "Play" : "Lobby", () => Route.Go(_state["phase"].Str == "over" ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true)); }
         }
     }

@@ -171,7 +171,7 @@ static class Devtools
                     {
                         await Wait(.12);
                         if (duel.Prompt is not null || duel.Over is not null) quiet = Time.GetTicksMsec();
-                        if (Time.GetTicksMsec() - quiet > 40000) { GD.Print("hang: no question for 40 seconds after ", asked, ": ", duel.Waits, ", frames ", Engine.GetProcessFrames()); await Shot("hang"); break; }
+                        if (Time.GetTicksMsec() - quiet > (Arg("patient") is { } most ? ulong.Parse(most) * 1000 : 40000)) { GD.Print("hang: no question for too long after ", asked, ": ", duel.Waits, ", frames ", Engine.GetProcessFrames()); await Shot("hang"); break; }
                         if (duel.Over is not null) { ended = true; await Wait(1.5); await Shot("over"); break; }
                         if (duel.Prompt is not { } p) continue;
                         await Wait(.25);
