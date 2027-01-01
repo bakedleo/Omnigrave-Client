@@ -60,7 +60,7 @@ static partial class ImportDialog
         input = Ui.Input("", "", _ => { list.Clear(); frame.Visible = false; Say(""); Show(); });
         input.TextSubmitted += t => Run(t, Whole());
         go = Ui.Button("Search", () => Run(input.Text, Whole()), primary: true).Do(b => b.Disabled = true);
-        close = App.Dialog("Import Deck", Ui.Pad(Ui.Col(8, Ui.Field("Deck Link, ID or Name", input), problem, frame, Ui.Caps("My Decks"), Ui.Button(MyDecks.Name, () => { close(); MyDecks.Open(kept); }).Do(b => b.SizeFlagsHorizontal = Control.SizeFlags.ShrinkBegin), Ui.Row(8, DeckPage.Credit("Deck data from Decks of KeyForge"), Ui.Space(), go)), 16, 12, 16, 16), 560);
+        close = App.Dialog("Import Deck", Ui.Pad(Ui.Col(8, Ui.Field("Deck Link, ID or Name", input), problem, frame, Ui.Caps("My Decks"), Ui.Row(8, [.. DeckSite.All.Select(s => Ui.Button(s.Name, () => { close(); MyDecks.Open(s, kept); }))]), Ui.Row(8, DeckPage.Credit("Deck data from Decks of KeyForge"), Ui.Space(), go)), 16, 12, 16, 16), 560);
         input.GrabFocus();
     }
 }

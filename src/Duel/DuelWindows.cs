@@ -235,7 +235,7 @@ public partial class DuelScreen
         Task Back() => Omnigrave.Play.Ask("room.unready", Here);
         if (!Rules.Sides)
         {
-            _again = new DuelNext { Go = goFirst => Ready(first, goFirst), Unready = Back, Surrender = Surrender };
+            _again = new DuelNext { Go = goFirst => Ready(first, goFirst), Unready = Back, Surrender = Surrender, Over = () => _form == "tall" || !IsInstanceValid(_field) ? 0 : Math.Max(0, GetGlobalRect().End.X - _field.GetGlobalRect().End.X) };
             _again.Room(_state, Me);
             AddChild(_again.Fill());
             return;

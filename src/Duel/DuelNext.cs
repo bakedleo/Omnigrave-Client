@@ -9,6 +9,8 @@ public partial class DuelNext : CenterContainer
     public Func<bool?, Task> Go = _ => Task.CompletedTask;
     public Func<Task> Unready = () => Task.CompletedTask;
     public Action? Surrender;
+    /// <summary>How much of the right side the rail takes: this stands in the middle of the table.</summary>
+    public Func<float> Over = () => 0;
     J _room;
     int _me;
     bool _sent, _first = true;
@@ -21,11 +23,12 @@ public partial class DuelNext : CenterContainer
     public override void _EnterTree() => Omnigrave.Play.Online += Line;
     public override void _ExitTree() => Omnigrave.Play.Online -= Line;
     void Line(bool open) => Fill();
+    public override void _Process(double delta) { if (-Over() is var right && OffsetRight != right) OffsetRight = right; }
 
     void Fill()
     {
         this.Clear();
-        var lost = !Omnigrave.Play.Open;
+        var lost = !Omnigrave.Play.OpenFor(_room["roomId"].Str);
         var ready = _sent || _room["seats"].FirstOrDefault(s => s["seat"].Int == _me)["ready"].Bool;
         var other = _room["seats"].FirstOrDefault(s => s["seat"].Int != _me);
         var wins = _room["wins"];

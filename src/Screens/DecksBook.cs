@@ -66,10 +66,16 @@ public static class DeckBook
         Decks.Clear(); Orders.Clear(); Sidings.Clear(); _backs = [];
     }
 
+    static DeckBook() => Changed += () => { if (_due || !LocalDuels.Can) return; _due = true; App.It.GetTree().CreateTimer(2).Timeout += () => { _due = false; if (Known && !Outage.On) Outage.Keep("GET", "/api/v1/decks", System.Text.Encoding.UTF8.GetBytes(J.Text(All))); }; };
+    static bool _due;
+    /// <summary>Everything as the server would say it, for a start without the server.</summary>
+    static Body All => new() { ["seq"] = _seq, ["decks"] = Decks.Values.ToList(), ["orders"] = Orders.Select(o => new Body { ["game"] = o.Key, ["ids"] = o.Value.Ids, ["rev"] = o.Value.Rev }).ToList(), ["sidings"] = Sidings.Values.ToList() };
+
     static async Task Fetch()
     {
         var who = _who;
         var first = _seq < 0;
+        if (!first && Outage.On) return;
         var got = await Api.Get("/decks" + (first ? "" : "?after=" + _seq));
         if (who != _who) return;
         _seq = got["seq"].Long;
