@@ -235,21 +235,25 @@ public sealed partial class FowMat : TableLayout
                 boxes[i].HomeX = boxes[i].X = (i % cols - (count - 1) / 2f) * step + (row % 2 == 1 ? 1 : -1) * ((cols - count) % 2 != 0 ? -1 : 1) * shift;
             }
         }
-        // On a phone turned cards take the room they need from the upright ones, so that all keep one size.
-        if (_line > 6 && rows == 1 && boxes.Max(b => b.Size) > boxes.Min(b => b.Size) * 1.03f)
+        // Turned cards take the room they need from the upright ones, so that all in a row keep one size.
+        if (rows == 1 && boxes.Max(b => b.Size) > boxes.Min(b => b.Size) * 1.03f)
         {
             float Breadth(Box b) => b.Card.Turned ? 1 + 2 * b.Lip / b.Size * b.Under.Count : .717f;
-            float size = Math.Min(boxes.Max(b => b.Size), (2 * _half - .19f * n) / boxes.Sum(Breadth)), x = -(boxes.Sum(Breadth) * size + .19f * n) / 2;
+            float all = boxes.Sum(Breadth), size = Math.Min(boxes.Max(b => b.Size), (2 * _half - .19f * n) / all);
+            float gap = Math.Min(2 * _half - all * size, 2.45f * n - all * size) / n, x = -(all * size + gap * n) / 2;
             foreach (var b in boxes)
             {
-                float tall = b.Lip / b.Size * b.Under.Count, own = Math.Min(size, (dy - .42f) / (b.Card.Turned ? 1 : 1 + tall)), cell = Breadth(b) * size + .19f, half = own * (b.Card.Turned ? .717f : 1) / 2;
+                float tall = b.Lip / b.Size * b.Under.Count, own = Math.Min(size, (dy - .42f) / (b.Card.Turned ? 1 : 1 + tall)), cell = Breadth(b) * size + gap, half = own * (b.Card.Turned ? .717f : 1) / 2;
+                b.W = Math.Max(Breadth(b) * size, Math.Min(size < 1.65f ? 1.07f : 1.29f, cell - .19f)) / 2 + .09f;
                 (b.Lip, b.Size) = (b.Lip / b.Size * own, own);
-                (b.W, b.Down, b.Up) = (cell / 2, half + .31f, half + .05f + (b.Card.Turned ? 0 : tall * own));
+                (b.Down, b.Up) = (half + .31f, half + .05f + (b.Card.Turned ? 0 : tall * own));
                 b.HomeX = b.X = x + cell / 2;
                 b.HomeY = b.Y = _top - dy / 2 + (b.Down - b.Up) / 2;
                 x += cell;
             }
         }
+        else if (rows > 1 && boxes.Where(b => b.Under.Count == 0).Select(b => b.Size).DefaultIfEmpty(0).Min() is > 0 and var least)
+            foreach (var b in boxes.Where(b => b.Under.Count == 0)) b.Size = least;
         bool Put(Box b) => saved.ContainsKey(b.Card.Key);
         foreach (var b in boxes.Where(Put)) { var p = Lies(saved[b.Card.Key]); (b.X, b.Y) = (p.X, p.Y); }
         List<Box> taken = [];

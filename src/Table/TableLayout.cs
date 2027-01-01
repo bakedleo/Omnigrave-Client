@@ -147,9 +147,9 @@ public class TableLayout
             var under = Under(pieces, p);
             if (room > 0 && _within && under.Count > 0)
             {
-                // On a phone what lies under a card stays inside its place as well.
-                float turns = Zones[p.Zone].Turns, full = p.Turned && turns > 0 ? Math.Min(size, turns) : size, k = full / (full + under.Count * lip);
-                size = full * k; lip *= k;
+                // On a phone what lies under a card stays inside its place as well. Turned or not, the card has the same size.
+                float k = size / (size + under.Count * lip);
+                size *= k; lip *= k;
                 if (p.Turned) x -= under.Count * lip * p.Side / 2; else y -= under.Count * lip * p.Side / 2;
             }
             for (var j = 0; j < under.Count; j++)
