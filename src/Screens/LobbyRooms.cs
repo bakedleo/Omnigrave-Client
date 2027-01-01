@@ -56,6 +56,12 @@ public static class Rooms
     static async Task Again(string id)
     {
         try { Put(await Play.Ask("room.join", new Body { ["roomId"] = id, ["watch"] = Watching.Contains(id), ["password"] = Passwords.GetValueOrDefault(id) })); }
+        catch (ApiError e) when (e.Code == "room_busy")
+        {
+            // Its duel works on something long: the place is still there.
+            await Task.Delay(3000);
+            if (Play.Open && !Get(id).None && Route.Now is not Duel.DuelScreen) await Again(id);
+        }
         catch (ApiError e) when (e.Code != "offline" && Get(id) is { None: false } had && Alone(had)) { await Anew(id, had); }
         catch (ApiError e) when (e.Code != "offline") { Drop(id); App.Say(e.Message, true); Stale?.Invoke(); }
         catch (ApiError) { }

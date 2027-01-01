@@ -338,6 +338,13 @@ public partial class TableView : Node3D
         // Also one still on its way to where it would have waited.
         foreach (var c in _cards.Values) if (!c.Piece.Attacking && (c.PushStart < 0 ? c.Push : c.PushThen is null ? c.PushTo : default) != default) Shove(c, default, 400);
     }
+    /// <summary>The cards on the table in a few words, for the tools: how many lie in each zone, and a number that is the same only for the same table.</summary>
+    internal string Told()
+    {
+        uint sum = 17;
+        foreach (var c in string.Join("|", _laid.Pieces.Select(p => $"{p.Key} {p.Zone} {p.Side} {p.Slot} {p.Down} {p.Turned} {p.Count} {p.Title}").Order(StringComparer.Ordinal))) sum = sum * 31 + c;
+        return string.Join(" ", _laid.Pieces.GroupBy(p => $"{p.Zone}{(p.Side > 0 ? "+" : "-")}").OrderBy(g => g.Key, StringComparer.Ordinal).Select(g => $"{g.Key}{g.Sum(p => Math.Max(1, p.Count))}")) + $" = {sum:x}";
+    }
     /// <summary>How far left or right a card lies, for its sounds.</summary>
     public float Across(string key) => Find(key)?.Now.At.X ?? 0;
     CardNode? Find(string key) => _cards.GetValueOrDefault(key) ?? _going.FirstOrDefault(g => g.Key == key);
