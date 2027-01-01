@@ -98,7 +98,7 @@ public partial class DuelScreen : Screen
             _ready = true;
             Stages.Tell("duel", "backs here");
             if (Kept) await Opened();
-            else if (Omnigrave.Play.Open) await Join();
+            else if (Omnigrave.Play.OpenFor(Room)) await Join();
         }
         catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
     }
@@ -121,6 +121,7 @@ public partial class DuelScreen : Screen
 
     async void Online(bool on)
     {
+        if (!Omnigrave.Play.Its(Room)) return;
         if (!on) { ClaimAt = SideUntil = null; _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
         if (!_ready) return;
         try { await Join(); }

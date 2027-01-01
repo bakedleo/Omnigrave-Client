@@ -169,5 +169,6 @@ public static class DuelGames
         ["fow"] = () => new Games.Fow.FowRules(),
         ["keyforge"] = () => new Games.KeyForge.KeyForgeDuel(),
     };
+    public static IReadOnlyCollection<string> All => Lines.Keys;
     public static DuelGame? For(string game) => Lines.TryGetValue(game, out var make) ? make() : null;
 }

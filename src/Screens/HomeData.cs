@@ -66,11 +66,16 @@ public static class HomeData
     {
         Mine();
         var who = _of;
-        var got = (await Api.Get("/me/results?game=" + Api.Part(game)))["results"];
+        J got = default;
+        try { got = (await Api.Get("/me/results?game=" + Api.Part(game)))["results"]; } catch (ApiError) when (Outage.On) { if (Known.ContainsKey(game)) return false; }
         Mine();
-        if (who != _of || Raw.GetValueOrDefault(game) == got.Raw) return false;
-        Raw[game] = got.Raw;
-        Known[game] = got.Select(r => new DuelRecord(r)).OrderByDescending(r => r.At).ToList();
+        // Duels on this PC that the server does not have yet.
+        var all = got.ToList();
+        foreach (var here in LocalDuels.Waiting(game)) if (all.All(r => r["id"].Str != here["id"].Str)) all.Add(here);
+        var raw = string.Concat(all.Select(r => r.Raw));
+        if (who != _of || Raw.GetValueOrDefault(game) == raw) return false;
+        Raw[game] = raw;
+        Known[game] = all.Select(r => new DuelRecord(r)).OrderByDescending(r => r.At).ToList();
         return true;
     }
 

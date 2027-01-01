@@ -43,6 +43,7 @@ public partial class Lobby : Screen
         Control middle;
         if (_seated)
         {
+            if (Carry is { } brought) { _chosen = brought; Carry = null; }
             var kept = _chosen;
             _decks = new(Game, _room["formatId"].Str, Busy || Seat["ready"].Bool, _shape switch { Shape.Middle => LobbyDecks.Shape.Stacked, Shape.Tall => LobbyDecks.Shape.Page, _ => LobbyDecks.Shape.Beside });
             if (kept is not null && MyDecks.Get(kept) is { } had) _decks.Choose(had);
@@ -70,7 +71,14 @@ public partial class Lobby : Screen
     string? _chosen;
 
     /// <summary>The list of the server says whether this player is still here.</summary>
-    void Line_(bool on) { if (_built) Foot(); }
+    void Line_(bool on) { if (_built && Play.Its(Id)) Foot(); }
+    /// <summary>The lobby is not on the server but on a PC: this one, or a host's on the home network.</summary>
+    bool Near => Play.Of(Id) != Play.Server;
+    /// <summary>On this PC alone: nobody can find or watch it.</summary>
+    bool Alone => Near && !_room["open"].Bool;
+    /// <summary>The deck that is chosen, and the one to choose in the next lobby: it went on in another place.</summary>
+    internal string? Chosen => _chosen;
+    internal static string? Carry;
 
     async void Look_()
     {
@@ -91,7 +99,7 @@ public partial class Lobby : Screen
         var same = _room.Raw == room.Raw;
         _room = room;
         if (!_built || _seated == Seat.None) { this.Clear(); Build(); return; }
-        if (same) return;
+        if (same) { Top(); return; }
         _decks?.Set(_room["formatId"].Str, Seat["ready"].Bool);
         Top(); People(); Foot();
     }
@@ -115,7 +123,7 @@ public partial class Lobby : Screen
         _top.Clear();
         if (_shape == Shape.Low) return;
         var access = !_room["open"].Bool ? "Invite Only" : _room["locked"].Bool ? "Private" : "Public";
-        var kind = !Bot.None && !_room["open"].Bool ? "Bot Lobby" : "Online Lobby · " + access;
+        var kind = Alone ? "Offline Lobby" : !Bot.None && !_room["open"].Bool ? "Bot Lobby" : (Near ? "LAN" : "Online") + " Lobby · " + access;
         var words = Ui.Col(3, Ui.Caps(kind, Look.Gold), Ui.Text(Rooms.Title(_room), null, 20, 650, true));
         var row = Ui.Row(10, words.Grow());
         if (_shape != Shape.Tall)
@@ -124,6 +132,7 @@ public partial class Lobby : Screen
             row.AddChild(Ui.Chip("Best of " + Rooms.Games(_room)));
             if (_room["turnTime"].Int > 0) row.AddChild(Ui.Chip($"{_room["turnTime"].Int / 60} min a turn"));
         }
+        if (HomeNetwork.Shows(Id) && HomeNetwork.Addresses is [var address, ..] && _shape != Shape.Tall) row.AddChild(Ui.Chip("LAN " + address).Do(c => { c.TooltipText = string.Join("\n", HomeNetwork.Addresses); c.MouseFilter = MouseFilterEnum.Stop; }));
         row.AddChild(Exit());
         _top.AddChild(Ui.Pad(row.Finger(), 16, _shape == Shape.Tall ? 14 : 16));
     }
@@ -165,6 +174,7 @@ public partial class Lobby : Screen
         _people.AddChild(Head("Match Settings"));
         _people.AddChild(MatchFields());
         if (full) Inviting(full);
+        if (Alone) { Refocus(typing); return; }
         _people.AddChild(Head("Spectators", Ui.Icon("eye", 14, Look.Gold), Ui.Text(_room["watching"].Int.ToString(), null, 13, 700)));
         _people.AddChild(Spectators());
         Refocus(typing);
@@ -199,7 +209,7 @@ public partial class Lobby : Screen
 
     void Inviting(bool full)
     {
-        if (Seat.None) return;
+        if (Seat.None || Near) return;
         _people.AddChild(Head(full ? "Invite Spectators" : "Invite Players", Ui.Button("Friends", Friends.Toggle, "friends", size: Step.Small)));
         Button send = null!;
         void Send() { if (_friend.Trim() is { Length: > 0 } name) Act(async () => { await Rooms.Invite(Id, name); _friend = ""; App.Say("Invited " + name); if (IsInstanceValid(this)) People(); }); }
@@ -305,18 +315,18 @@ public partial class Lobby : Screen
             first = deck?.Name ?? "Choose a Deck";
             if (!Bot.None && Host) second = !BotReady ? "No bot decks" : (App.Upright ? "" : "Bot Deck · ") + (_botDeck == "" ? "Random Deck" : BotPool[0].Name);
         }
-        if (!Play.Open) second = "Reconnecting";
+        if (!Play.OpenFor(Id)) second = "Reconnecting";
         var words = Ui.Col(2, _error != "" ? Ui.Lines(_error, Look.Red2) : Ui.Text(first, null, 13, 700, true), _error == "" && second != "" ? Ui.Text(second, Look.Muted, 12, 500, true) : null).Grow().Middle();
         var row = Ui.Row(10, _shape == Shape.Low ? Exit() : null, words);
         var small = _shape is Shape.Tall or Shape.Low;
-        if (!seat.None && _room["watchers"].Str != "none") row.AddChild(Ui.Button(App.Upright && App.It.Size.X < 400 ? "Spectate" : "Move to Spectators", () => Act(async () => { await Rooms.Sit(_room, true); _chosen = null; })));
+        if (!seat.None && _room["watchers"].Str != "none" && !Alone) row.AddChild(Ui.Button(App.Upright && App.It.Size.X < 400 ? "Spectate" : "Move to Spectators", () => Act(async () => { await Rooms.Sit(_room, true); _chosen = null; })));
         else if (seat.None) row.AddChild(Ui.Button(Rooms.Full(_room) ? "Seats Full" : "Take Open Seat", () => Act(() => Rooms.Sit(_room, false)), primary: true, size: small ? Step.Normal : Step.Large).Do(b => b.Disabled = Rooms.Full(_room)));
         if (!seat.None)
         {
             var on = seat["ready"].Bool;
             var go = Ui.Button(on ? "Unready" : "Ready Up", Confirm, "check", !on, small ? Step.Normal : Step.Large);
             go.CustomMinimumSize = new(small ? 112 : 165, go.CustomMinimumSize.Y);
-            go.Disabled = !Play.Open || !on && (deck is null || _decks is null || !_decks.Fits(deck) || !Bot.None && !BotReady);
+            go.Disabled = !Play.OpenFor(Id) || !on && (deck is null || _decks is null || !_decks.Fits(deck) || !Bot.None && !BotReady);
             row.AddChild(go);
         }
         _foot.AddChild(Ui.Pad(row.Finger(_shape == Shape.Low ? 36 : 40), 16, _shape == Shape.Low ? 5 : 11));
