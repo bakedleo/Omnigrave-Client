@@ -211,6 +211,8 @@ public partial class DuelScreen
         _windows.AddChild(l);
         // Upright the buttons stand in the opponent's plate: there it rises below them.
         var at = box.GlobalPosition + new Vector2(box.Size.X - 50, _form == "tall" && seat != Me ? box.Size.Y + 28 : 14);
+        // It rises by 26 and stays in the window.
+        at.Y = Math.Max(at.Y, 30);
         var (last, row) = _rising[seat];
         row = last is not null && IsInstanceValid(last) && !last.IsQueuedForDeletion() ? row + 1 : 0;
         if (row > 0) at = new(at.X - 78 * (row / 3), row % 3 == 0 ? at.Y : Math.Max(at.Y, last!.GlobalPosition.Y + last.GetCombinedMinimumSize().Y + 3));

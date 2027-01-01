@@ -51,6 +51,7 @@ public sealed partial class FowMat : TableLayout
     }
     /// <summary>The sub-ruler and what stands by lie this much nearer to the middle than on the mat: a rested ruler would cover the first letter of the name.</summary>
     const float Aside = .15f;
+    static readonly float[] Lanes = [0, -1.75f, 1.75f, -3.5f, 3.5f];
     static readonly int[] Both = [1, -1];
 
     /// <summary>The zone of a piece on this table: its own place, or the side where the rest lies.</summary>
@@ -69,7 +70,16 @@ public sealed partial class FowMat : TableLayout
         {
             var mine = pieces.Where(p => p.Side == side && p.Zone != "hand").ToList();
             void Put(Piece p, float x, float y, float size, float z = .002f, bool turned = false, bool under = false) => at[p.Key] = new(x * side, y * side, z, size, turned || p.Turned, 0, y * side, under);
-            foreach (var b in Field([.. mine.Where(p => p.Zone == "field")], side))
+            // A phone has no place beside the field: a spell that finds no free lane there stands in the row.
+            var row = mine.Where(p => p.Zone == "field").ToList();
+            var boxes = Field(row, side);
+            if (_line > 6 && mine.Where(p => p.Title == "Spell" && p.Zone != "field").ToList() is { Count: > 0 } spells
+                && Lanes.Count(x => boxes.All(b => Math.Abs(x - b.X) > 1.03f + b.Size / 2 || Math.Abs(-1.46f - b.Y) > 1.14f + b.Size / 2)) < spells.Count)
+            {
+                mine.RemoveAll(spells.Contains);
+                boxes = Field([.. row, .. spells], side);
+            }
+            foreach (var b in boxes)
             {
                 var turned = b.Card.Turned;
                 for (var j = 0; j < b.Under.Count; j++)
@@ -78,6 +88,8 @@ public sealed partial class FowMat : TableLayout
                     Put(b.Under[j], b.X + (turned ? off : 0), b.Y + (turned ? 0 : off), b.Size, .002f + j * .012f, turned, true);
                 }
                 Put(b.Card, b.X, b.Y, b.Size, .002f + b.Under.Count * .012f);
+                // Its counters stay apart from those of the next card.
+                at[b.Card.Key] = at[b.Card.Key] with { Near = 2 * b.W - .12f };
             }
             var groups = mine.Where(p => p.Zone == "stone").GroupBy(p => p.Name).Select(g => g.ToList()).ToList();
             if (side == 1 && Paying) Pay(groups, mine.Find(p => p.Zone == "payment"), Put); else Stones(groups, Put);
@@ -93,7 +105,7 @@ public sealed partial class FowMat : TableLayout
                 // A spell shows large in the first free lane of the field, and at the side when there is none.
                 bool Stage(Piece p)
                 {
-                    foreach (var x in new[] { 0, -1.75f, 1.75f, -3.5f, 3.5f })
+                    foreach (var x in Lanes)
                     {
                         if (at.Values.Any(o => Math.Abs(x * side - o.X) <= 1.03f + o.Size / 2 && Math.Abs(-1.46f * side - o.Y) <= 1.14f + o.Size / 2)) continue;
                         Put(p, x, -1.46f, 1.94f);
