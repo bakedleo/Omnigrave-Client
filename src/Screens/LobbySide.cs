@@ -273,7 +273,7 @@ public partial class SideBoard : Control
         var words = Plan ? Name_ : $"Game {_room["game"].IntOr(1)} of {Rooms.Games(_room)}";
         var more = Plan ? Changed && Swap ? $"Sided {CameIn}" : "" : $"{wins[_me].Int}-{wins[1 - _me].Int}";
         var turn = picks ? Ui.Choice([(true, "Go First"), (false, "Go Second")], _goFirst, f => _goFirst = f, true) : null;
-        var lost = !Plan && !Play.Open;
+        var lost = !Plan && !Play.OpenFor(_room["roomId"].Str);
         var waits = lost ? "Reconnecting" : Ready_ && !Other.None ? "Waiting for " + Other["name"].Str : Other.None || Swap ? "" : Other["ready"].Bool ? "Ready" : "Siding";
         var back = Ui.Button(Plan ? "Restore" : "Reset", Reset).Do(b => b.Disabled = !Changed || Ready_);
         var leave = Plan ? Ui.Button("Cancel", () => Cancel!()) : Ui.Button("Surrender", () => Surrender?.Invoke()).Do(b => b.Disabled = lost);

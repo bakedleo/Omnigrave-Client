@@ -28,7 +28,7 @@ public partial class DuelNext : CenterContainer
     void Fill()
     {
         this.Clear();
-        var lost = !Omnigrave.Play.Open;
+        var lost = !Omnigrave.Play.OpenFor(_room["roomId"].Str);
         var ready = _sent || _room["seats"].FirstOrDefault(s => s["seat"].Int == _me)["ready"].Bool;
         var other = _room["seats"].FirstOrDefault(s => s["seat"].Int != _me);
         var wins = _room["wins"];

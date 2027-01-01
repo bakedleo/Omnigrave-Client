@@ -23,8 +23,8 @@ public partial class CreateLobby : PanelContainer
         if (home) ThemeTypeVariation = "Bare";
     }
 
-    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Look_; }
-    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Look_; }
+    public override void _EnterTree() { Rooms.Changed += Saw; Rooms.Stale += Look_; Outage.Changed += Build; }
+    public override void _ExitTree() { Rooms.Changed -= Saw; Rooms.Stale -= Look_; Outage.Changed -= Build; }
     void Saw(J room) { if (_home && room["gameId"].Str == _game) Look_(); }
 
     public override void _Ready() { Build(); Look_(); Resized += () => { if (Wide_ != _was) Callable.From(Build).CallDeferred(); }; }
@@ -55,8 +55,10 @@ public partial class CreateLobby : PanelContainer
         name.TextSubmitted += _ => Create();
         List<(string, string)> kinds = [("anyone", "Public"), ("password", "Private"), ("invite", "Invite Only")];
         if (bots) kinds.Add(("bot", "Bot"));
+        // Invitations go over the server.
+        if (Outage.On && _kind == "invite") _kind = "anyone";
         var kind = Ui.Choice(kinds, _kind, k => _kind = k, true);
-        foreach (var b in kind.FindChildren("*", "Button", true, false).OfType<Button>()) { b.Disabled = mine; foreach (var s in new[] { "normal", "hover", "pressed", "disabled" }) b.AddThemeStyleboxOverride(s, Tight(b, mine && s == "disabled" && b.ButtonPressed ? "pressed" : s)); if (mine && b.ButtonPressed) b.AddThemeColorOverride("font_disabled_color", Look.Gold2); }
+        foreach (var b in kind.FindChildren("*", "Button", true, false).OfType<Button>()) { b.Disabled = mine || Outage.On && b.Text == "Invite Only"; foreach (var s in new[] { "normal", "hover", "pressed", "disabled" }) b.AddThemeStyleboxOverride(s, Tight(b, mine && s == "disabled" && b.ButtonPressed ? "pressed" : s)); if (mine && b.ButtonPressed) b.AddThemeColorOverride("font_disabled_color", Look.Gold2); }
         var go = mine ? Ui.Button(_mine["phase"].Str == "waiting" ? "Return to Lobby" : "Return to Duel", () => Route.Go(Rooms.At(_mine)), primary: true) : Ui.Button("Create Lobby", Create, primary: true);
         go.CustomMinimumSize = new(145, go.CustomMinimumSize.Y);
         // Home has no room for the two labels unless the window is high. A phone held sideways keeps them.
@@ -120,13 +122,12 @@ public partial class CreateLobby : PanelContainer
             if (_home && await Rooms.Own(_game) is { None: false } mine) { Route.Go(Rooms.At(mine)); return; }
             var bot = _kind == "bot" ? await Rooms.LastBot(_game) : "";
             if (_kind == "bot" && bot == "") throw new ApiError("no_bots", "This game has no available bots.", 400);
-            var made = await Play.Ask("room.create", new Body
+            var made = await Rooms.Create(_game, new Body
             {
                 ["keepLobby"] = true, ["gameId"] = _game, ["formatId"] = await Format(), ["open"] = _kind is "anyone" or "password", ["botId"] = bot == "" ? null : bot,
                 ["password"] = password == "" ? null : password, ["name"] = _name.Trim() == "" ? null : _name.Trim(), ["watchers"] = "anyone"
-            });
+            }, password);
             var id = made["roomId"].Str;
-            Rooms.Made(made, password);
             Route.Go($"/{_game}/lobby/{id}");
         }
         catch (ApiError e) { App.Say("Lobby not opened: " + e.Message, true); }

@@ -25,7 +25,7 @@ public sealed partial class FowMat : TableLayout
         J V(string part) => own.Has(part) ? own[part] : mat[part];
         var field = V("field");
         _wide = (4.8f, mat["field"]["top"].F, mat["field"]["bottom"].F);
-        (_top, _bottom, _high, _half) = (field["top"].F, field["bottom"].F, field["size"].F, form == "" ? 4.8f : field["half"].FOr(4.85f));
+        (_top, _bottom, _high, _half) = (field["top"].F, field["bottom"].F, field["size"].F, form == "" ? 4.55f : field["half"].FOr(4.85f));
         var stones = V("stones");
         (_stoneY, _stone, _stoneWide) = (stones["y"].F, stones["size"].F, stones["wide"].F);
         (_payY, _pay) = (V("payment").F, V("paySize").FOr(.86f));
@@ -39,6 +39,8 @@ public sealed partial class FowMat : TableLayout
         if (form == "" && _piles.TryGetValue("RULER", out var ruler)) _piles["RULER"] = ruler with { X = -6.4f, Size = 1.34f, Turns = true };
         // A rested ruler reaches over to the removed cards.
         if (form == "" && _piles.TryGetValue("Removed", out var out_)) _piles["Removed"] = out_ with { X = out_.X + .09f };
+        // Held sideways the name of the stone deck would run into the counters of a ruler.
+        if (form == "low" && _piles.TryGetValue("Stone deck", out var stack)) _piles["Stone deck"] = stack with { X = stack.X + .38f, Y = stack.Y + .04f };
         // The table asks here which zones are piles.
         foreach (var (name, p) in _piles) Zones[name] = new(name, "pile", false, p.X, p.Y, 1, 1, p.Size, 0, false, 1, true, false, []);
         foreach (var (name, b) in own.Has("boxes") ? own["boxes"].Pairs : mat["boxes"].Select(b => (b["name"].Str, b)))
@@ -102,9 +104,9 @@ public sealed partial class FowMat : TableLayout
                     if (r.Room > 0) Put(rest[i], r.X + (i % 2 == 1 ? 1 : -1) * ((i + 1) / 2) * Math.Min(r.Size * .5f, r.Room / 2 / Math.Max(1, rest.Count / 2)), r.Y, r.Size, .002f + i * .01f);
                     else
                     {
-                        // Many of them close up, so that none lies on the other player's side. The sub-ruler keeps its own place.
+                        // Many of them close up, so that none lies on the other player's side. The sub-ruler keeps its own place, with room for the name between.
                         int first = rest[0].Zone == "SUB-RULER" ? 1 : 0, more = rest.Count - 1 - first;
-                        float from = r.Y + first * r.Step, step = more > 0 ? Math.Min(r.Step, Math.Max(.08f, (-.52f - from) / more)) : r.Step;
+                        float from = r.Y + first * (r.Step + .07f), step = more > 0 ? Math.Min(r.Step, Math.Max(.08f, (-.52f - from) / more)) : r.Step;
                         if (step == r.Step || i < first) lone.Add(new(rail, -1, side, r.X * side, (i < first ? r.Y : from + (i - first) * step) * side, r.Size * Aspect, r.Size));
                         Put(rest[i], r.X, i < first ? r.Y : from + (i - first) * step, r.Size, .002f + (step < r.Step ? (rest.Count - i) * .01f : 0));
                     }

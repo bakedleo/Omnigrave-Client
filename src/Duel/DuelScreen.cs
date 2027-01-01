@@ -98,7 +98,7 @@ public partial class DuelScreen : Screen
             _ready = true;
             Stages.Tell("duel", "backs here");
             if (Kept) await Opened();
-            else if (Omnigrave.Play.Open) await Back();
+            else if (Omnigrave.Play.OpenFor(Room)) await Back();
         }
         catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
     }
@@ -121,6 +121,7 @@ public partial class DuelScreen : Screen
 
     async void Online(bool on)
     {
+        if (!Omnigrave.Play.Its(Room)) return;
         if (!on) { ClaimAt = SideUntil = null; (_begins, _phase) = (false, ""); _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
         if (_ready) await Back();
     }
@@ -135,7 +136,7 @@ public partial class DuelScreen : Screen
             try { await Join(); return; }
             catch (ApiError e)
             {
-                if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.Open) return;
+                if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.OpenFor(Room)) return;
                 if (e.Code is not ("offline" or "room_busy"))
                 {
                     _goes = true;
@@ -145,7 +146,7 @@ public partial class DuelScreen : Screen
                 }
             }
             await ToSignal(GetTree().CreateTimer(3), SceneTreeTimer.SignalName.Timeout);
-            if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.Open) return;
+            if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.OpenFor(Room)) return;
         }
     }
 
@@ -267,6 +268,8 @@ public partial class DuelScreen : Screen
         return b["reason"].Str switch { "declined" => mine ? "Undo declined" : null, "timeout" => mine ? "No answer to your undo" : null, "nothing" => "Nothing to undo", _ => null };
     }
 
+    /// <summary>The duel is over and its lobby is open again.</summary>
+    bool _lobby;
     void RoomChanged(J room)
     {
         if (room["roomId"].Str != Room) return;
@@ -274,7 +277,8 @@ public partial class DuelScreen : Screen
         if (_phase == "siding" && room["phase"].Str == "playing") _begins = true;
         _phase = room["phase"].Str;
         // A lobby that waits for a rematch is not this duel any more: the finished table keeps its names and its score.
-        if (room["phase"].Str == "waiting" && !View.None) { Change(); return; }
+        if (room["phase"].Str == "waiting" && !View.None) { _lobby = true; Change(); return; }
+        _lobby = false;
         if (room["phase"].Str == "siding") _queue.Enqueue((() => { _state = room; Change(); }, null)); else { _state = room; Change(); }
     }
 
@@ -310,6 +314,10 @@ public partial class DuelScreen : Screen
     /// <summary>What the duel waits for, for the tools.</summary>
     public string Waits => $"{_queue.Count} steps wait, {_held - Time.GetTicksMsec():0} ms held, table {(_ready ? Table is null ? "missing" : "there" : "not ready")}, coin {Screens.CoinFlip.Open}";
 
+    /// <summary>The games of the match that had a winner when this one began; -1 when it was over already.</summary>
+    int _counted = -1;
+    int Counted => _state["wins"][0].Int + _state["wins"][1].Int;
+
     /// <summary>This board is on the table now. Its question follows.</summary>
     void Take(J v, object board, bool next)
     {
@@ -317,7 +325,7 @@ public partial class DuelScreen : Screen
         var again = View.None || next || View["rewinds"].Int != v["rewinds"].Int;
         if (next) { Log = []; Over = null; _next = false; if (Table is not null) Table.Over = false; }
         else if (!View.None && View["rewinds"].Int != v["rewinds"].Int) Log = [.. Log.Where(l => l["seq"].Long <= v["lastSeq"].Long)];
-        if (again) Rules.Lost();
+        if (again) { Rules.Lost(); _counted = _state["phase"].Str == "playing" ? Counted : -1; }
         Forget();
         Offline = Restoring = _undoRefused = false;
         var before = again ? null : Board;

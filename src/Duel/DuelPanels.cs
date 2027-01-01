@@ -139,16 +139,18 @@ public partial class DuelScreen
         _foot = Ui.Col(0);
         _question = Boxed(LookTheme.Pad(Side(0, 1, 0, 0), 12, 8), _asking = Ui.Col(6));
         Edges(0);
-        // The question's room is always the same, or the table would change its size with every question. A longer one takes the phases up with it.
+        // The question's room is always the same, or the table would change its size with every question. A longer one takes the phases and the own strip up with it, so that the life always shows.
         var room = new Control { MouseFilter = MouseFilterEnum.Ignore, CustomMinimumSize = new(0, Rules.AskRoom) };
         _question.CustomMinimumSize = new(0, Rules.AskRoom);
-        var (foot, below) = (_foot, Ui.Col(0, _foot, _question));
-        void Room() => room.CustomMinimumSize = new(0, Rules.AskRoom + foot.GetCombinedMinimumSize().Y);
+        var (foot, own, below) = (_foot, _plateBoxes[0]!, Ui.Col(0, _plateBoxes[0], _foot, _question));
+        void Room() => room.CustomMinimumSize = new(0, Rules.AskRoom + foot.GetCombinedMinimumSize().Y + own.GetCombinedMinimumSize().Y);
         foot.MinimumSizeChanged += Room;
+        own.MinimumSizeChanged += Room;
+        own.Ready += Room;
         room.AddChild(below);
         below.SetAnchorsAndOffsetsPreset(LayoutPreset.BottomWide);
         below.GrowVertical = GrowDirection.Begin;
-        AddChild(col.With(_plateBoxes[1], _field.Grow(true), _plateBoxes[0], room));
+        AddChild(col.With(_plateBoxes[1], _field.Grow(true), room));
     }
 
     // Held sideways: the table fills the height, a narrow rail has both players, the phases and the question.
@@ -178,6 +180,7 @@ public partial class DuelScreen
         if (r.Size.X < 10 || r.Size.Y < 10) return;
         Table.Eye.Open = new(r.Position / view, r.Size / view);
         Table.HandRoom = Form == "" || Form == "wide" ? Math.Max(.38f, (r.Size.X - 2 * (Math.Max(Rules.PlateWide(r.Size.X), QuestionWide) + 20)) / r.Size.Y) : r.Size.X / r.Size.Y * .97f;
+        Table.HandClear = Form == "tall";
         Table.HandScale = Form == "tall" ? Kept || App.Clear.Size.X >= 600 ? 1.1f : 1.42f : Form == "low" ? 1.14f : 1;
         // Another shape of table for another shape of screen.
         _dirty = true;
@@ -357,7 +360,9 @@ public partial class DuelScreen
         int? winner = over["winner"].None || over["winner"].Raw == "null" ? null : over["winner"].Int;
         col.AddChild(Said(winner is null ? "Draw" : Watching ? $"{SeatName(winner.Value)} Won" : winner == Me ? "Victory" : "Defeat"));
         if (EndWords(over["reason"].Str) is { Length: > 0 } why) col.AddChild(Ui.Lines(why, Look.Muted, 12));
-        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && _state["wins"][0].Int + _state["wins"][1].Int > 0) col.AddChild(Ui.Text($"Match {_state["wins"][Me].Int}-{_state["wins"][1 - Me].Int}", Look.Muted, 12));
+        // The server does not count the game of someone who leaves, and a match given up early has no score that fits its winner.
+        int Won(int seat) => _state["wins"][seat].Int + (winner == seat && _counted == Counted ? 1 : 0);
+        if (!over["more"].Bool && _state["bestOf"].IntOr(1) > 1 && winner is { } w && Won(w) > Won(1 - w)) col.AddChild(Ui.Text($"Match {Won(Me)}-{Won(1 - Me)}", Look.Muted, 12));
         // Held sideways the numbers may need scrolling: the way out stands before them.
         var narrow = _form == "low";
         if (narrow) Leave();
@@ -382,7 +387,7 @@ public partial class DuelScreen
         void Leave()
         {
             if (over["more"].Bool) { if (!Watching && !_next) col.AddChild(Ui.Button("Next Game", () => { _next = true; Change(); }, primary: true)); }
-            else { bool Gone() => _state["phase"].Str == "over" && _phase != "waiting"; col.AddChild(Ui.Button(Gone() ? "Play" : "Lobby", () => Route.Go(Gone() ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true)); }
+            else { var gone = _state["phase"].Str == "over" && !_lobby; col.AddChild(Ui.Button(gone ? "Play" : "Lobby", () => Route.Go(gone ? $"/{Game}/play" : $"/{Game}/lobby/{Room}"), primary: true)); }
         }
     }
 
