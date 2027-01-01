@@ -309,6 +309,10 @@ static class Devtools
                     GD.Print($"away {w[1]}: {frames} pictures drawn meanwhile, {(Play.Open ? "connected" : "NOT connected")} after {Time.GetTicksMsec() - was} ms");
                     break;
                 case "watch": await Draw(1); await app.ToSignal(app.GetTree().CreateTimer(N(1)), SceneTreeTimer.SignalName.Timeout); break;
+                case "board": // board save FILE: the duel's newest view; board FILE: that view on the table, perhaps changed meanwhile
+                    if (Route.Now is not Duel.DuelScreen table) break;
+                    if (w[1] == "save") File.WriteAllText(w[2], table.View.Raw); else table.Try(J.Parse(File.ReadAllBytes(w[1])));
+                    break;
                 case "duel": // duel WORD: what the duel shows now, to compare two players, or the same one before and after a break
                     GD.Print($"duel {(w.Length > 1 ? w[1] : "")}: {Route.Path} {(Route.Now is Duel.DuelScreen desk ? $"{desk.Waits} | offline {desk.Offline} watching {desk.Watching} over {desk.Over is not null} asks {desk.Prompt?.Kind ?? "nothing"} turn {desk.TurnSeat} | {desk.Table?.Told() ?? "no table"}" : Route.Now?.GetType().Name)}");
                     break;

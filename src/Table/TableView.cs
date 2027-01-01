@@ -240,10 +240,14 @@ public partial class TableView : Node3D
         // Numbers keep off everything else that is written in their line.
         foreach (var c in _cards.Values) c.Fit = 1;
         Letter();
+        // A row's name makes way for a word at one of its cards: both are written along the row's edge.
+        var notes = _cards.Values.Where(c => c.Piece.Zone != "hand").SelectMany(c => c.Said.Skip(c.Piece.Title != "" ? 1 : 0)).ToList();
+        for (var k = 0; k < _names.Count; k++)
+            if (_names[k].Visible && Layout.Slots.Any(s => s.Row && s.Zone == next.Names[k].Zone) && Said(_names[k]) is var at && notes.Any(n => Math.Abs(n.Y - at.Y) < .24f && Math.Abs(n.X - at.X) < n.Z + at.Z + .2f)) _names[k].Visible = false;
         var said = _cards.Values.Where(c => c.Piece.Zone != "hand").SelectMany(c => c.Said.Take(1).Select(w => ((CardNode? Card, Vector3 At, bool Number))(c, w, c.Piece.Title.Contains(" / ")))).Concat(_names.Where(l => l.Visible).Select(l => ((CardNode? Card, Vector3 At, bool Number))(null, Said(l), false))).ToList();
         foreach (var n in said.Where(n => n.Number))
             // A number gives way to a name all by itself, two numbers share the room.
-            n.Card!.Fit = Math.Clamp(said.Where(o => o.Card != n.Card && Math.Abs(o.At.Y - n.At.Y) < .16f)
+            n.Card!.Fit = Math.Clamp(said.Where(o => o.Card != n.Card && Math.Abs(o.At.Y - n.At.Y) < .28f)
                 .Select(o => (Math.Abs(o.At.X - n.At.X) - .1f - (o.Number ? 0 : o.At.Z)) / (n.At.Z + (o.Number ? o.At.Z : 0) + .001f)).DefaultIfEmpty(1).Min(), .5f, 1);
         Mats(next);
         Lines(next);

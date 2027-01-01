@@ -308,6 +308,8 @@ public partial class DuelScreen : Screen
             next = false;
         }
     }
+    /// <summary>For the tools: a board from a file, as if the server had sent it.</summary>
+    internal void Try(J view) => Arrive(view);
     float _takes;
     /// <summary>The table stands and the first board is here.</summary>
     public bool Stands => _ready && Table is not null && _queue.Count > 0 || !View.None;
