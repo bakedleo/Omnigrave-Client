@@ -81,7 +81,7 @@ public static class LocalDuels
         foreach (var a in new[] { "--data", Data }) ask.ArgumentList.Add(a);
         if (Own) ask.ArgumentList.Add("--any-pack");
         // For trying two of them on one PC.
-        foreach (var a in OS.GetEnvironment("OMNIGRAVE_DUELS_ARGS").Split(' ', StringSplitOptions.RemoveEmptyEntries)) ask.ArgumentList.Add(a);
+        if (Own) foreach (var a in OS.GetEnvironment("OMNIGRAVE_DUELS_ARGS").Split(' ', StringSplitOptions.RemoveEmptyEntries)) ask.ArgumentList.Add(a);
         Process? p = null;
         try
         {
