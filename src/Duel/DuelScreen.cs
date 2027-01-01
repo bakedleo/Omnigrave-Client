@@ -98,7 +98,7 @@ public partial class DuelScreen : Screen
             _ready = true;
             Stages.Tell("duel", "backs here");
             if (Kept) await Opened();
-            else if (Omnigrave.Play.Open) await Join();
+            else if (Omnigrave.Play.Open) await Back();
         }
         catch (ApiError e) { if (IsInstanceValid(this)) App.Say(e.Message, true); }
     }
@@ -122,10 +122,31 @@ public partial class DuelScreen : Screen
     async void Online(bool on)
     {
         if (!on) { ClaimAt = SideUntil = null; _queue.Clear(); _held = 0; _coming.Clear(); _arrived.Clear(); _latest = default; Rules.Lost(); Offline = true; Forget(); Pile = null; Change(); return; }
-        if (!_ready) return;
-        try { await Join(); }
-        catch (ApiError e) when (e.Code != "offline") { App.Say(e.Message, true); Route.Go($"/{Game}/play"); }
-        catch (ApiError) { }
+        if (_ready) await Back();
+    }
+
+    int _back;
+    /// <summary>Into the room, or back into it. A duel that works on something long keeps the seat and is asked again; one that is gone leads to the Play page.</summary>
+    async Task Back()
+    {
+        var mine = ++_back;
+        while (true)
+        {
+            try { await Join(); return; }
+            catch (ApiError e)
+            {
+                if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.Open) return;
+                if (e.Code is not ("offline" or "room_busy"))
+                {
+                    _goes = true;
+                    if (View.None) App.Say(e.Message, true); else App.Say("The Duel Has Ended");
+                    Route.Go($"/{Game}/play");
+                    return;
+                }
+            }
+            await ToSignal(GetTree().CreateTimer(3), SceneTreeTimer.SignalName.Timeout);
+            if (!IsInstanceValid(this) || mine != _back || !Omnigrave.Play.Open) return;
+        }
     }
 
     bool _goes;
@@ -372,7 +393,7 @@ public partial class DuelScreen : Screen
             // Taken over by another device of the player, say: the seat is taken back, and the question comes again.
             await ToSignal(GetTree().CreateTimer(1), SceneTreeTimer.SignalName.Timeout);
             if (!IsInstanceValid(this) || _prompt is not null || Offline || Over is not null || View.Raw != seen) return;
-            try { await Join(); } catch (ApiError) { }
+            await Back();
         }
     }
 
